@@ -13,10 +13,12 @@ funciones bloqueadas; cualquier ayuda que mantenga ese rumbo es bienvenida.
 ## Preparar el entorno
 
 ```powershell
-pwsh build/new-dev-cert.ps1   # certificado de firma para desarrollo
-pwsh build/fetch-pdfium.ps1   # binarios de PDFium
-pwsh build/build.ps1          # compila y firma
+pwsh build/new-dev-cert.ps1     # certificado de firma para desarrollo
+pwsh build/trust-dev-cert.ps1   # confiarlo en el equipo (pide administrador)
+pwsh build/fetch-pdfium.ps1     # binarios de PDFium
+pwsh build/build.ps1            # compila y firma
 pwsh build/build.ps1 -Run -Document C:\ruta\documento.pdf
+pwsh build/test.ps1             # compila, firma y ejecuta las pruebas
 ```
 
 Requisitos: Windows 10 22H2 o superior y .NET SDK 10.
@@ -24,9 +26,16 @@ Requisitos: Windows 10 22H2 o superior y .NET SDK 10.
 ### Por qué hay que firmar
 
 Windows 11 con Smart App Control activo bloquea los binarios sin reputación que no
-tienen firma válida, incluidos los que acabas de compilar. `build/build.ps1` firma
-la salida con el certificado de desarrollo para que puedas ejecutarla. Si trabajas
-en un equipo sin Smart App Control puedes usar `-SkipSign`.
+tienen firma válida **y una cadena de confianza aceptada por la política del
+equipo**, incluidos los que acabas de compilar. Por eso:
+
+1. `new-dev-cert.ps1` crea el certificado en tu almacén de usuario.
+2. `trust-dev-cert.ps1` instala la clave pública en los almacenes de la máquina
+   (es el paso que requiere administrador).
+3. `build.ps1` firma la salida con ese certificado.
+
+No se desactiva Smart App Control en ningún momento. En un equipo sin Smart App
+Control puedes usar `-SkipSign`.
 
 ## Estilo de código
 

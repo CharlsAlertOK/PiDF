@@ -21,6 +21,66 @@ public sealed unsafe class PdfiumPage : IDisposable
     /// <summary>Alto en puntos PDF.</summary>
     public double Height => PdfiumNative.FPDF_GetPageHeight(_page);
 
+    /// <summary>Caja de medios en coordenadas PDF (origen abajo a la izquierda).</summary>
+    public (double Left, double Bottom, double Right, double Top) MediaBox
+    {
+        get
+        {
+            ObjectDisposedException.ThrowIf(_disposed != 0, this);
+
+            return PdfiumNative.FPDFPage_GetMediaBox(_page, out var left, out var bottom, out var right, out var top)
+                ? (left, bottom, right, top)
+                : (0, 0, Width, Height);
+        }
+    }
+
+    /// <summary>Define la caja de medios (tamaño y origen de la página).</summary>
+    public void SetMediaBox(double left, double bottom, double right, double top)
+    {
+        ObjectDisposedException.ThrowIf(_disposed != 0, this);
+        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(right, left);
+        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(top, bottom);
+        PdfiumNative.FPDFPage_SetMediaBox(_page, (float)left, (float)bottom, (float)right, (float)top);
+    }
+
+    /// <summary>Define la caja de recorte (lo que se ve y se imprime).</summary>
+    public void SetCropBox(double left, double bottom, double right, double top)
+    {
+        ObjectDisposedException.ThrowIf(_disposed != 0, this);
+        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(right, left);
+        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(top, bottom);
+        PdfiumNative.FPDFPage_SetCropBox(_page, (float)left, (float)bottom, (float)right, (float)top);
+    }
+
+    /// <summary>Rotación de la página en cuartos de vuelta (0 a 3).</summary>
+    public int Rotation
+    {
+        get => PdfiumNative.FPDFPage_GetRotation(_page);
+        set => PdfiumNative.FPDFPage_SetRotation(_page, value % 4);
+    }
+
+    /// <summary>
+    /// Aplica una transformación afín a todo el contenido de la página (objetos y anotaciones).
+    /// Es la base para reescalar una página sin rasterizarla.
+    /// </summary>
+    public void TransformContent(double a, double b, double c, double d, double e, double f)
+    {
+        ObjectDisposedException.ThrowIf(_disposed != 0, this);
+
+        var count = PdfiumNative.FPDFPage_CountObjects(_page);
+        for (var index = 0; index < count; index++)
+        {
+            var pageObject = PdfiumNative.FPDFPage_GetObject(_page, index);
+            if (pageObject != 0)
+            {
+                PdfiumNative.FPDFPageObj_Transform(pageObject, a, b, c, d, e, f);
+            }
+        }
+
+        PdfiumNative.FPDFPage_TransformAnnots(_page, a, b, c, d, e, f);
+        _ = PdfiumNative.FPDFPage_GenerateContent(_page);
+    }
+
     /// <summary>
     /// Renderiza la página completa en un búfer BGRA de 32 bits ya asignado por el llamador.
     /// </summary>
@@ -70,7 +130,8 @@ public sealed unsafe class PdfiumPage : IDisposable
         int tileX,
         int tileY,
         PdfRenderOptions options = PdfRenderOptions.Default)
-    {        ObjectDisposedException.ThrowIf(_disposed != 0, this);
+    {
+        ObjectDisposedException.ThrowIf(_disposed != 0, this);
 
         if (destination is null)
         {
@@ -169,6 +230,76 @@ public sealed unsafe class PdfiumPage : IDisposable
                 tileX,
                 tileY,
                 options);
+        }
+    }
+
+    /// <summary>
+    /// Renderiza la página completa en escala de grises (1 byte por píxel).
+    /// Es el formato que usa el análisis de contenido (detección de etiquetas).
+    /// </summary>
+    public void RenderGray(Span<byte> destination, int pixelWidth, int pixelHeight, int stride)
+    {
+        ObjectDisposedException.ThrowIf(_disposed != 0, this);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(pixelWidth);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(pixelHeight);
+
+        if (stride < pixelWidth)
+        {
+            throw new ArgumentOutOfRangeException(nameof(stride), "El paso debe cubrir al menos un píxel por columna.");
+        }
+
+        if (destination.Length < (long)stride * pixelHeight)
+        {
+            throw new ArgumentException("El búfer es más pequeño de lo que indican las dimensiones.", nameof(destination));
+        }
+
+        fixed (byte* pointer = destination)
+        {
+            var bitmap = PdfiumNative.FPDFBitmap_CreateEx(
+                pixelWidth,
+                pixelHeight,
+                PdfiumNative.FPDFBitmap_Gray,
+                (nint)pointer,
+                stride);
+
+            if (bitmap == 0)
+            {
+                throw new PdfiumException(PdfiumError.Internal, "No se pudo crear el mapa de bits en gris.");
+            }
+
+            try
+            {
+                PdfiumNative.FPDFBitmap_FillRect(bitmap, 0, 0, pixelWidth, pixelHeight, 0xFFFFFFFF);
+
+                var matrix = new FsMatrix
+                {
+                    A = (float)(pixelWidth / Width),
+                    B = 0,
+                    C = 0,
+                    D = (float)(pixelHeight / Height),
+                    E = 0,
+                    F = 0,
+                };
+
+                var clipping = new FsRectF
+                {
+                    Left = 0,
+                    Top = 0,
+                    Right = pixelWidth,
+                    Bottom = pixelHeight,
+                };
+
+                PdfiumNative.FPDF_RenderPageBitmapWithMatrix(
+                    bitmap,
+                    _page,
+                    in matrix,
+                    in clipping,
+                    (int)PdfRenderOptions.Annotations);
+            }
+            finally
+            {
+                PdfiumNative.FPDFBitmap_Destroy(bitmap);
+            }
         }
     }
 

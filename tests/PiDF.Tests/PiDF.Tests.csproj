@@ -19,6 +19,7 @@
     <ProjectReference Include="..\..\src\PiDF.Core\PiDF.Core.csproj" />
     <ProjectReference Include="..\..\src\PiDF.Pdfium\PiDF.Pdfium.csproj" />
     <ProjectReference Include="..\..\src\PiDF.Pdf\PiDF.Pdf.csproj" />
+    <ProjectReference Include="..\..\src\PiDF.Labels\PiDF.Labels.csproj" />
   </ItemGroup>
 
 </Project>

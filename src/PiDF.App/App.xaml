@@ -13,6 +13,8 @@
 
       <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
       <converters:NullToVisibilityConverter x:Key="NullToVisibility" />
+      <converters:InverseBoolConverter x:Key="InverseBool" />
+      <converters:InverseBoolToVisibilityConverter x:Key="InverseBoolToVisibility" />
     </ResourceDictionary>
   </Application.Resources>
 </Application>

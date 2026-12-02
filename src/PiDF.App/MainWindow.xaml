@@ -18,6 +18,9 @@
 
   <Window.InputBindings>
     <KeyBinding Key="O" Command="{Binding OpenCommand}" Modifiers="Control" />
+    <KeyBinding Key="S" Command="{Binding SaveCommand}" Modifiers="Control" />
+    <KeyBinding Key="P" Command="{Binding RequestPrintCommand}" Modifiers="Control" />
+    <KeyBinding Key="L" Command="{Binding RequestLabelsCommand}" Modifiers="Control" />
     <KeyBinding Key="OemPlus" Command="{Binding ZoomInCommand}" Modifiers="Control" />
     <KeyBinding Key="Add" Command="{Binding ZoomInCommand}" Modifiers="Control" />
     <KeyBinding Key="OemMinus" Command="{Binding ZoomOutCommand}" Modifiers="Control" />
@@ -38,75 +41,133 @@
             Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
             BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
             BorderThickness="0,0,0,1">
-      <Grid>
-        <Grid.ColumnDefinitions>
-          <ColumnDefinition Width="Auto" />
-          <ColumnDefinition Width="Auto" />
-          <ColumnDefinition Width="Auto" />
-          <ColumnDefinition Width="*" />
-        </Grid.ColumnDefinitions>
+      <StackPanel>
+        <!-- Fila 1: documento, zoom, estado -->
+        <Grid>
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="Auto" />
+          </Grid.ColumnDefinitions>
 
-        <StackPanel Grid.Column="0" Orientation="Horizontal">
-          <Button MinWidth="90"
-                  Padding="12,6"
-                  Command="{Binding OpenCommand}"
-                  Content="Abrir…" />
-        </StackPanel>
+          <StackPanel Grid.Column="0" Orientation="Horizontal">
+            <Button MinWidth="88"
+                    Padding="12,6"
+                    Command="{Binding OpenCommand}"
+                    Content="Abrir…" />
+            <Button MinWidth="88"
+                    Margin="6,0,0,0"
+                    Padding="12,6"
+                    Command="{Binding SaveCommand}"
+                    Content="Guardar"
+                    ToolTip="Guardar los cambios (Ctrl+S) · crea una copia .bak" />
+          </StackPanel>
 
-        <StackPanel Grid.Column="1"
-                    Margin="16,0,0,0"
-                    Orientation="Horizontal">
-          <Button Width="34"
-                  Padding="0,4"
-                  Command="{Binding ZoomOutCommand}"
-                  Content="−"
-                  ToolTip="Reducir zoom (Ctrl + rueda)" />
-          <TextBlock MinWidth="64"
-                     Margin="4,0"
+          <StackPanel Grid.Column="1"
+                      Margin="16,0,0,0"
+                      Orientation="Horizontal">
+            <Button Width="34"
+                    Padding="0,4"
+                    Command="{Binding ZoomOutCommand}"
+                    Content="−"
+                    ToolTip="Reducir zoom (Ctrl + rueda)" />
+            <TextBlock MinWidth="62"
+                       Margin="4,0"
+                       VerticalAlignment="Center"
+                       FontWeight="SemiBold"
+                       Text="{Binding ZoomText}"
+                       TextAlignment="Center" />
+            <Button Width="34"
+                    Padding="0,4"
+                    Command="{Binding ZoomInCommand}"
+                    Content="+"
+                    ToolTip="Ampliar zoom (Ctrl + rueda)" />
+            <Button Margin="8,0,0,0"
+                    Padding="12,6"
+                    Command="{Binding FitWidthCommand}"
+                    Content="Ajustar ancho" />
+            <Button Margin="6,0,0,0"
+                    Padding="12,6"
+                    Command="{Binding ResetZoomCommand}"
+                    Content="100 %" />
+          </StackPanel>
+
+          <StackPanel Grid.Column="2"
+                      Margin="16,0,0,0"
+                      Orientation="Horizontal">
+            <TextBlock VerticalAlignment="Center" Text="Página" />
+            <TextBox Width="56"
+                     Height="30"
+                     Margin="6,0"
+                     VerticalContentAlignment="Center"
+                     Text="{Binding CurrentPage, UpdateSourceTrigger=LostFocus}"
+                     TextAlignment="Center">
+              <TextBox.InputBindings>
+                <KeyBinding Key="Enter" Command="{Binding GoToPageCommand}" />
+              </TextBox.InputBindings>
+            </TextBox>
+            <TextBlock VerticalAlignment="Center" Text="{Binding PageIndicator}" />
+          </StackPanel>
+
+          <TextBlock Grid.Column="3"
+                     Margin="16,0,0,0"
+                     HorizontalAlignment="Left"
                      VerticalAlignment="Center"
-                     FontWeight="SemiBold"
-                     Text="{Binding ZoomText}"
-                     TextAlignment="Center" />
+                     Opacity="0.7"
+                     Text="{Binding StatusText}"
+                     TextTrimming="CharacterEllipsis" />
+
+          <StackPanel Grid.Column="4" Orientation="Horizontal">
+            <Button MinWidth="120"
+                    Padding="12,6"
+                    Command="{Binding RequestLabelsCommand}"
+                    Content="Etiquetas…"
+                    ToolTip="Detectar etiquetas 4×6 y recortarlas o imprimirlas" />
+            <Button MinWidth="96"
+                    Margin="6,0,0,0"
+                    Padding="12,6"
+                    Command="{Binding RequestPrintCommand}"
+                    Content="Imprimir…" />
+          </StackPanel>
+        </Grid>
+
+        <!-- Fila 2: edición de páginas -->
+        <StackPanel Margin="0,8,0,0" Orientation="Horizontal">
+          <TextBlock Margin="0,0,8,0"
+                     VerticalAlignment="Center"
+                     Opacity="0.65"
+                     Text="Página:" />
           <Button Width="34"
                   Padding="0,4"
-                  Command="{Binding ZoomInCommand}"
-                  Content="+"
-                  ToolTip="Ampliar zoom (Ctrl + rueda)" />
-          <Button Margin="8,0,0,0"
+                  Command="{Binding MovePageBackCommand}"
+                  Content="◀"
+                  ToolTip="Mover la página actual hacia atrás" />
+          <Button Width="34"
+                  Margin="4,0,0,0"
+                  Padding="0,4"
+                  Command="{Binding MovePageForwardCommand}"
+                  Content="▶"
+                  ToolTip="Mover la página actual hacia delante" />
+          <Button Margin="12,0,0,0"
                   Padding="12,6"
-                  Command="{Binding FitWidthCommand}"
-                  Content="Ajustar ancho" />
-          <Button Margin="8,0,0,0"
+                  Command="{Binding RotateLeftCommand}"
+                  Content="Girar ↺" />
+          <Button Margin="6,0,0,0"
                   Padding="12,6"
-                  Command="{Binding ResetZoomCommand}"
-                  Content="100 %" />
+                  Command="{Binding RotateRightCommand}"
+                  Content="Girar ↻" />
+          <Button Margin="12,0,0,0"
+                  Padding="12,6"
+                  Command="{Binding ExtractPageCommand}"
+                  Content="Extraer página…" />
+          <Button Margin="6,0,0,0"
+                  Padding="12,6"
+                  Command="{Binding DeletePageCommand}"
+                  Content="Eliminar página" />
         </StackPanel>
-
-        <StackPanel Grid.Column="2"
-                    Margin="16,0,0,0"
-                    Orientation="Horizontal">
-          <TextBlock VerticalAlignment="Center" Text="Página" />
-          <TextBox Width="60"
-                   Height="30"
-                   Margin="6,0"
-                   VerticalContentAlignment="Center"
-                   Text="{Binding CurrentPage, UpdateSourceTrigger=LostFocus}"
-                   TextAlignment="Center">
-            <TextBox.InputBindings>
-              <KeyBinding Key="Enter" Command="{Binding GoToPageCommand}" />
-            </TextBox.InputBindings>
-          </TextBox>
-          <TextBlock VerticalAlignment="Center" Text="{Binding PageIndicator}" />
-        </StackPanel>
-
-        <TextBlock Grid.Column="3"
-                   Margin="16,0,0,0"
-                   HorizontalAlignment="Right"
-                   VerticalAlignment="Center"
-                   Opacity="0.7"
-                   Text="{Binding StatusText}"
-                   TextTrimming="CharacterEllipsis" />
-      </Grid>
+      </StackPanel>
     </Border>
 
     <!-- Área del documento -->

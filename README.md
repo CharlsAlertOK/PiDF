@@ -22,7 +22,11 @@ Los editores de PDF gratuitos suelen limitar lo importante: 3 páginas al conver
 
 | Módulo | Estado |
 |---|---|
-| Visor: abrir, teselas, zoom, ajuste de ancho, navegación, PDFs con contraseña | **Hecho (E0)** |
+| Visor: abrir, teselas, zoom, ajuste de ancho, navegación, PDFs con contraseña | **Hecho** |
+| Edición de páginas: girar, mover, eliminar, extraer, guardar con copia `.bak` | **Hecho** |
+| **Etiquetas 4×6**: detección automática, recorte vectorial, impresión directa | **Hecho** |
+| **Impresión**: selección de impresora, tamaño exacto, rotación automática | **Hecho** |
+| CLI: `info`, `render`, `labels`, `crop`, `print`, `printers` | **Hecho** |
 | Visor: búsqueda, miniaturas, selección de texto, diseños de página | En curso (E1) |
 | Anotar y comentar + XFDF | Planificado (E2) |
 | Organizar páginas, unir, dividir, marcas de agua | Planificado (E3) |
@@ -64,18 +68,32 @@ dotnet run --project src/PiDF.App -- "C:\ruta\a\tu.pdf"
 ### Smart App Control y firma Authenticode
 
 Windows 11 con **Smart App Control** activo bloquea los ejecutables y DLL que no
-tienen reputación **ni firma válida**: es el comportamiento documentado por
-Microsoft (si no hay reputación, comprueba la firma; si no hay firma, bloquea).
+tienen reputación **ni firma válida**. Además, la política solo acepta cadenas de
+confianza que conoce: **un certificado autofirmado instalado únicamente en el
+almacén del usuario no basta**, y el binario sigue bloqueado.
 
-Por eso πDF se firma siempre:
+Por eso hay dos pasos:
 
-- **Desarrollo:** `build/new-dev-cert.ps1` crea un certificado autofirmado de firma
-  de código y lo instala en `CurrentUser\Root` y `CurrentUser\TrustedPublisher`.
-  `build/build.ps1` firma la compilación con él automáticamente. El `.pfx` queda en
-  `third_party/certs/` y **nunca se versiona**.
-- **Versiones públicas:** CI firma los binarios de x64 y ARM64 con un certificado
-  real (secretos `PIDF_SIGNING_PFX_BASE64` y `PIDF_SIGNING_PFX_PASSWORD`) y sellado
-  de tiempo RFC 3161.
+```powershell
+# 1. Crear el certificado de desarrollo (una sola vez)
+pwsh build/new-dev-cert.ps1
+
+# 2. Confiarlo en el equipo (pide permiso de administrador, una sola vez)
+pwsh build/trust-dev-cert.ps1
+```
+
+`trust-dev-cert.ps1` instala **solo la clave pública** en `LocalMachine\Root` y
+`LocalMachine\TrustedPublisher`. No desactiva Smart App Control: únicamente hace que
+Windows acepte los binarios firmados con ese certificado. Se puede deshacer con
+`-Remove`.
+
+Sin ese paso, `dotnet build` funciona pero Windows no deja ejecutar el resultado
+(código `0x800711C7`, «una directiva de Control de aplicaciones bloqueó este
+archivo»).
+
+- **Versiones públicas:** CI firma x64 y ARM64 con un certificado real (secretos
+  `PIDF_SIGNING_PFX_BASE64` y `PIDF_SIGNING_PFX_PASSWORD`) y sellado de tiempo
+  RFC 3161.
 
 El certificado de desarrollo sirve **solo para tu equipo**. No lo uses para
 distribuir πDF: cualquiera con su clave privada podría firmar código en nombre del
@@ -85,14 +103,16 @@ proyecto.
 
 ```
 src/
-  PiDF.App/      Aplicación WPF (Fluent 2), lienzo por teselas, MVVM
-  PiDF.Core/     Modelo de documento, comandos, utilidades (PNG, etc.)
+  PiDF.App/      Aplicación WPF (Fluent 2), lienzo por teselas, MVVM, asistente de etiquetas
+  PiDF.Core/     Utilidades (escritor PNG, CRC)
   PiDF.Pdf/      Capa documental propia: lector/escritor, cifrado, AcroForm, firmas
-  PiDF.Pdfium/   Interoperabilidad con PDFium: render, texto, objetos
+  PiDF.Pdfium/   Interoperabilidad con PDFium: render, texto, objetos, operaciones de página
+  PiDF.Labels/   Detección de etiquetas, recorte vectorial y exportación
+  PiDF.Printing/ Impresión a tamaño exacto y selección de impresora
   PiDF.Cli/      Herramientas de línea de comandos (lotes y automatización)
 tests/
   PiDF.Tests/    Pruebas (xUnit v3)
-build/           Scripts de dependencias nativas y empaquetado
+build/           Scripts de dependencias nativas, firma y empaquetado
 docs/            Documentación técnica
 third_party/     Binarios descargados (ignorados por git)
 ```
@@ -100,9 +120,18 @@ third_party/     Binarios descargados (ignorados por git)
 ## Herramientas de línea de comandos
 
 ```powershell
-dotnet run --project src/PiDF.Cli -- info documento.pdf
-dotnet run --project src/PiDF.Cli -- render documento.pdf salida.png --page 2 --dpi 150
+pidf info documento.pdf
+pidf render documento.pdf salida.png --page 2 --dpi 150
+
+# Etiquetas 4×6: detectar, guardar o imprimir directamente
+pidf labels factura.pdf
+pidf labels lote.pdf --out salida --separate --png
+pidf labels lote.pdf --print --printer "Zebra ZD421"
+
+pidf printers
 ```
+
+Detalles en [docs/etiquetas.md](docs/etiquetas.md).
 
 ## Hoja de ruta
 

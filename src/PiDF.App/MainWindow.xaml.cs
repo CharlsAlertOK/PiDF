@@ -5,7 +5,10 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Threading;
+using PiDF.App.Settings;
 using PiDF.App.ViewModels;
+using PiDF.App.Views;
+using PiDF.Printing;
 
 namespace PiDF.App;
 
@@ -22,6 +25,8 @@ public partial class MainWindow : Window
         var viewModel = new MainViewModel(Dispatcher);
         viewModel.ScrollToPageRequested += ScrollToPage;
         viewModel.FitWidthRequested += ApplyFitWidth;
+        viewModel.LabelsRequested += OpenLabelAssistant;
+        viewModel.PrintRequested += PrintCurrentDocument;
         DataContext = viewModel;
 
         Loaded += OnLoaded;
@@ -160,5 +165,51 @@ public partial class MainWindow : Window
         }
 
         Viewport.ScrollToVerticalOffset(offset);
+    }
+
+    private void OpenLabelAssistant()
+    {
+        var content = ViewModel.Content;
+        if (content is null)
+        {
+            ViewModel.StatusText = "Abre un PDF antes de usar el asistente de etiquetas.";
+            return;
+        }
+
+        var settings = AppSettings.Load();
+        var window = new LabelAssistantWindow(content, ViewModel.DocumentName, settings)
+        {
+            Owner = this,
+        };
+
+        window.ShowDialog();
+    }
+
+    private async void PrintCurrentDocument()
+    {
+        var content = ViewModel.Content;
+        if (content is null)
+        {
+            ViewModel.StatusText = "Abre un PDF antes de imprimir.";
+            return;
+        }
+
+        try
+        {
+            var result = await Task.Run(() => PdfPrinter.Print(
+                content,
+                new PrintOptions
+                {
+                    ShowDialog = true,
+                    DocumentName = ViewModel.DocumentName,
+                    Password = null,
+                })).ConfigureAwait(true);
+
+            ViewModel.StatusText = result.Message;
+        }
+        catch (Exception exception) when (exception is InvalidOperationException or IOException)
+        {
+            ViewModel.StatusText = $"No se pudo imprimir: {exception.Message}";
+        }
     }
 }

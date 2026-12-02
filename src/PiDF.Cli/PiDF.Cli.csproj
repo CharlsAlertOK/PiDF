@@ -1,16 +1,19 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <AssemblyName>pidf</AssemblyName>
+    <RootNamespace>PiDF.Cli</RootNamespace>
+  </PropertyGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\PiDF.Core\PiDF.Core.csproj" />
     <ProjectReference Include="..\PiDF.Pdfium\PiDF.Pdfium.csproj" />
     <ProjectReference Include="..\PiDF.Pdf\PiDF.Pdf.csproj" />
+    <ProjectReference Include="..\PiDF.Labels\PiDF.Labels.csproj" />
+    <ProjectReference Include="..\PiDF.Printing\PiDF.Printing.csproj" />
   </ItemGroup>
-
-  <PropertyGroup>
-    <OutputType>Exe</OutputType>
-    <TargetFramework>net10.0</TargetFramework>
-    <ImplicitUsings>enable</ImplicitUsings>
-    <Nullable>enable</Nullable>
-  </PropertyGroup>
 
 </Project>

@@ -69,6 +69,89 @@ public sealed unsafe class PdfiumDocument : IDisposable
     public static PdfiumDocument LoadFile(string path, string? password = null)
         => Load(File.ReadAllBytes(path), password);
 
+    /// <summary>Crea un documento vacío.</summary>
+    public static PdfiumDocument CreateNew()
+    {
+        PdfiumLibrary.EnsureInitialized();
+
+        var document = PdfiumNative.FPDF_CreateNewDocument();
+        return document == 0
+            ? throw new PdfiumException(PdfiumError.Internal, "No se pudo crear un documento vacío.")
+            : new PdfiumDocument(document, 0);
+    }
+
+    /// <summary>
+    /// Copia páginas de otro documento al final de este, en el orden indicado.
+    /// Devuelve el índice de la primera página insertada.
+    /// </summary>
+    public int ImportPages(PdfiumDocument source, IReadOnlyList<int> pageIndices, int insertAt = -1)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        ObjectDisposedException.ThrowIf(_disposed != 0, this);
+
+        if (pageIndices.Count == 0)
+        {
+            return PageCount;
+        }
+
+        var target = insertAt < 0 ? PageCount : insertAt;
+        var indices = new int[pageIndices.Count];
+        for (var index = 0; index < indices.Length; index++)
+        {
+            indices[index] = pageIndices[index];
+        }
+
+        bool imported;
+        fixed (int* pointer = indices)
+        {
+            imported = PdfiumNative.FPDF_ImportPagesByIndex(
+                _document,
+                source._document,
+                pointer,
+                (uint)indices.Length,
+                target);
+        }
+
+        return imported
+            ? target
+            : throw new PdfiumException(PdfiumError.Internal, "No se pudieron importar las páginas.");
+    }
+
+    /// <summary>Guarda el documento completo (sin actualización incremental).</summary>
+    public void Save(Stream destination)
+    {
+        ArgumentNullException.ThrowIfNull(destination);
+        ObjectDisposedException.ThrowIf(_disposed != 0, this);
+
+        var writer = PdfiumNative.CreateFileWrite(destination, out var handle);
+        try
+        {
+            if (!PdfiumNative.FPDF_SaveAsCopy(_document, (nint)writer, PdfiumNative.FPDF_NO_INCREMENTAL))
+            {
+                throw new PdfiumException(PdfiumError.Internal, "PDFium no pudo guardar el documento.");
+            }
+        }
+        finally
+        {
+            PdfiumNative.FreeFileWrite(writer, handle);
+        }
+    }
+
+    /// <summary>Guarda el documento en un archivo.</summary>
+    public void SaveTo(string path)
+    {
+        using var stream = File.Create(path);
+        Save(stream);
+    }
+
+    /// <summary>Guarda el documento en memoria.</summary>
+    public byte[] SaveBytes()
+    {
+        using var stream = new MemoryStream();
+        Save(stream);
+        return stream.ToArray();
+    }
+
     public int PageCount
     {
         get

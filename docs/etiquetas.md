@@ -1,0 +1,109 @@
+# Etiquetas 4×6: detección, recorte e impresión
+
+πDF está pensado para el caso real de tener una etiqueta de 4×6 pulgadas dentro de
+una hoja grande (carta, A4) y necesitar imprimirla en la impresora de etiquetas sin
+recortar a mano ni mover reglas.
+
+## Cómo funciona
+
+1. **Detección por proporción.** Una etiqueta 4×6 tiene una proporción de 2:3
+   (0,667). πDF analiza el contenido de cada página y busca bloques con esa
+   proporción, en vertical o en horizontal.
+2. **Recorte exacto.** El recorte se ajusta a la proporción de la etiqueta
+   *expandiendo* el área, nunca recortando contenido. Si el contenido ya mide
+   288×432 pt, el recorte es exactamente ese: **escala 1:1**, sin reescalar códigos
+   de barras.
+3. **Extracción vectorial.** El resultado es un PDF nuevo con páginas de 4×6
+   pulgadas exactas. El contenido se transforma con PDFium (objetos y anotaciones),
+   no se rasteriza, así que el texto sigue siendo texto.
+4. **Impresión a tamaño exacto.** Al imprimir se rasteriza a la resolución de la
+   impresora y se coloca en una página del tamaño del papel, con el tamaño de medio
+   correcto en el *print ticket*, para que el controlador no reescale.
+
+## Estrategia de detección
+
+| Paso | Cuándo se aplica | Resultado |
+|---|---|---|
+| Página completa | La página mide lo mismo que la etiqueta y tiene su proporción | 1 etiqueta, confianza 97 % |
+| Cuadrícula | La hoja tiene huecos en blanco que la dividen en celdas | Una etiqueta por celda |
+| Contenido | Todo el contenido de la página forma un bloque con la proporción | 1 etiqueta |
+| Ventana | Opcional (`EnableWindowFallback`), desactivado por omisión | Último recurso |
+
+**Por qué la ventana está desactivada:** aceptar «cualquier bloque con proporción
+2:3» confunde el bloque de texto de una página A4 con una etiqueta. Se comprobó con
+un caso real y se optó por no generar falsos positivos.
+
+Parámetros que se pueden ajustar:
+
+| Opción | Por omisión | Para qué |
+|---|---|---|
+| `LabelSize` | 4×6 in (288×432 pt) | Tamaño buscado. También acepta 100×150 mm y A6 |
+| `AspectTolerance` | 0,08 | Tolerancia de proporción (±8 %) |
+| `Margin` | 0 | Margen extra alrededor del contenido |
+| `GutterInches` | 0,12 | Separación mínima entre etiquetas |
+| `MinimumSidePoints` | 72 | Evita detectar marcas pequeñas |
+| `PreferNaturalSize` | sí | Exige que el tamaño se parezca al de la etiqueta |
+| `AnalysisDpi` | 100 | Resolución del análisis (velocidad) |
+
+## En la aplicación
+
+**Etiquetas…** (Ctrl+L) abre el asistente:
+
+1. Elige el tamaño de etiqueta y, si quieres, el margen.
+2. Elige la impresora de etiquetas. **No es obligatorio**: si no eliges ninguna se
+   usa la predeterminada de Windows. La elección se recuerda entre sesiones.
+3. Pulsa **Escanear**. Aparecen todas las etiquetas del documento con su miniatura.
+4. Revisa y desmarca las que no quieras.
+5. **Imprimir etiquetas**, **Guardar PDF…** o **Guardar PNG…**.
+
+También hay acciones por etiqueta: **Guardar esta…** y **Copiar imagen**.
+
+## Desde la línea de comandos
+
+```powershell
+# Ver qué etiquetas hay (sin guardar nada)
+pidf labels factura.pdf
+
+# Guardar un PDF con todas las etiquetas, una por página de 4×6
+pidf labels factura.pdf --out salida
+
+# Un archivo por etiqueta, con PNG a 300 ppp
+pidf labels lote.pdf --out salida --separate --png
+
+# Detectar y enviar directamente a la impresora de etiquetas
+pidf labels lote.pdf --print --printer "Zebra ZD421"
+
+# Recortar un área concreta (en puntos) a 4×6
+pidf crop entrada.pdf etiqueta.pdf --rect 100,120,288,432
+
+# Imprimir un PDF ya recortado
+pidf print etiqueta.pdf --printer "Zebra ZD421" --size 4x6
+
+# Ver las impresoras y cuáles parecen de etiquetas
+pidf printers
+```
+
+Códigos de salida: `0` correcto, `1` uso incorrecto, `2` error del motor PDF,
+`3` archivo inexistente, `4` error de entrada/salida, `5` no se encontraron
+etiquetas, `6` fallo de impresión.
+
+## Impresión: decisiones
+
+- **La impresora es una preferencia, no una obligación.** Siempre se puede cambiar
+  en el asistente; si no hay ninguna guardada, se usa la predeterminada.
+- **Tamaño exacto.** Se busca un tamaño de papel compatible en las capacidades de la
+  impresora (tolerancia del 5 %); si no existe, se pide uno personalizado de 4×6.
+- **Rotación automática.** Si la etiqueta es apaisada y el papel vertical (o al
+  contrario), se gira para que quepa.
+- **Sin escalado del controlador.** El contenido ya viene al tamaño del papel, así
+  que el controlador no necesita «ajustar a la página».
+
+## Limitaciones conocidas
+
+- Una etiqueta **sin márgenes** pegada al borde de la hoja puede confundirse con el
+  bloque de texto de la página; en ese caso el asistente permite revisar y
+  desmarcar.
+- Las páginas giradas se soportan (se comprobó con `/Rotate 90`), pero el resultado
+  se orienta según el contenido.
+- Todavía no hay recorte manual arrastrando el ratón sobre la página; llega con el
+  módulo de edición (E4).

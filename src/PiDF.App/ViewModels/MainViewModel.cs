@@ -21,6 +21,10 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     private readonly Dispatcher _dispatcher;
 
+    private byte[]? _content;
+    private string? _password;
+    private bool _fitWidthMode;
+
     [ObservableProperty]
     private PdfDocumentSession? _session;
 
@@ -42,7 +46,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     private double _viewportWidth;
 
-    private bool _fitWidthMode;
+    [ObservableProperty]
+    private bool _isModified;
 
     public MainViewModel(Dispatcher dispatcher) => _dispatcher = dispatcher;
 
@@ -50,17 +55,30 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     public string? FilePath { get; private set; }
 
+    /// <summary>Bytes del documento actual, con los cambios aplicados.</summary>
+    public byte[]? Content => _content;
+
     public bool HasDocument => Session is not null;
+
+    public bool HasPassword => _password is not null;
 
     public string ZoomText => Zoom.ToString("P0", CultureInfo.CurrentCulture);
 
     public string PageIndicator => Session is null ? string.Empty : $"de {Session.PageCount}";
+
+    public string DocumentName => FilePath is null ? "Sin título" : Path.GetFileName(FilePath);
 
     /// <summary>La vista desplaza el documento a la página indicada.</summary>
     public event Action<int>? ScrollToPageRequested;
 
     /// <summary>La vista debe recalcular "ajustar ancho" cuando el diseño ya está medido.</summary>
     public event Action? FitWidthRequested;
+
+    /// <summary>El usuario pidió abrir el asistente de etiquetas.</summary>
+    public event Action? LabelsRequested;
+
+    /// <summary>El usuario pidió imprimir el documento actual.</summary>
+    public event Action? PrintRequested;
 
     public async Task OpenAsync()
     {
@@ -88,23 +106,32 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
             try
             {
-                var session = await PdfDocumentSession.OpenAsync(path, password, _dispatcher).ConfigureAwait(true);
-                ReplaceSession(session);
+                var content = await File.ReadAllBytesAsync(path).ConfigureAwait(true);
+                var session = await PdfDocumentSession
+                    .OpenAsync(path, content, password, _dispatcher)
+                    .ConfigureAwait(true);
+
                 FilePath = path;
-                WindowTitle = $"{session.DisplayName} — πDF";
+                _password = password;
+                _content = content;
+                ReplaceSession(session);
+                IsModified = false;
+                UpdateTitle();
                 StatusText = $"{session.PageCount} página(s) · PDFium";
                 return;
             }
             catch (PdfiumException exception) when (exception.IsPasswordError)
             {
-                password = PasswordDialog.Ask($"«{Path.GetFileName(path)}» está protegido.\nIntroduce la contraseña de apertura.");
+                password = PasswordDialog.Ask(
+                    $"«{Path.GetFileName(path)}» está protegido.\nIntroduce la contraseña de apertura.");
+
                 if (password is null)
                 {
                     StatusText = "Apertura cancelada: el documento requiere contraseña.";
                     return;
                 }
             }
-            catch (Exception exception)
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or PdfiumException)
             {
                 StatusText = $"No se pudo abrir: {exception.Message}";
                 return;
@@ -129,15 +156,23 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             Pages.Add(new PdfPageItem(session, index));
         }
 
-        CurrentPage = 1;
-        Zoom = 1.0;
+        CurrentPage = Math.Clamp(CurrentPage, 1, Math.Max(1, session.PageCount));
         previous?.Dispose();
 
         OnPropertyChanged(nameof(HasDocument));
         OnPropertyChanged(nameof(PageIndicator));
+        OnPropertyChanged(nameof(DocumentName));
         ScrollToPageRequested?.Invoke(0);
         FitWidthRequested?.Invoke();
     }
+
+    private void UpdateTitle()
+    {
+        var mark = IsModified ? " •" : string.Empty;
+        WindowTitle = $"{DocumentName}{mark} — πDF";
+    }
+
+    partial void OnIsModifiedChanged(bool value) => UpdateTitle();
 
     private double ComputeFitWidth(PdfDocumentSession session)
     {
@@ -152,7 +187,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             widest = Math.Max(widest, page.Width);
         }
 
-        return widest <= 0 ? 1.0 : Math.Clamp((ViewportWidth - 48) / widest, ZoomStops[0], ZoomStops[^1]);
+        return widest <= 0
+            ? 1.0
+            : Math.Clamp((ViewportWidth - 48) / widest, ZoomStops[0], ZoomStops[^1]);
     }
 
     [RelayCommand]
@@ -262,6 +299,212 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             CurrentPage = Math.Clamp(value, 1, Session.PageCount);
         }
     }
+
+    // --- Edición de páginas -----------------------------------------------------
+
+    [RelayCommand]
+    private Task RotateLeft() => ApplyEditAsync(
+        content => PdfPageOperations.Rotate(content, CurrentPage - 1, -1, _password),
+        "Página girada a la izquierda.");
+
+    [RelayCommand]
+    private Task RotateRight() => ApplyEditAsync(
+        content => PdfPageOperations.Rotate(content, CurrentPage - 1, 1, _password),
+        "Página girada a la derecha.");
+
+    [RelayCommand]
+    private Task MovePageBack() => MovePage(CurrentPage - 2);
+
+    [RelayCommand]
+    private Task MovePageForward() => MovePage(CurrentPage);
+
+    private Task MovePage(int targetIndex)
+    {
+        var session = Session;
+        if (session is null || targetIndex < 0 || targetIndex >= session.PageCount)
+        {
+            return Task.CompletedTask;
+        }
+
+        var from = CurrentPage - 1;
+        return ApplyEditAsync(
+            content => PdfPageOperations.Move(content, from, targetIndex, _password),
+            $"Página movida a la posición {targetIndex + 1}.",
+            keepPage: targetIndex + 1);
+    }
+
+    [RelayCommand]
+    private Task DeletePage()
+    {
+        var session = Session;
+        if (session is null)
+        {
+            return Task.CompletedTask;
+        }
+
+        if (session.PageCount <= 1)
+        {
+            StatusText = "No se puede eliminar la única página del documento.";
+            return Task.CompletedTask;
+        }
+
+        var index = CurrentPage - 1;
+        return ApplyEditAsync(
+            content => PdfPageOperations.Delete(content, [index], _password),
+            $"Página {index + 1} eliminada.",
+            keepPage: Math.Max(1, CurrentPage - 1));
+    }
+
+    [RelayCommand]
+    private Task ExtractPage()
+    {
+        var session = Session;
+        var content = _content;
+        if (session is null || content is null)
+        {
+            return Task.CompletedTask;
+        }
+
+        var dialog = new SaveFileDialog
+        {
+            Title = "Extraer la página actual",
+            Filter = "Documento PDF (*.pdf)|*.pdf",
+            FileName = $"{Path.GetFileNameWithoutExtension(DocumentName)}-pagina-{CurrentPage:000}.pdf",
+            AddExtension = true,
+            DefaultExt = ".pdf",
+        };
+
+        if (dialog.ShowDialog() != true)
+        {
+            return Task.CompletedTask;
+        }
+
+        try
+        {
+            var page = CurrentPage - 1;
+            var pdf = PdfPageOperations.Extract(content, [page], _password);
+            File.WriteAllBytes(dialog.FileName, pdf);
+            StatusText = $"Página {CurrentPage} guardada en {dialog.FileName}";
+        }
+        catch (Exception exception) when (exception is IOException or InvalidOperationException or PdfiumException)
+        {
+            StatusText = $"No se pudo extraer la página: {exception.Message}";
+        }
+
+        return Task.CompletedTask;
+    }
+
+    private async Task ApplyEditAsync(Func<byte[], byte[]> transform, string status, int? keepPage = null)
+    {
+        var session = Session;
+        var content = _content;
+        if (session is null || content is null)
+        {
+            return;
+        }
+
+        IsBusy = true;
+        try
+        {
+            var updated = await Task.Run(() => transform(content)).ConfigureAwait(true);
+            var newSession = await PdfDocumentSession
+                .OpenAsync(FilePath, updated, _password, _dispatcher)
+                .ConfigureAwait(true);
+
+            _content = updated;
+            ReplaceSession(newSession);
+            IsModified = true;
+
+            if (keepPage is { } page)
+            {
+                CurrentPage = Math.Clamp(page, 1, newSession.PageCount);
+                ScrollToPageRequested?.Invoke(CurrentPage - 1);
+            }
+
+            StatusText = status;
+        }
+        catch (Exception exception) when (exception is InvalidOperationException or PdfiumException or IOException)
+        {
+            StatusText = $"No se pudo aplicar el cambio: {exception.Message}";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    [RelayCommand]
+    private async Task Save()
+    {
+        var content = _content;
+        if (content is null)
+        {
+            return;
+        }
+
+        if (FilePath is null)
+        {
+            await SaveAs().ConfigureAwait(true);
+            return;
+        }
+
+        try
+        {
+            var backup = FilePath + ".bak";
+            await Task.Run(() => File.Copy(FilePath, backup, overwrite: true)).ConfigureAwait(true);
+            await File.WriteAllBytesAsync(FilePath, content).ConfigureAwait(true);
+            IsModified = false;
+            StatusText = $"Guardado en {FilePath} (copia previa: {Path.GetFileName(backup)}).";
+        }
+        catch (IOException exception)
+        {
+            StatusText = $"No se pudo guardar: {exception.Message}";
+        }
+    }
+
+    [RelayCommand]
+    private async Task SaveAs()
+    {
+        var content = _content;
+        if (content is null)
+        {
+            return;
+        }
+
+        var dialog = new SaveFileDialog
+        {
+            Title = "Guardar como",
+            Filter = "Documento PDF (*.pdf)|*.pdf",
+            FileName = DocumentName,
+            AddExtension = true,
+            DefaultExt = ".pdf",
+        };
+
+        if (dialog.ShowDialog() != true)
+        {
+            return;
+        }
+
+        try
+        {
+            await File.WriteAllBytesAsync(dialog.FileName, content).ConfigureAwait(true);
+            FilePath = dialog.FileName;
+            IsModified = false;
+            OnPropertyChanged(nameof(DocumentName));
+            UpdateTitle();
+            StatusText = $"Guardado en {dialog.FileName}";
+        }
+        catch (IOException exception)
+        {
+            StatusText = $"No se pudo guardar: {exception.Message}";
+        }
+    }
+
+    [RelayCommand]
+    private void RequestLabels() => LabelsRequested?.Invoke();
+
+    [RelayCommand]
+    private void RequestPrint() => PrintRequested?.Invoke();
 
     public void Dispose()
     {

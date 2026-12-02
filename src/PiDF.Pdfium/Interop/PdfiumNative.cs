@@ -7,7 +7,7 @@ namespace PiDF.Pdfium.Interop;
 /// Enlaces directos a la API C pública de PDFium (BSD-3-Clause).
 /// Solo se declaran las funciones que el proyecto usa realmente.
 /// </summary>
-internal static partial class PdfiumNative
+internal static unsafe partial class PdfiumNative
 {
     private const string Library = "pdfium";
 
@@ -15,10 +15,18 @@ internal static partial class PdfiumNative
     internal const int FPDF_LCD_TEXT = 0x02;
     internal const int FPDF_PRINTING = 0x800;
 
+    internal const int FPDFBitmap_Gray = 1;
     internal const int FPDFBitmap_BGRA = 4;
+
+    /// <summary><c>FPDF_NO_INCREMENTAL</c>: reescribe el documento completo.</summary>
+    internal const uint FPDF_NO_INCREMENTAL = 1 << 1;
 
     internal const int FPDF_ERR_SUCCESS = 0;
     internal const int FPDF_ERR_PASSWORD = 4;
+
+    private static readonly delegate* unmanaged[Cdecl]<nint, void*, uint, int> WriteBlockPointer = &OnWriteBlock;
+
+    // --- Biblioteca y documentos -------------------------------------------------
 
     [LibraryImport(Library)]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -39,6 +47,27 @@ internal static partial class PdfiumNative
     [LibraryImport(Library)]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     internal static partial void FPDF_CloseDocument(nint document);
+
+    [LibraryImport(Library)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial nint FPDF_CreateNewDocument();
+
+    [LibraryImport(Library)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool FPDF_ImportPagesByIndex(
+        nint destinationDocument,
+        nint sourceDocument,
+        int* pageIndices,
+        uint length,
+        int insertAt);
+
+    [LibraryImport(Library)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool FPDF_SaveAsCopy(nint document, nint fileWrite, uint flags);
+
+    // --- Páginas -----------------------------------------------------------------
 
     [LibraryImport(Library)]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -67,6 +96,69 @@ internal static partial class PdfiumNative
         int pageIndex,
         out double width,
         out double height);
+
+    [LibraryImport(Library)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial void FPDFPage_SetMediaBox(nint page, float left, float bottom, float right, float top);
+
+    [LibraryImport(Library)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial void FPDFPage_SetCropBox(nint page, float left, float bottom, float right, float top);
+
+    [LibraryImport(Library)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool FPDFPage_GetMediaBox(
+        nint page,
+        out float left,
+        out float bottom,
+        out float right,
+        out float top);
+
+    [LibraryImport(Library)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial int FPDFPage_CountObjects(nint page);
+
+    [LibraryImport(Library)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial nint FPDFPage_GetObject(nint page, int index);
+
+    [LibraryImport(Library)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial void FPDFPageObj_Transform(
+        nint pageObject,
+        double a,
+        double b,
+        double c,
+        double d,
+        double e,
+        double f);
+
+    [LibraryImport(Library)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial void FPDFPage_TransformAnnots(
+        nint page,
+        double a,
+        double b,
+        double c,
+        double d,
+        double e,
+        double f);
+
+    [LibraryImport(Library)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool FPDFPage_GenerateContent(nint page);
+
+    [LibraryImport(Library)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial int FPDFPage_GetRotation(nint page);
+
+    [LibraryImport(Library)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial void FPDFPage_SetRotation(nint page, int rotate);
+
+    // --- Mapa de bits y renderizado ----------------------------------------------
 
     [LibraryImport(Library)]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -107,6 +199,70 @@ internal static partial class PdfiumNative
         in FsMatrix matrix,
         in FsRectF clipping,
         int flags);
+
+    // --- Escritura ---------------------------------------------------------------
+
+    /// <summary>
+    /// Crea la estructura de escritura para <c>FPDF_SaveAsCopy</c>.
+    /// El llamador debe liberar la estructura y el identificador con
+    /// <see cref="FreeFileWrite"/>.
+    /// </summary>
+    internal static FpdfFileWrite* CreateFileWrite(Stream destination, out GCHandle handle)
+    {
+        handle = GCHandle.Alloc(destination);
+        var writer = (FpdfFileWrite*)NativeMemory.Alloc((nuint)sizeof(FpdfFileWrite));
+        writer->Version = 1;
+        writer->WriteBlock = WriteBlockPointer;
+        writer->State = GCHandle.ToIntPtr(handle);
+        return writer;
+    }
+
+    internal static void FreeFileWrite(FpdfFileWrite* writer, GCHandle handle)
+    {
+        if (writer is not null)
+        {
+            NativeMemory.Free(writer);
+        }
+
+        if (handle.IsAllocated)
+        {
+            handle.Free();
+        }
+    }
+
+    [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static int OnWriteBlock(nint self, void* data, uint size)
+    {
+        try
+        {
+            var writer = (FpdfFileWrite*)self;
+            var destination = (Stream)GCHandle.FromIntPtr(writer->State).Target!;
+            destination.Write(new ReadOnlySpan<byte>(data, (int)size));
+            return 1;
+        }
+        catch (IOException)
+        {
+            return 0;
+        }
+        catch (ObjectDisposedException)
+        {
+            return 0;
+        }
+    }
+}
+
+/// <summary>
+/// Estructura <c>FPDF_FILEWRITE</c>: permite a PDFium escribir el resultado en un
+/// destino gestionado. <see cref="State"/> transporta el identificador del destino.
+/// </summary>
+[StructLayout(LayoutKind.Sequential)]
+internal unsafe struct FpdfFileWrite
+{
+    public int Version;
+
+    public delegate* unmanaged[Cdecl]<nint, void*, uint, int> WriteBlock;
+
+    public nint State;
 }
 
 [StructLayout(LayoutKind.Sequential)]

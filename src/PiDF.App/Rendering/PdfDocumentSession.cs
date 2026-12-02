@@ -28,6 +28,7 @@ public sealed class PdfDocumentSession : IDisposable
     {
         Id = Interlocked.Increment(ref _nextId);
         FilePath = filePath;
+        Content = content;
         Pages = pages;
         _dispatcher = dispatcher;
         _worker = new PdfRenderWorker(content, password);
@@ -39,6 +40,9 @@ public sealed class PdfDocumentSession : IDisposable
     public int Id { get; }
 
     public string? FilePath { get; }
+
+    /// <summary>Contenido del documento tal y como se abrió (o editado).</summary>
+    public byte[] Content { get; }
 
     public IReadOnlyList<PdfPageGeometry> Pages { get; }
 
