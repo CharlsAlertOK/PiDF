@@ -31,4 +31,15 @@ Interesan especialmente los fallos que permitan:
 - Sin telemetría por defecto.
 - Las únicas conexiones de red son: el servidor de sellado de tiempo al firmar (si
   se elige), la descarga de idiomas OCR y la comprobación manual de actualizaciones.
+- **Todos los binarios publicados van firmados con Authenticode** (SHA-256 y
+  sellado de tiempo RFC 3161). Esto permite ejecutarlos con Smart App Control
+  activo y demuestra que no se han alterado desde su publicación.
 - Las versiones publicadas incluyen SBOM y sumas de verificación.
+
+## Certificado de desarrollo
+
+`build/new-dev-cert.ps1` crea un certificado autofirmado **solo para desarrollo
+local** y lo instala en el almacén del usuario. No se versiona y no debe usarse
+para distribuir. Si sospechas que su clave privada se ha filtrado, bórralo de
+`CurrentUser\My`, `CurrentUser\Root` y `CurrentUser\TrustedPublisher` y vuelve a
+generarlo.

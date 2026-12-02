@@ -58,6 +58,36 @@ jobs:
           dotnet publish src/PiDF.App -c Release -r win-arm64 --self-contained true
           -o artifacts/win-arm64
 
+      # Smart App Control bloquea los binarios sin reputacion que no tienen una
+      # firma valida. Las versiones publicas se firman con un certificado real
+      # guardado en los secretos del repositorio (base64 del .pfx).
+      - name: Firmar binarios
+        if: ${{ github.event_name != 'pull_request' }}
+        shell: pwsh
+        env:
+          PIDF_PFX_BASE64: ${{ secrets.PIDF_SIGNING_PFX_BASE64 }}
+          PIDF_PFX_PASSWORD: ${{ secrets.PIDF_SIGNING_PFX_PASSWORD }}
+          PIDF_TIMESTAMP_SERVER: ${{ vars.PIDF_TIMESTAMP_SERVER }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:PIDF_PFX_BASE64)) {
+            Write-Host 'Sin certificado configurado: se publican binarios sin firmar.'
+            exit 0
+          }
+
+          $pfx = Join-Path $env:RUNNER_TEMP 'signing.pfx'
+          [System.IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:PIDF_PFX_BASE64))
+
+          $timestamp = if ([string]::IsNullOrWhiteSpace($env:PIDF_TIMESTAMP_SERVER)) {
+            'http://timestamp.digicert.com'
+          } else {
+            $env:PIDF_TIMESTAMP_SERVER
+          }
+
+          foreach ($folder in 'artifacts/win-x64', 'artifacts/win-arm64') {
+            ./build/sign.ps1 -Path $folder -PfxPath $pfx -PfxPassword $env:PIDF_PFX_PASSWORD -TimestampServer $timestamp -Verify
+            if ($LASTEXITCODE -ne 0) { exit 1 }
+          }
+
       - name: Subir artefactos
         uses: actions/upload-artifact@v4
         with:

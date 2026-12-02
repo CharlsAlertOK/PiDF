@@ -22,7 +22,8 @@ Los editores de PDF gratuitos suelen limitar lo importante: 3 páginas al conver
 
 | Módulo | Estado |
 |---|---|
-| Visor con teselas, zoom, búsqueda y navegación | En curso (E1) |
+| Visor: abrir, teselas, zoom, ajuste de ancho, navegación, PDFs con contraseña | **Hecho (E0)** |
+| Visor: búsqueda, miniaturas, selección de texto, diseños de página | En curso (E1) |
 | Anotar y comentar + XFDF | Planificado (E2) |
 | Organizar páginas, unir, dividir, marcas de agua | Planificado (E3) |
 | Editar texto e imágenes | Planificado (E4) |
@@ -44,15 +45,41 @@ Los editores de PDF gratuitos suelen limitar lo importante: 3 páginas al conver
 ## Compilar y ejecutar
 
 ```powershell
-# 1. Descarga los binarios nativos de PDFium (no se versionan)
+# 1. Prepara el entorno (certificado de desarrollo + PDFium)
+pwsh build/new-dev-cert.ps1
 pwsh build/fetch-pdfium.ps1
 
-# 2. Compila
-dotnet build
+# 2. Compila, firma y ejecuta
+pwsh build/build.ps1 -Run -Document "C:\ruta\a\tu.pdf"
+```
 
-# 3. Ejecuta
+Si prefieres el ciclo manual:
+
+```powershell
+dotnet build
+pwsh build/sign.ps1 -Path src/PiDF.App/bin/Debug/net10.0-windows
 dotnet run --project src/PiDF.App -- "C:\ruta\a\tu.pdf"
 ```
+
+### Smart App Control y firma Authenticode
+
+Windows 11 con **Smart App Control** activo bloquea los ejecutables y DLL que no
+tienen reputación **ni firma válida**: es el comportamiento documentado por
+Microsoft (si no hay reputación, comprueba la firma; si no hay firma, bloquea).
+
+Por eso πDF se firma siempre:
+
+- **Desarrollo:** `build/new-dev-cert.ps1` crea un certificado autofirmado de firma
+  de código y lo instala en `CurrentUser\Root` y `CurrentUser\TrustedPublisher`.
+  `build/build.ps1` firma la compilación con él automáticamente. El `.pfx` queda en
+  `third_party/certs/` y **nunca se versiona**.
+- **Versiones públicas:** CI firma los binarios de x64 y ARM64 con un certificado
+  real (secretos `PIDF_SIGNING_PFX_BASE64` y `PIDF_SIGNING_PFX_PASSWORD`) y sellado
+  de tiempo RFC 3161.
+
+El certificado de desarrollo sirve **solo para tu equipo**. No lo uses para
+distribuir πDF: cualquiera con su clave privada podría firmar código en nombre del
+proyecto.
 
 ## Estructura del repositorio
 
