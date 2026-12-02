@@ -16,7 +16,7 @@ public sealed class AppSettings
     /// <summary>Impresora de etiquetas preferida. Vacío usa la predeterminada de Windows.</summary>
     public string? LabelPrinter { get; set; }
 
-    /// <summary>Tamaño de etiqueta elegido, por ejemplo <c>4x6</c>.</summary>
+    /// <summary>Tamaño de etiqueta elegido, como «ancho x alto» en puntos (por ejemplo 288x432).</summary>
     public string? LabelSize { get; set; }
 
     /// <summary>Margen alrededor del contenido detectado, en puntos.</summary>
@@ -31,6 +31,31 @@ public sealed class AppSettings
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             "PiDF",
             "settings.json");
+
+    /// <summary>Tamaño de etiqueta efectivo, con 4×6 como valor por omisión.</summary>
+    public PiDF.Labels.LabelSize ResolveLabelSize()
+    {
+        if (!string.IsNullOrWhiteSpace(LabelSize))
+        {
+            var normalized = LabelSize.Replace('×', 'x').Replace('X', 'x');
+            var parts = normalized.Split('x');
+
+            if (parts.Length == 2
+                && double.TryParse(parts[0], out var width)
+                && double.TryParse(parts[1], out var height)
+                && width > 0
+                && height > 0)
+            {
+                return new PiDF.Labels.LabelSize(width, height);
+            }
+        }
+
+        return PiDF.Labels.LabelSize.FourBySix;
+    }
+
+    /// <summary>Guarda el tamaño de etiqueta en el formato que entiende <see cref="ResolveLabelSize"/>.</summary>
+    public void StoreLabelSize(PiDF.Labels.LabelSize size)
+        => LabelSize = $"{size.WidthPoints:0}x{size.HeightPoints:0}";
 
     public static AppSettings Load()
     {

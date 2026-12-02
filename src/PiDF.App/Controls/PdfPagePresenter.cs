@@ -37,18 +37,48 @@ public sealed class PdfPagePresenter : FrameworkElement
             1d,
             FrameworkPropertyMetadataOptions.AffectsMeasure | FrameworkPropertyMetadataOptions.AffectsRender));
 
+    /// <summary>Activa el modo de selección de zona con el ratón.</summary>
+    public static readonly DependencyProperty IsSelectionEnabledProperty = DependencyProperty.Register(
+        nameof(IsSelectionEnabled),
+        typeof(bool),
+        typeof(PdfPagePresenter),
+        new FrameworkPropertyMetadata(false, OnSelectionEnabledChanged));
+
     private static readonly Pen BorderPen = CreateBorderPen();
+    private static readonly Brush SelectionFill = CreateSelectionFill();
+    private static readonly Pen SelectionPen = CreateSelectionPen();
 
     private readonly HashSet<PdfTileKey> _pending = [];
     private ScrollViewer? _scrollViewer;
     private int _requestedScaleMilli;
+    private Point? _dragOrigin;
+    private Rect _selection;
+    private bool _dragging;
 
     public PdfPagePresenter()
     {
         ClipToBounds = true;
         Loaded += OnLoaded;
         Unloaded += OnUnloaded;
+        MouseLeftButtonDown += OnMouseDown;
+        MouseMove += OnMouseMove;
+        MouseLeftButtonUp += OnMouseUp;
     }
+
+    /// <summary>Se dispara al soltar el ratón con una zona válida, en puntos PDF.</summary>
+    public event EventHandler<PageSelectionEventArgs>? SelectionCompleted;
+
+    /// <summary>Se dispara cuando el usuario hace clic sin arrastrar.</summary>
+    public event EventHandler? SelectionCleared;
+
+    public bool IsSelectionEnabled
+    {
+        get => (bool)GetValue(IsSelectionEnabledProperty);
+        set => SetValue(IsSelectionEnabledProperty, value);
+    }
+
+    /// <summary>Zona seleccionada en DIP (para dibujar).</summary>
+    public Rect SelectionDip => _selection;
 
     public PdfDocumentSession? Session
     {
@@ -118,6 +148,7 @@ public sealed class PdfPagePresenter : FrameworkElement
         var visible = GetVisibleRect(pageWidth, pageHeight);
         if (visible.IsEmpty)
         {
+            DrawSelection(drawingContext);
             return;
         }
 
@@ -168,6 +199,107 @@ public sealed class PdfPagePresenter : FrameworkElement
                     });
                 }
             }
+        }
+
+        DrawSelection(drawingContext);
+    }
+
+    private void DrawSelection(DrawingContext drawingContext)
+    {
+        if (_selection.IsEmpty || Session is null)
+        {
+            return;
+        }
+
+        drawingContext.DrawRectangle(SelectionFill, SelectionPen, _selection);
+    }
+
+    private void OnMouseDown(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        if (!IsSelectionEnabled || Session is null)
+        {
+            return;
+        }
+
+        _dragOrigin = e.GetPosition(this);
+        _selection = new Rect(_dragOrigin.Value, _dragOrigin.Value);
+        _dragging = true;
+        CaptureMouse();
+        e.Handled = true;
+    }
+
+    private void OnMouseMove(object sender, System.Windows.Input.MouseEventArgs e)
+    {
+        if (!_dragging || _dragOrigin is null)
+        {
+            return;
+        }
+
+        var current = e.GetPosition(this);
+
+        var left = Math.Max(0, Math.Min(_dragOrigin.Value.X, current.X));
+        var top = Math.Max(0, Math.Min(_dragOrigin.Value.Y, current.Y));
+        var right = Math.Min(ActualWidth, Math.Max(_dragOrigin.Value.X, current.X));
+        var bottom = Math.Min(ActualHeight, Math.Max(_dragOrigin.Value.Y, current.Y));
+
+        _selection = new Rect(left, top, Math.Max(0, right - left), Math.Max(0, bottom - top));
+        InvalidateVisual();
+    }
+
+    private void OnMouseUp(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        if (!_dragging)
+        {
+            return;
+        }
+
+        _dragging = false;
+        _dragOrigin = null;
+        ReleaseMouseCapture();
+
+        const double minimumDip = 6;
+        if (_selection.Width < minimumDip || _selection.Height < minimumDip)
+        {
+            _selection = Rect.Empty;
+            InvalidateVisual();
+            SelectionCleared?.Invoke(this, EventArgs.Empty);
+            return;
+        }
+
+        InvalidateVisual();
+
+        var zoom = Zoom <= 0 ? 1 : Zoom;
+        SelectionCompleted?.Invoke(
+            this,
+            new PageSelectionEventArgs(
+                PageIndex,
+                _selection.X / zoom,
+                _selection.Y / zoom,
+                _selection.Width / zoom,
+                _selection.Height / zoom));
+    }
+
+    /// <summary>Quita la zona marcada.</summary>
+    public void ClearSelection()
+    {
+        if (_selection.IsEmpty)
+        {
+            return;
+        }
+
+        _selection = Rect.Empty;
+        InvalidateVisual();
+    }
+
+    private static void OnSelectionEnabledChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+    {
+        var presenter = (PdfPagePresenter)d;
+        var enabled = e.NewValue is true;
+        presenter.Cursor = enabled ? System.Windows.Input.Cursors.Cross : null;
+
+        if (!enabled)
+        {
+            presenter.ClearSelection();
         }
     }
 
@@ -277,6 +409,25 @@ public sealed class PdfPagePresenter : FrameworkElement
         var brush = new SolidColorBrush(Color.FromRgb(0x2A, 0x2E, 0x38));
         brush.Freeze();
         var pen = new Pen(brush, 1);
+        pen.Freeze();
+        return pen;
+    }
+
+    private static SolidColorBrush CreateSelectionFill()
+    {
+        var brush = new SolidColorBrush(Color.FromArgb(0x38, 0x2F, 0x6B, 0xFF));
+        brush.Freeze();
+        return brush;
+    }
+
+    private static Pen CreateSelectionPen()
+    {
+        var brush = new SolidColorBrush(Color.FromRgb(0x2F, 0x6B, 0xFF));
+        brush.Freeze();
+        var pen = new Pen(brush, 1.5)
+        {
+            DashStyle = new DashStyle([4, 3], 0),
+        };
         pen.Freeze();
         return pen;
     }

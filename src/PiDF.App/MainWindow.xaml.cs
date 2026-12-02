@@ -8,6 +8,7 @@ using System.Windows.Threading;
 using PiDF.App.Settings;
 using PiDF.App.ViewModels;
 using PiDF.App.Views;
+using PiDF.App.Controls;
 using PiDF.Printing;
 
 namespace PiDF.App;
@@ -195,6 +196,9 @@ public partial class MainWindow : Window
 
         window.ShowDialog();
     }
+
+    private void OnPageSelectionCompleted(object? sender, PageSelectionEventArgs e)
+        => ViewModel.SetCropSelection(e.PageIndex, e.ToRect());
 
     private async void PrintCurrentDocument()
     {

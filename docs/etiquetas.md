@@ -45,6 +45,27 @@ Parámetros que se pueden ajustar:
 | `PreferNaturalSize` | sí | Exige que el tamaño se parezca al de la etiqueta |
 | `AnalysisDpi` | 100 | Resolución del análisis (velocidad) |
 
+## Recorte manual: arrastrar sobre la hoja
+
+Si la detección automática no encuentra la etiqueta (por ejemplo, un escaneo con
+manchas o una etiqueta sin márgenes), se puede marcar a mano:
+
+1. Pulsa **Recortar zona** en la barra de herramientas.
+2. Arrastra un rectángulo sobre la hoja. Se ve en azul con borde punteado.
+3. Aparece un panel con el tamaño en puntos y pulgadas y tres acciones:
+   **Imprimir etiqueta**, **Guardar PDF…** y **Copiar**.
+
+Con **Ajustar a etiqueta** marcado (por omisión), la zona se expande hasta la
+proporción exacta del tamaño configurado, sin recortar nada de lo seleccionado. Si
+se desmarca, se respeta la zona tal cual se dibujó.
+
+Comportamiento de la geometría (cubierto por pruebas):
+
+- Un arrastre que se sale de la página se **recorta** en el borde, no se deforma.
+- Un arrastre cuadrado o más alto que ancho se trata como etiqueta vertical; solo
+  cuando es claramente más ancho que alto se usa la versión apaisada.
+- El recorte nunca deja de respetar la proporción pedida.
+
 ## En la aplicación
 
 **Etiquetas…** (Ctrl+L) abre el asistente:
@@ -102,8 +123,9 @@ etiquetas, `6` fallo de impresión.
 
 - Una etiqueta **sin márgenes** pegada al borde de la hoja puede confundirse con el
   bloque de texto de la página; en ese caso el asistente permite revisar y
-  desmarcar.
+  desmarcar, o usar el recorte manual.
 - Las páginas giradas se soportan (se comprobó con `/Rotate 90`), pero el resultado
   se orienta según el contenido.
-- Todavía no hay recorte manual arrastrando el ratón sobre la página; llega con el
-  módulo de edición (E4).
+- El recorte manual siempre entrega una página del tamaño de etiqueta; para
+  conservar la escala original hay que usar el asistente con
+  `CropMode = KeepOriginalScale`.

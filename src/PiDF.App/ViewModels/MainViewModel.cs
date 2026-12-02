@@ -1,12 +1,17 @@
 using System.Globalization;
 using System.IO;
+using System.Windows;
 using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Win32;
+using PiDF.App.Labels;
 using PiDF.App.Rendering;
+using PiDF.App.Settings;
 using PiDF.App.Views;
+using PiDF.Labels;
 using PiDF.Pdfium;
+using PiDF.Printing;
 
 namespace PiDF.App.ViewModels;
 
@@ -20,6 +25,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     ];
 
     private readonly Dispatcher _dispatcher;
+    private readonly AppSettings _settings = AppSettings.Load();
 
     private byte[]? _content;
     private string? _password;
@@ -48,6 +54,18 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     [ObservableProperty]
     private bool _isModified;
+
+    /// <summary>Modo de selección de zona con el ratón.</summary>
+    [ObservableProperty]
+    private bool _isSelectionMode;
+
+    /// <summary>Zona recortada pendiente de imprimir o guardar.</summary>
+    [ObservableProperty]
+    private CropSelection? _pendingCrop;
+
+    /// <summary>Ajusta la zona arrastrada a la proporción de la etiqueta.</summary>
+    [ObservableProperty]
+    private bool _snapCropToLabel = true;
 
     public MainViewModel(Dispatcher dispatcher) => _dispatcher = dispatcher;
 
@@ -506,6 +524,192 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private void RequestPrint() => PrintRequested?.Invoke();
 
+    // --- Recorte por arrastre ---------------------------------------------------
+
+    /// <summary>Registra la zona que el usuario acaba de arrastrar sobre una página.</summary>
+    public void SetCropSelection(int pageIndex, Rect rect)
+    {
+        var session = Session;
+        if (session is null || pageIndex < 0 || pageIndex >= session.PageCount || rect.IsEmpty)
+        {
+            return;
+        }
+
+        var page = session.Pages[pageIndex];
+        var drag = new PdfRect(rect.X, rect.Y, rect.Width, rect.Height);
+        var crop = LabelSelection.Resolve(
+            drag,
+            _settings.ResolveLabelSize(),
+            SnapCropToLabel,
+            page.Width,
+            page.Height);
+
+        if (crop.IsEmpty)
+        {
+            return;
+        }
+
+        PendingCrop = new CropSelection(pageIndex, crop);
+        IsSelectionMode = false;
+
+        OnPropertyChanged(nameof(HasPendingCrop));
+        OnPropertyChanged(nameof(PendingCropText));
+    }
+
+    public bool HasPendingCrop => PendingCrop is not null;
+
+    public string PendingCropText
+    {
+        get
+        {
+            if (PendingCrop is not { } pending)
+            {
+                return string.Empty;
+            }
+
+            var inches = $"{(pending.Rect.Width / 72):0.##} × {(pending.Rect.Height / 72):0.##} in";
+            return $"Zona de la página {pending.PageIndex + 1}: {pending.Rect.Width:0} × {pending.Rect.Height:0} pt ({inches})";
+        }
+    }
+
+    [RelayCommand]
+    private void ClearCrop()
+    {
+        PendingCrop = null;
+        OnPropertyChanged(nameof(HasPendingCrop));
+        OnPropertyChanged(nameof(PendingCropText));
+    }
+
+    private LabelCandidate? BuildCropCandidate()
+    {
+        if (PendingCrop is not { } pending)
+        {
+            return null;
+        }
+
+        return new LabelCandidate
+        {
+            PageIndex = pending.PageIndex,
+            CropRect = pending.Rect,
+            InkRect = pending.Rect,
+            Kind = LabelDetectionKind.Content,
+            Confidence = 1,
+            InkCoverage = 1,
+        };
+    }
+
+    [RelayCommand]
+    private async Task PrintCrop()
+    {
+        var content = _content;
+        var candidate = BuildCropCandidate();
+        if (content is null || candidate is null)
+        {
+            return;
+        }
+
+        IsBusy = true;
+        try
+        {
+            var size = _settings.ResolveLabelSize();
+            var pdf = LabelExtractor.CreateDocument(
+                content,
+                [candidate],
+                new LabelExportOptions { LabelSize = size });
+
+            var result = await Task.Run(() => PdfPrinter.Print(
+                pdf,
+                new PrintOptions
+                {
+                    PrinterName = _settings.LabelPrinter,
+                    LabelSize = size,
+                    DocumentName = $"{Path.GetFileNameWithoutExtension(DocumentName)} — zona",
+                })).ConfigureAwait(true);
+
+            StatusText = result.Message;
+            if (result.Success)
+            {
+                ClearCrop();
+            }
+        }
+        catch (PdfiumException exception)
+        {
+            StatusText = $"No se pudo preparar la impresión: {exception.Message}";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    [RelayCommand]
+    private async Task SaveCrop()
+    {
+        var content = _content;
+        var candidate = BuildCropCandidate();
+        if (content is null || candidate is null)
+        {
+            return;
+        }
+
+        var dialog = new SaveFileDialog
+        {
+            Title = "Guardar la zona seleccionada",
+            Filter = "Documento PDF (*.pdf)|*.pdf",
+            FileName = $"{Path.GetFileNameWithoutExtension(DocumentName)}-zona-{candidate.PageIndex + 1:000}.pdf",
+            AddExtension = true,
+            DefaultExt = ".pdf",
+        };
+
+        if (dialog.ShowDialog() != true)
+        {
+            return;
+        }
+
+        try
+        {
+            var pdf = LabelExtractor.CreateDocument(
+                content,
+                [candidate],
+                new LabelExportOptions { LabelSize = _settings.ResolveLabelSize() });
+
+            await File.WriteAllBytesAsync(dialog.FileName, pdf).ConfigureAwait(true);
+            StatusText = $"Guardado: {dialog.FileName}";
+            ClearCrop();
+        }
+        catch (Exception exception) when (exception is IOException or PdfiumException)
+        {
+            StatusText = $"No se pudo guardar: {exception.Message}";
+        }
+    }
+
+    [RelayCommand]
+    private async Task CopyCrop()
+    {
+        var content = _content;
+        var candidate = BuildCropCandidate();
+        if (content is null || candidate is null)
+        {
+            return;
+        }
+
+        try
+        {
+            var png = await Task.Run(() =>
+            {
+                using var document = PdfiumDocument.Load(content);
+                return LabelRasterizer.RenderRegionPng(document, candidate, 200);
+            }).ConfigureAwait(true);
+
+            Clipboard.SetImage(PngImage.FromBytes(png));
+            StatusText = "Zona copiada al portapapeles.";
+        }
+        catch (Exception exception) when (exception is PdfiumException or System.Runtime.InteropServices.COMException)
+        {
+            StatusText = $"No se pudo copiar: {exception.Message}";
+        }
+    }
+
     public void Dispose()
     {
         Session?.Dispose();
@@ -522,3 +726,6 @@ public sealed class PdfPageItem(PdfDocumentSession session, int index)
 
     public string Number => (Index + 1).ToString(CultureInfo.CurrentCulture);
 }
+
+/// <summary>Zona seleccionada sobre una página, pendiente de imprimir o guardar.</summary>
+public sealed record CropSelection(int PageIndex, PdfRect Rect);

@@ -133,7 +133,7 @@
           </StackPanel>
         </Grid>
 
-        <!-- Fila 2: edición de páginas -->
+        <!-- Fila 2: edición de páginas y recorte -->
         <StackPanel Margin="0,8,0,0" Orientation="Horizontal">
           <TextBlock Margin="0,0,8,0"
                      VerticalAlignment="Center"
@@ -166,6 +166,22 @@
                   Padding="12,6"
                   Command="{Binding DeletePageCommand}"
                   Content="Eliminar página" />
+
+          <Border Width="1"
+                  Height="22"
+                  Margin="16,0"
+                  Background="{DynamicResource CardStrokeColorDefaultBrush}" />
+
+          <ToggleButton Padding="12,6"
+                        IsChecked="{Binding IsSelectionMode}"
+                        ToolTip="Arrastra sobre la hoja para marcar una zona">
+            <TextBlock Text="Recortar zona" />
+          </ToggleButton>
+          <CheckBox Margin="10,0,0,0"
+                    VerticalAlignment="Center"
+                    Content="Ajustar a etiqueta"
+                    IsChecked="{Binding SnapCropToLabel}"
+                    ToolTip="Expande la zona hasta la proporción de la etiqueta configurada" />
         </StackPanel>
       </StackPanel>
     </Border>
@@ -191,7 +207,9 @@
             <DataTemplate>
               <controls:PdfPagePresenter Margin="0,0,0,16"
                                          HorizontalAlignment="Center"
+                                         IsSelectionEnabled="{Binding DataContext.IsSelectionMode, RelativeSource={RelativeSource AncestorType={x:Type Window}}}"
                                          PageIndex="{Binding Index}"
+                                         SelectionCompleted="OnPageSelectionCompleted"
                                          Session="{Binding Session}"
                                          Zoom="{Binding DataContext.Zoom, RelativeSource={RelativeSource AncestorType={x:Type Window}}}" />
             </DataTemplate>
@@ -213,6 +231,40 @@
                    Opacity="0.65"
                    Text="Arrastra un PDF aquí o pulsa Abrir" />
       </StackPanel>
+
+      <!-- Acciones de la zona recortada -->
+      <Border Margin="16"
+              Padding="12"
+              HorizontalAlignment="Center"
+              VerticalAlignment="Bottom"
+              Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
+              BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+              BorderThickness="1"
+              CornerRadius="8"
+              Visibility="{Binding HasPendingCrop, Converter={StaticResource BoolToVisibility}}">
+        <StackPanel Orientation="Horizontal">
+          <TextBlock Margin="0,0,14,0"
+                     VerticalAlignment="Center"
+                     FontWeight="SemiBold"
+                     Text="{Binding PendingCropText}"
+                     TextTrimming="CharacterEllipsis" />
+          <Button Padding="12,6"
+                  Command="{Binding PrintCropCommand}"
+                  Content="Imprimir etiqueta" />
+          <Button Margin="6,0,0,0"
+                  Padding="12,6"
+                  Command="{Binding SaveCropCommand}"
+                  Content="Guardar PDF…" />
+          <Button Margin="6,0,0,0"
+                  Padding="12,6"
+                  Command="{Binding CopyCropCommand}"
+                  Content="Copiar" />
+          <Button Margin="10,0,0,0"
+                  Padding="10,4"
+                  Command="{Binding ClearCropCommand}"
+                  Content="Quitar" />
+        </StackPanel>
+      </Border>
     </Grid>
 
     <!-- Barra de estado -->

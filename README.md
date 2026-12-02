@@ -25,6 +25,7 @@ Los editores de PDF gratuitos suelen limitar lo importante: 3 páginas al conver
 | Visor: abrir, teselas, zoom, ajuste de ancho, navegación, PDFs con contraseña | **Hecho** |
 | Edición de páginas: girar, mover, eliminar, extraer, guardar con copia `.bak` | **Hecho** |
 | **Etiquetas 4×6**: detección automática, recorte vectorial, impresión directa | **Hecho** |
+| **Recorte manual**: arrastrar una zona sobre la hoja para imprimir o guardar | **Hecho** |
 | **Impresión**: selección de impresora, tamaño exacto, rotación automática | **Hecho** |
 | CLI: `info`, `render`, `labels`, `crop`, `print`, `printers` | **Hecho** |
 | Visor: búsqueda, miniaturas, selección de texto, diseños de página | En curso (E1) |
