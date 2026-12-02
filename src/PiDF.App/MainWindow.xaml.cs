@@ -1,0 +1,148 @@
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Threading;
+using PiDF.App.ViewModels;
+
+namespace PiDF.App;
+
+public partial class MainWindow : Window
+{
+    private const double PageSpacing = 16;
+    private bool _updatingFromScroll;
+
+    public MainWindow()
+    {
+        InitializeComponent();
+
+        var viewModel = new MainViewModel(Dispatcher);
+        viewModel.ScrollToPageRequested += ScrollToPage;
+        viewModel.FitWidthRequested += ApplyFitWidth;
+        DataContext = viewModel;
+
+        Loaded += OnLoaded;
+        Closed += (_, _) => viewModel.Dispose();
+    }
+
+    private MainViewModel ViewModel => (MainViewModel)DataContext;
+
+    private void OnLoaded(object sender, RoutedEventArgs e)
+    {
+        ViewModel.ViewportWidth = Viewport.ViewportWidth;
+        ViewModel.StatusText = "Arrastra un PDF a la ventana o pulsa Abrir.";
+
+        if (App.StartupFiles.Count > 0)
+        {
+            _ = OpenStartupDocumentAsync();
+        }
+    }
+
+    public async Task OpenStartupDocumentAsync()
+    {
+        foreach (var path in App.StartupFiles)
+        {
+            if (File.Exists(path) && string.Equals(Path.GetExtension(path), ".pdf", StringComparison.OrdinalIgnoreCase))
+            {
+                await ViewModel.LoadAsync(path);
+                return;
+            }
+        }
+    }
+
+    private void OnWindowSizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        ViewModel.ViewportWidth = Viewport.ViewportWidth;
+        ViewModel.OnViewportResized();
+    }
+
+    private void ApplyFitWidth()
+        => Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(() =>
+        {
+            ViewModel.ViewportWidth = Viewport.ViewportWidth;
+            ViewModel.FitWidth();
+        }));
+
+    private void OnDragOver(object sender, DragEventArgs e)
+    {
+        e.Effects = e.Data.GetDataPresent(DataFormats.FileDrop) ? DragDropEffects.Copy : DragDropEffects.None;
+        e.Handled = true;
+    }
+
+    private async void OnDrop(object sender, DragEventArgs e)
+    {
+        if (e.Data.GetData(DataFormats.FileDrop) is not string[] { Length: > 0 } files)
+        {
+            return;
+        }
+
+        var path = files[0];
+        if (!string.Equals(Path.GetExtension(path), ".pdf", StringComparison.OrdinalIgnoreCase))
+        {
+            ViewModel.StatusText = "Solo se pueden abrir archivos PDF.";
+            return;
+        }
+
+        await ViewModel.LoadAsync(path);
+    }
+
+    private void OnPreviewMouseWheel(object sender, MouseWheelEventArgs e)
+    {
+        if ((Keyboard.Modifiers & ModifierKeys.Control) == 0)
+        {
+            return;
+        }
+
+        ViewModel.StepZoom(e.Delta > 0);
+        e.Handled = true;
+    }
+
+    private void OnScrollChanged(object sender, ScrollChangedEventArgs e)
+    {
+        var session = ViewModel.Session;
+        if (_updatingFromScroll || session is null)
+        {
+            return;
+        }
+
+        _updatingFromScroll = true;
+        try
+        {
+            var offset = Viewport.VerticalOffset;
+            var accumulated = 0d;
+
+            for (var index = 0; index < session.PageCount; index++)
+            {
+                accumulated += (session.Pages[index].Height * ViewModel.Zoom) + PageSpacing;
+                if (offset < accumulated)
+                {
+                    ViewModel.SetCurrentPageFromScroll(index);
+                    return;
+                }
+            }
+
+            ViewModel.SetCurrentPageFromScroll(session.PageCount - 1);
+        }
+        finally
+        {
+            _updatingFromScroll = false;
+        }
+    }
+
+    private void ScrollToPage(int pageIndex)
+    {
+        var session = ViewModel.Session;
+        if (session is null)
+        {
+            return;
+        }
+
+        var offset = 0d;
+        for (var index = 0; index < pageIndex && index < session.PageCount; index++)
+        {
+            offset += (session.Pages[index].Height * ViewModel.Zoom) + PageSpacing;
+        }
+
+        Viewport.ScrollToVerticalOffset(offset);
+    }
+}

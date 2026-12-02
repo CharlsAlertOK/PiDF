@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" Version="4.0.3" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\PiDF.Core\PiDF.Core.csproj" />
+    <ProjectReference Include="..\..\src\PiDF.Pdfium\PiDF.Pdfium.csproj" />
+    <ProjectReference Include="..\..\src\PiDF.Pdf\PiDF.Pdf.csproj" />
+  </ItemGroup>
+
+</Project>

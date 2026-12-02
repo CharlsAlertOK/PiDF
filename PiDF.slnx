@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/PiDF.App/PiDF.App.csproj" />
+    <Project Path="src/PiDF.Cli/PiDF.Cli.csproj" />
+    <Project Path="src/PiDF.Core/PiDF.Core.csproj" />
+    <Project Path="src/PiDF.Pdf/PiDF.Pdf.csproj" />
+    <Project Path="src/PiDF.Pdfium/PiDF.Pdfium.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/PiDF.Tests/PiDF.Tests.csproj" />
+  </Folder>
+</Solution>

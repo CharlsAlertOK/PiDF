@@ -1,0 +1,168 @@
+<Window x:Class="PiDF.App.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="clr-namespace:PiDF.App.Controls"
+        Title="{Binding WindowTitle}"
+        Width="1280"
+        Height="880"
+        MinWidth="720"
+        MinHeight="480"
+        AllowDrop="True"
+        Background="{DynamicResource ApplicationBackgroundBrush}"
+        Icon="Assets/pidf.ico"
+        DragOver="OnDragOver"
+        Drop="OnDrop"
+        PreviewMouseWheel="OnPreviewMouseWheel"
+        SizeChanged="OnWindowSizeChanged"
+        WindowStartupLocation="CenterScreen">
+
+  <Window.InputBindings>
+    <KeyBinding Key="O" Command="{Binding OpenCommand}" Modifiers="Control" />
+    <KeyBinding Key="OemPlus" Command="{Binding ZoomInCommand}" Modifiers="Control" />
+    <KeyBinding Key="Add" Command="{Binding ZoomInCommand}" Modifiers="Control" />
+    <KeyBinding Key="OemMinus" Command="{Binding ZoomOutCommand}" Modifiers="Control" />
+    <KeyBinding Key="Subtract" Command="{Binding ZoomOutCommand}" Modifiers="Control" />
+    <KeyBinding Key="D0" Command="{Binding ResetZoomCommand}" Modifiers="Control" />
+  </Window.InputBindings>
+
+  <Grid>
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="*" />
+      <RowDefinition Height="Auto" />
+    </Grid.RowDefinitions>
+
+    <!-- Barra de herramientas -->
+    <Border Grid.Row="0"
+            Padding="12,8"
+            Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
+            BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+            BorderThickness="0,0,0,1">
+      <Grid>
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="Auto" />
+          <ColumnDefinition Width="Auto" />
+          <ColumnDefinition Width="Auto" />
+          <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <StackPanel Grid.Column="0" Orientation="Horizontal">
+          <Button MinWidth="90"
+                  Padding="12,6"
+                  Command="{Binding OpenCommand}"
+                  Content="Abrir…" />
+        </StackPanel>
+
+        <StackPanel Grid.Column="1"
+                    Margin="16,0,0,0"
+                    Orientation="Horizontal">
+          <Button Width="34"
+                  Padding="0,4"
+                  Command="{Binding ZoomOutCommand}"
+                  Content="−"
+                  ToolTip="Reducir zoom (Ctrl + rueda)" />
+          <TextBlock MinWidth="64"
+                     Margin="4,0"
+                     VerticalAlignment="Center"
+                     FontWeight="SemiBold"
+                     Text="{Binding ZoomText}"
+                     TextAlignment="Center" />
+          <Button Width="34"
+                  Padding="0,4"
+                  Command="{Binding ZoomInCommand}"
+                  Content="+"
+                  ToolTip="Ampliar zoom (Ctrl + rueda)" />
+          <Button Margin="8,0,0,0"
+                  Padding="12,6"
+                  Command="{Binding FitWidthCommand}"
+                  Content="Ajustar ancho" />
+          <Button Margin="8,0,0,0"
+                  Padding="12,6"
+                  Command="{Binding ResetZoomCommand}"
+                  Content="100 %" />
+        </StackPanel>
+
+        <StackPanel Grid.Column="2"
+                    Margin="16,0,0,0"
+                    Orientation="Horizontal">
+          <TextBlock VerticalAlignment="Center" Text="Página" />
+          <TextBox Width="60"
+                   Height="30"
+                   Margin="6,0"
+                   VerticalContentAlignment="Center"
+                   Text="{Binding CurrentPage, UpdateSourceTrigger=LostFocus}"
+                   TextAlignment="Center">
+            <TextBox.InputBindings>
+              <KeyBinding Key="Enter" Command="{Binding GoToPageCommand}" />
+            </TextBox.InputBindings>
+          </TextBox>
+          <TextBlock VerticalAlignment="Center" Text="{Binding PageIndicator}" />
+        </StackPanel>
+
+        <TextBlock Grid.Column="3"
+                   Margin="16,0,0,0"
+                   HorizontalAlignment="Right"
+                   VerticalAlignment="Center"
+                   Opacity="0.7"
+                   Text="{Binding StatusText}"
+                   TextTrimming="CharacterEllipsis" />
+      </Grid>
+    </Border>
+
+    <!-- Área del documento -->
+    <Grid Grid.Row="1" Background="{DynamicResource ApplicationBackgroundBrush}">
+      <ScrollViewer x:Name="Viewport"
+                    Padding="0,16,0,16"
+                    CanContentScroll="True"
+                    HorizontalScrollBarVisibility="Auto"
+                    ScrollChanged="OnScrollChanged"
+                    VerticalScrollBarVisibility="Auto">
+        <ItemsControl ItemsSource="{Binding Pages}"
+                      VirtualizingPanel.IsVirtualizing="True"
+                      VirtualizingPanel.ScrollUnit="Pixel"
+                      VirtualizingPanel.VirtualizationMode="Recycling">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <VirtualizingStackPanel />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate>
+              <controls:PdfPagePresenter Margin="0,0,0,16"
+                                         HorizontalAlignment="Center"
+                                         PageIndex="{Binding Index}"
+                                         Session="{Binding Session}"
+                                         Zoom="{Binding DataContext.Zoom, RelativeSource={RelativeSource AncestorType={x:Type Window}}}" />
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </ScrollViewer>
+
+      <StackPanel HorizontalAlignment="Center"
+                  VerticalAlignment="Center"
+                  IsHitTestVisible="False"
+                  Visibility="{Binding Session, Converter={StaticResource NullToVisibility}}">
+        <TextBlock HorizontalAlignment="Center"
+                   FontSize="34"
+                   FontWeight="Light"
+                   Text="πDF" />
+        <TextBlock Margin="0,8,0,0"
+                   HorizontalAlignment="Center"
+                   FontSize="14"
+                   Opacity="0.65"
+                   Text="Arrastra un PDF aquí o pulsa Abrir" />
+      </StackPanel>
+    </Grid>
+
+    <!-- Barra de estado -->
+    <Border Grid.Row="2"
+            Padding="12,6"
+            Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
+            BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+            BorderThickness="0,1,0,0">
+      <TextBlock Opacity="0.75"
+                 Text="πDF · GPL-3.0 · motor PDFium"
+                 TextTrimming="CharacterEllipsis" />
+    </Border>
+  </Grid>
+</Window>

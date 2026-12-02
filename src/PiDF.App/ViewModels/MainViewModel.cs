@@ -1,0 +1,281 @@
+using System.Globalization;
+using System.IO;
+using System.Windows.Threading;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Microsoft.Win32;
+using PiDF.App.Rendering;
+using PiDF.App.Views;
+using PiDF.Pdfium;
+
+namespace PiDF.App.ViewModels;
+
+/// <summary>Estado de la ventana principal y comandos de nivel de documento.</summary>
+public sealed partial class MainViewModel : ObservableObject, IDisposable
+{
+    private static readonly double[] ZoomStops =
+    [
+        0.05, 0.10, 0.15, 0.25, 0.33, 0.50, 0.67, 0.75, 1.00, 1.25,
+        1.50, 2.00, 3.00, 4.00, 6.00, 8.00, 12.00, 16.00, 24.00, 32.00, 48.00, 64.00,
+    ];
+
+    private readonly Dispatcher _dispatcher;
+
+    [ObservableProperty]
+    private PdfDocumentSession? _session;
+
+    [ObservableProperty]
+    private double _zoom = 1.0;
+
+    [ObservableProperty]
+    private string _statusText = "Arrastra un PDF a la ventana o pulsa Abrir.";
+
+    [ObservableProperty]
+    private bool _isBusy;
+
+    [ObservableProperty]
+    private string _windowTitle = "πDF";
+
+    [ObservableProperty]
+    private int _currentPage = 1;
+
+    [ObservableProperty]
+    private double _viewportWidth;
+
+    private bool _fitWidthMode;
+
+    public MainViewModel(Dispatcher dispatcher) => _dispatcher = dispatcher;
+
+    public System.Collections.ObjectModel.ObservableCollection<PdfPageItem> Pages { get; } = [];
+
+    public string? FilePath { get; private set; }
+
+    public bool HasDocument => Session is not null;
+
+    public string ZoomText => Zoom.ToString("P0", CultureInfo.CurrentCulture);
+
+    public string PageIndicator => Session is null ? string.Empty : $"de {Session.PageCount}";
+
+    /// <summary>La vista desplaza el documento a la página indicada.</summary>
+    public event Action<int>? ScrollToPageRequested;
+
+    /// <summary>La vista debe recalcular "ajustar ancho" cuando el diseño ya está medido.</summary>
+    public event Action? FitWidthRequested;
+
+    public async Task OpenAsync()
+    {
+        var dialog = new OpenFileDialog
+        {
+            Title = "Abrir PDF",
+            Filter = "Documentos PDF (*.pdf)|*.pdf|Todos los archivos (*.*)|*.*",
+            CheckFileExists = true,
+        };
+
+        if (dialog.ShowDialog() == true)
+        {
+            await LoadAsync(dialog.FileName).ConfigureAwait(true);
+        }
+    }
+
+    public async Task LoadAsync(string path)
+    {
+        string? password = null;
+
+        for (var attempt = 0; attempt < 3; attempt++)
+        {
+            IsBusy = true;
+            StatusText = $"Abriendo {Path.GetFileName(path)}…";
+
+            try
+            {
+                var session = await PdfDocumentSession.OpenAsync(path, password, _dispatcher).ConfigureAwait(true);
+                ReplaceSession(session);
+                FilePath = path;
+                WindowTitle = $"{session.DisplayName} — πDF";
+                StatusText = $"{session.PageCount} página(s) · PDFium";
+                return;
+            }
+            catch (PdfiumException exception) when (exception.IsPasswordError)
+            {
+                password = PasswordDialog.Ask($"«{Path.GetFileName(path)}» está protegido.\nIntroduce la contraseña de apertura.");
+                if (password is null)
+                {
+                    StatusText = "Apertura cancelada: el documento requiere contraseña.";
+                    return;
+                }
+            }
+            catch (Exception exception)
+            {
+                StatusText = $"No se pudo abrir: {exception.Message}";
+                return;
+            }
+            finally
+            {
+                IsBusy = false;
+            }
+        }
+
+        StatusText = "No se pudo abrir: contraseña incorrecta.";
+    }
+
+    private void ReplaceSession(PdfDocumentSession session)
+    {
+        var previous = Session;
+        Session = session;
+        Pages.Clear();
+
+        for (var index = 0; index < session.PageCount; index++)
+        {
+            Pages.Add(new PdfPageItem(session, index));
+        }
+
+        CurrentPage = 1;
+        Zoom = 1.0;
+        previous?.Dispose();
+
+        OnPropertyChanged(nameof(HasDocument));
+        OnPropertyChanged(nameof(PageIndicator));
+        ScrollToPageRequested?.Invoke(0);
+        FitWidthRequested?.Invoke();
+    }
+
+    private double ComputeFitWidth(PdfDocumentSession session)
+    {
+        if (ViewportWidth <= 0 || session.PageCount == 0)
+        {
+            return 1.0;
+        }
+
+        var widest = 0d;
+        foreach (var page in session.Pages)
+        {
+            widest = Math.Max(widest, page.Width);
+        }
+
+        return widest <= 0 ? 1.0 : Math.Clamp((ViewportWidth - 48) / widest, ZoomStops[0], ZoomStops[^1]);
+    }
+
+    [RelayCommand]
+    public void FitWidth()
+    {
+        if (Session is not null)
+        {
+            _fitWidthMode = true;
+            SetZoom(ComputeFitWidth(Session));
+        }
+    }
+
+    [RelayCommand]
+    private void ZoomIn()
+    {
+        _fitWidthMode = false;
+        SetZoom(NextStop(Zoom, forward: true));
+    }
+
+    [RelayCommand]
+    private void ZoomOut()
+    {
+        _fitWidthMode = false;
+        SetZoom(NextStop(Zoom, forward: false));
+    }
+
+    [RelayCommand]
+    private void ResetZoom()
+    {
+        _fitWidthMode = false;
+        SetZoom(1.0);
+    }
+
+    public void SetZoom(double value)
+        => Zoom = Math.Clamp(value, ZoomStops[0], ZoomStops[^1]);
+
+    public void StepZoom(bool forward)
+    {
+        _fitWidthMode = false;
+        SetZoom(NextStop(Zoom, forward));
+    }
+
+    /// <summary>Si el usuario está en "ajustar ancho", el zoom sigue al tamaño de la ventana.</summary>
+    public void OnViewportResized()
+    {
+        if (_fitWidthMode && Session is not null)
+        {
+            SetZoom(ComputeFitWidth(Session));
+        }
+    }
+
+    private static double NextStop(double current, bool forward)
+    {
+        if (forward)
+        {
+            foreach (var stop in ZoomStops)
+            {
+                if (stop > current + 0.001)
+                {
+                    return stop;
+                }
+            }
+
+            return ZoomStops[^1];
+        }
+
+        for (var index = ZoomStops.Length - 1; index >= 0; index--)
+        {
+            if (ZoomStops[index] < current - 0.001)
+            {
+                return ZoomStops[index];
+            }
+        }
+
+        return ZoomStops[0];
+    }
+
+    [RelayCommand]
+    private void GoToPage()
+    {
+        if (Session is null || Session.PageCount == 0)
+        {
+            return;
+        }
+
+        var target = Math.Clamp(CurrentPage, 1, Session.PageCount);
+        CurrentPage = target;
+        ScrollToPageRequested?.Invoke(target - 1);
+    }
+
+    public void SetCurrentPageFromScroll(int index)
+    {
+        if (Session is null || index < 0 || index >= Session.PageCount)
+        {
+            return;
+        }
+
+        CurrentPage = index + 1;
+    }
+
+    partial void OnZoomChanged(double value) => OnPropertyChanged(nameof(ZoomText));
+
+    partial void OnCurrentPageChanged(int value)
+    {
+        if (Session is not null)
+        {
+            CurrentPage = Math.Clamp(value, 1, Session.PageCount);
+        }
+    }
+
+    public void Dispose()
+    {
+        Session?.Dispose();
+        Session = null;
+    }
+}
+
+/// <summary>Elemento de la lista de páginas.</summary>
+public sealed class PdfPageItem(PdfDocumentSession session, int index)
+{
+    public PdfDocumentSession Session { get; } = session;
+
+    public int Index { get; } = index;
+
+    public string Number => (Index + 1).ToString(CultureInfo.CurrentCulture);
+}

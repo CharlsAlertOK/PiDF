@@ -1,0 +1,33 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <!--
+    Los binarios de PDFium no se versionan: se obtienen con build/fetch-pdfium.ps1.
+    El archivo se copia junto al ejecutable (y a los proyectos que la referencian).
+  -->
+  <PropertyGroup>
+    <PdfiumArch Condition="'$(PdfiumArch)' == '' and $(RuntimeIdentifier.Contains('arm64'))">arm64</PdfiumArch>
+    <PdfiumArch Condition="'$(PdfiumArch)' == '' and '$(Platform)' == 'ARM64'">arm64</PdfiumArch>
+    <PdfiumArch Condition="'$(PdfiumArch)' == ''">x64</PdfiumArch>
+    <PdfiumDirectory>$(MSBuildThisFileDirectory)..\..\third_party\pdfium\$(PdfiumArch)\bin\</PdfiumDirectory>
+    <PdfiumLibraryPath>$(PdfiumDirectory)pdfium.dll</PdfiumLibraryPath>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="$(PdfiumLibraryPath)"
+          Link="pdfium.dll"
+          Visible="false"
+          CopyToOutputDirectory="PreserveNewest"
+          CopyToPublishDirectory="PreserveNewest"
+          Condition="Exists('$(PdfiumLibraryPath)')" />
+  </ItemGroup>
+
+  <Target Name="PiDFWarnMissingPdfium" BeforeTargets="BeforeBuild" Condition="!Exists('$(PdfiumLibraryPath)')">
+    <Warning Text="Falta $(PdfiumLibraryPath). Ejecuta: pwsh build/fetch-pdfium.ps1" />
+  </Target>
+
+</Project>

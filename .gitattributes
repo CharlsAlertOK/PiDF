@@ -1,0 +1,16 @@
+* text=auto
+
+*.cs       text diff=csharp
+*.xaml     text
+*.csproj   text
+*.props    text
+*.ps1      text
+*.md       text
+
+*.dll      binary
+*.exe      binary
+*.png      binary
+*.jpg      binary
+*.ico      binary
+*.pdf      binary
+*.tgz      binary

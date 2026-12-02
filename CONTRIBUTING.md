@@ -1,0 +1,47 @@
+# Cómo contribuir a πDF
+
+Gracias por el interés. πDF pretende ser un editor de PDF libre, completo y sin
+funciones bloqueadas; cualquier ayuda que mantenga ese rumbo es bienvenida.
+
+## Antes de empezar
+
+- Abre un *issue* para cambios grandes antes de escribir código.
+- Para errores, incluye la versión de Windows, la de πDF y, si puedes, el PDF que
+  falla (o uno mínimo que reproduzca el problema).
+- No envíes documentos con datos personales.
+
+## Preparar el entorno
+
+```powershell
+pwsh build/fetch-pdfium.ps1
+dotnet build
+dotnet run --project tests/PiDF.Tests
+```
+
+Requisitos: Windows 10 22H2 o superior y .NET SDK 10.
+
+## Estilo de código
+
+- El repositorio compila con **advertencias como errores** y analizadores de .NET
+  activados; una contribución no puede añadir advertencias.
+- El código, los nombres y los comentarios van en **español** (la interfaz también).
+- Comentarios solo cuando aporten contexto que el código no da.
+- Nada de dependencias nuevas sin justificar la licencia: **solo MIT, BSD, Apache-2.0
+  o MPL-2.0**, y nunca con topes de ingresos o uso.
+
+## Pruebas
+
+- Toda corrección de un error debe traer una prueba que falle sin el cambio.
+- Para cambios en el motor de render o en la escritura de PDF, añade además un
+  caso al corpus de interoperabilidad (el archivo debe abrirse en Acrobat, Edge y
+  pasar `qpdf --check`).
+
+## Commits
+
+- Mensajes en imperativo y en español: `Añade selección de texto en el visor`.
+- Un commit por cambio lógico.
+- Firma tus commits con `git commit -s` (Developer Certificate of Origin).
+
+## Licencia de las contribuciones
+
+Al enviar una contribución aceptas que se distribuya bajo **GPL-3.0-or-later**.
