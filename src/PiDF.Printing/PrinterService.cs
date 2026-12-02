@@ -12,6 +12,21 @@ public static class PrinterService
         "tsc", "citizen", "gprinter", "xprinter", "hotsy", "m110", "lp2844",
     ];
 
+    private static readonly string[] LabelOnlyHints =
+    [
+        "label", "etiqueta", "zebra", "zpl", "dymo", "rollo", "godex",
+        "tsc", "citizen", "gprinter", "xprinter", "hotsy", "lp2844",
+    ];
+
+    private static readonly string[] VirtualHints =
+    [
+        "print to pdf", "onenote", "xps document", "microsoft xps", "fax",
+        "impresora de pdf", "unidrv", "print to file",
+    ];
+
+    /// <summary>Lado máximo (1/96 in) por debajo del cual una impresora parece de etiquetas.</summary>
+    private const double SmallMediaLimit = 7.5 * 96;
+
     /// <summary>Devuelve todas las impresoras instaladas, con la predeterminada marcada.</summary>
     public static IReadOnlyList<PrinterInfo> GetPrinters()
     {
@@ -24,11 +39,6 @@ public static class PrinterService
         {
             try
             {
-                var supportsLabels = SupportsLabelMedia(queue);
-                var hint = LabelHints.Any(
-                    keyword => queue.Name.Contains(keyword, StringComparison.OrdinalIgnoreCase)
-                        || (queue.QueueDriver?.Name.Contains(keyword, StringComparison.OrdinalIgnoreCase) ?? false));
-
                 result.Add(new PrinterInfo
                 {
                     Name = queue.Name,
@@ -37,7 +47,7 @@ public static class PrinterService
                     PortName = queue.QueuePort?.Name,
                     IsOffline = queue.IsOffline,
                     IsShared = queue.IsShared,
-                    SupportsLabels = supportsLabels || hint,
+                    Likelihood = Classify(queue),
                 });
             }
             catch (Exception exception) when (exception is PrintQueueException or InvalidOperationException)
@@ -48,7 +58,7 @@ public static class PrinterService
 
         return result
             .OrderByDescending(printer => printer.IsDefault)
-            .ThenByDescending(printer => printer.SupportsLabels)
+            .ThenByDescending(printer => printer.Likelihood)
             .ThenBy(printer => printer.Name, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
     }
@@ -58,7 +68,7 @@ public static class PrinterService
 
     /// <summary>
     /// Sugiere la impresora más adecuada para etiquetas: la guardada por el usuario,
-    /// o la primera que admita 4×6, o la predeterminada.
+    /// la que solo admite medios pequeños y, en último caso, la predeterminada.
     /// </summary>
     public static PrinterInfo? SuggestLabelPrinter(IEnumerable<PrinterInfo> printers, string? preferredName)
     {
@@ -79,9 +89,10 @@ public static class PrinterService
             }
         }
 
-        return list.FirstOrDefault(printer => printer.SupportsLabels)
-            ?? list.FirstOrDefault(printer => printer.IsDefault)
-            ?? list[0];
+        return list.Where(printer => !printer.IsVirtual)
+            .OrderByDescending(printer => printer.Likelihood)
+            .ThenByDescending(printer => printer.IsDefault)
+            .FirstOrDefault() ?? list[0];
     }
 
     private static string? TryGetDefaultPrinterName()
@@ -98,24 +109,55 @@ public static class PrinterService
     }
 
     private static bool SupportsLabelMedia(PrintQueue queue)
+        => Classify(queue) >= LabelLikelihood.Medium;
+
+    /// <summary>
+    /// Clasifica la impresora como candidata a etiquetas.
+    /// Se comprobó con equipos reales: las impresoras de documentos publican medios
+    /// grandes (hasta 17 o 46 pulgadas) y los controladores térmicos suelen no
+    /// publicar ningún tamaño, así que «admitir 4×6» por sí solo no sirve.
+    /// </summary>
+    private static LabelLikelihood Classify(PrintQueue queue)
     {
+        var name = queue.Name ?? string.Empty;
+        var driver = queue.QueueDriver?.Name ?? string.Empty;
+        var haystack = $"{name} {driver}";
+
+        if (VirtualHints.Any(keyword => haystack.Contains(keyword, StringComparison.OrdinalIgnoreCase)))
+        {
+            return LabelLikelihood.None;
+        }
+
+        if (LabelOnlyHints.Any(keyword => haystack.Contains(keyword, StringComparison.OrdinalIgnoreCase)))
+        {
+            return LabelLikelihood.High;
+        }
+
         try
         {
             var capabilities = queue.GetPrintCapabilities();
-            foreach (var size in capabilities.PageMediaSizeCapability)
+            var sizes = capabilities.PageMediaSizeCapability
+                .Where(size => size.Width is > 0 && size.Height is > 0)
+                .ToList();
+
+            if (sizes.Count == 0)
             {
-                if (IsFourBySix(size))
-                {
-                    return true;
-                }
+                // Sin tamaños publicados: habitual en controladores térmicos.
+                return LabelLikelihood.Medium;
             }
+
+            var longest = sizes.Max(size => Math.Max(size.Width ?? 0, size.Height ?? 0));
+            if (longest <= SmallMediaLimit)
+            {
+                return LabelLikelihood.High;
+            }
+
+            return LabelLikelihood.Low;
         }
         catch (PrintQueueException)
         {
-            return false;
+            return LabelLikelihood.Low;
         }
-
-        return false;
     }
 
     private static bool IsFourBySix(PageMediaSize size)

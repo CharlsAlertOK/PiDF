@@ -4,6 +4,7 @@ using PiDF.Tests.Infrastructure;
 
 namespace PiDF.Tests;
 
+[Collection("PDFium")]
 public sealed class LabelDetectorTests
 {
     [Fact]
@@ -115,20 +116,37 @@ public sealed class LabelDetectorTests
     [Fact]
     public void ExtractionCanKeepOriginalScale()
     {
-        var source = MinimalPdfFactory.SheetWithLabel();
+        // Etiqueta dibujada a 200×300 pt: el recorte conserva ese tamaño.
+        var source = MinimalPdfFactory.SheetWithLabel(labelWidth: 200, labelHeight: 300);
 
         using var document = PdfiumDocument.Load(source);
         var labels = LabelDetector.DetectDocument(document, cancellationToken: TestContext.Current.CancellationToken);
-        var pdf = LabelExtractor.CreateDocument(
+        var label = Assert.Single(labels);
+        Assert.InRange(label.CropRect.Width, 195, 205);
+
+        var keepScale = LabelExtractor.CreateDocument(
             source,
             labels,
             new LabelExportOptions { CropMode = LabelCropMode.KeepOriginalScale });
 
-        using var result = PdfiumDocument.Load(pdf);
-        var (width, height) = result.GetPageSize(0);
+        using (var result = PdfiumDocument.Load(keepScale))
+        {
+            var (width, height) = result.GetPageSize(0);
+            Assert.InRange(width, 195, 205);
+            Assert.InRange(width / height, 0.655, 0.679);
+        }
 
-        Assert.NotEqual(288d, width, 1);
-        Assert.InRange(width / height, 0.655, 0.679);
+        var exact = LabelExtractor.CreateDocument(
+            source,
+            labels,
+            new LabelExportOptions { CropMode = LabelCropMode.ExactLabelSize });
+
+        using (var result = PdfiumDocument.Load(exact))
+        {
+            var (width, height) = result.GetPageSize(0);
+            Assert.Equal(288, width, 1);
+            Assert.Equal(432, height, 1);
+        }
     }
 
     [Fact]

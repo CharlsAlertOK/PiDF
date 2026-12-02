@@ -1,5 +1,6 @@
 using System.IO;
 using System.Printing;
+using System.Runtime.ExceptionServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Documents;
@@ -29,6 +30,13 @@ public static class PdfPrinter
         ArgumentNullException.ThrowIfNull(pdf);
 
         var settings = options ?? new PrintOptions();
+
+        // WPF exige un hilo STA; el hilo principal de una consola no lo es.
+        return RunSta(() => PrintCore(pdf, settings));
+    }
+
+    private static PrintResult PrintCore(byte[] pdf, PrintOptions settings)
+    {
         using var document = PdfiumDocument.Load(pdf, settings.Password);
 
         if (settings.ShowDialog)
@@ -56,6 +64,40 @@ public static class PdfPrinter
 
         var ticket = BuildTicket(queue, settings);
         return PrintPages(document, queue, ticket, settings);
+    }
+
+    private static T RunSta<T>(Func<T> action)
+    {
+        if (Thread.CurrentThread.GetApartmentState() == ApartmentState.STA)
+        {
+            return action();
+        }
+
+        T result = default!;
+        ExceptionDispatchInfo? failure = null;
+
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                result = action();
+            }
+            catch (Exception exception)
+            {
+                failure = ExceptionDispatchInfo.Capture(exception);
+            }
+        })
+        {
+            IsBackground = true,
+            Name = "πDF print",
+        };
+
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        thread.Join();
+
+        failure?.Throw();
+        return result;
     }
 
     private static PrintResult PrintPages(

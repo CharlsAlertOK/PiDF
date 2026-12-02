@@ -29,6 +29,9 @@ public partial class MainWindow : Window
         viewModel.PrintRequested += PrintCurrentDocument;
         DataContext = viewModel;
 
+        this.ClampToWorkArea();
+        WindowStartupLocation = WindowStartupLocation.Manual;
+
         Loaded += OnLoaded;
         Closed += (_, _) => viewModel.Dispose();
     }
@@ -59,15 +62,23 @@ public partial class MainWindow : Window
         }
     }
 
+    /// <summary>Con <c>--labels</c> se abre directamente el asistente de etiquetas.</summary>
     public async Task OpenStartupDocumentAsync()
     {
-        foreach (var path in App.StartupFiles)
+        var path = App.StartupFiles.FirstOrDefault(
+            file => File.Exists(file)
+                && string.Equals(Path.GetExtension(file), ".pdf", StringComparison.OrdinalIgnoreCase));
+
+        if (path is null)
         {
-            if (File.Exists(path) && string.Equals(Path.GetExtension(path), ".pdf", StringComparison.OrdinalIgnoreCase))
-            {
-                await ViewModel.LoadAsync(path);
-                return;
-            }
+            return;
+        }
+
+        await ViewModel.LoadAsync(path);
+
+        if (App.StartupFiles.Any(argument => string.Equals(argument, "--labels", StringComparison.OrdinalIgnoreCase)))
+        {
+            OpenLabelAssistant();
         }
     }
 

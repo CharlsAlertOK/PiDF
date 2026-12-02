@@ -77,8 +77,18 @@ public sealed unsafe class PdfiumPage : IDisposable
             }
         }
 
-        PdfiumNative.FPDFPage_TransformAnnots(_page, a, b, c, d, e, f);
         _ = PdfiumNative.FPDFPage_GenerateContent(_page);
+    }
+
+    /// <summary>
+    /// Transforma también las anotaciones. Debe llamarse por separado porque
+    /// <c>FPDFPage_TransformAnnots</c> provoca un fallo interno de PDFium en algunas
+    /// páginas sin anotaciones (comprobado con la versión 160.0.8193).
+    /// </summary>
+    public void TransformAnnotations(double a, double b, double c, double d, double e, double f)
+    {
+        ObjectDisposedException.ThrowIf(_disposed != 0, this);
+        PdfiumNative.FPDFPage_TransformAnnots(_page, a, b, c, d, e, f);
     }
 
     /// <summary>

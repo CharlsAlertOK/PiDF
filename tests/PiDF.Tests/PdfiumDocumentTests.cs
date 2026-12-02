@@ -3,6 +3,7 @@ using PiDF.Tests.Infrastructure;
 
 namespace PiDF.Tests;
 
+[Collection("PDFium")]
 public sealed unsafe class PdfiumDocumentTests
 {
     [Fact]
