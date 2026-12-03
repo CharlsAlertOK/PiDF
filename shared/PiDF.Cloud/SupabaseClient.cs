@@ -22,6 +22,12 @@ public sealed class SupabaseClient : IDisposable
         DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull,
     };
 
+    /// <summary>
+    /// Para los <c>PATCH</c>: en PostgREST un campo ausente se deja como está y un
+    /// <c>null</c> lo borra, así que aquí los <c>null</c> sí deben viajar.
+    /// </summary>
+    private static readonly JsonSerializerOptions PatchJsonOptions = new(JsonSerializerDefaults.Web);
+
     private readonly CloudOptions _options;
     private readonly HttpClient _http;
     private readonly bool _ownsHttpClient;
@@ -41,6 +47,25 @@ public sealed class SupabaseClient : IDisposable
     public bool IsSignedIn => _session is not null;
 
     // --- Sesión ---------------------------------------------------------------
+
+    /// <summary>
+    /// Retoma una sesión guardada usando su token de renovación, sin volver a pedir la
+    /// contraseña. Supabase rota el token en cada uso, así que hay que guardar el nuevo.
+    /// </summary>
+    public async Task<CloudSession> ResumeAsync(string refreshToken, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(refreshToken);
+
+        var response = await SendAsync(
+            HttpMethod.Post,
+            "auth/v1/token?grant_type=refresh_token",
+            new { refresh_token = refreshToken },
+            authenticated: false,
+            cancellationToken).ConfigureAwait(false);
+
+        _session = CloudSession.FromJson(response, DateTimeOffset.UtcNow);
+        return _session;
+    }
 
     /// <summary>Inicia sesión con correo y contraseña.</summary>
     public async Task<CloudSession> SignInAsync(string email, string password, CancellationToken cancellationToken)
@@ -162,7 +187,7 @@ public sealed class SupabaseClient : IDisposable
 
     // --- Base de datos (PostgREST) --------------------------------------------
 
-    /// <summary>Lee filas de una tabla. <paramref name="query"/> es la cadena de PostgREST, por ejemplo <c>select=*&amp;status=eq.0</c>.</summary>
+    /// <summary>Lee filas de una tabla. <paramref name="query"/> es la cadena de PostgREST, por ejemplo <c>select=*&amp;status=eq.pending</c>.</summary>
     public async Task<JsonElement> SelectAsync(string table, string query, CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(table);
@@ -197,7 +222,8 @@ public sealed class SupabaseClient : IDisposable
             $"rest/v1/{table}?{filter}",
             patch,
             authenticated: true,
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken,
+            writeNulls: true).ConfigureAwait(false);
     }
 
     /// <summary>Borra filas que cumplan el filtro.</summary>
@@ -306,7 +332,8 @@ public sealed class SupabaseClient : IDisposable
         object? body,
         bool authenticated,
         CancellationToken cancellationToken,
-        string? prefer = null)
+        string? prefer = null,
+        bool writeNulls = false)
     {
         using var request = new HttpRequestMessage(method, new Uri(_options.Url, path));
         ApplyHeaders(request, authenticated);
@@ -318,7 +345,7 @@ public sealed class SupabaseClient : IDisposable
 
         if (body is not null)
         {
-            var json = JsonSerializer.Serialize(body, JsonOptions);
+            var json = JsonSerializer.Serialize(body, writeNulls ? PatchJsonOptions : JsonOptions);
             request.Content = new StringContent(json, Encoding.UTF8, "application/json");
         }
 

@@ -94,7 +94,7 @@ public sealed class SupabasePrintTransport : IPrintQueueTransport
         return _client.UpdateAsync(
             "print_jobs",
             $"id=eq.{job.Id}",
-            new { status = (int)PrintJobStatus.Printing },
+            new { status = PrintJob.ToSql(PrintJobStatus.Printing) },
             cancellationToken);
     }
 
@@ -107,7 +107,7 @@ public sealed class SupabasePrintTransport : IPrintQueueTransport
             $"id=eq.{job.Id}",
             new
             {
-                status = (int)PrintJobStatus.Printed,
+                status = PrintJob.ToSql(PrintJobStatus.Printed),
                 printed_at = DateTimeOffset.UtcNow,
                 last_error = (string?)null,
                 file_deleted = deleteFile,
@@ -141,7 +141,7 @@ public sealed class SupabasePrintTransport : IPrintQueueTransport
 
         var patch = new
         {
-            status = (int)PrintJobStatus.Pending,
+            status = PrintJob.ToSql(PrintJobStatus.Pending),
             attempts = job.Attempts + 1,
             last_error = Limit(reason, 500),
             next_attempt_at = DateTimeOffset.UtcNow.Add(retryIn),

@@ -90,6 +90,45 @@ public sealed record PrintJob
     public override string ToString()
         => string.Create(CultureInfo.InvariantCulture, $"{FileName} · {Status} · intentos {Attempts}");
 
+    /// <summary>
+    /// Nombre del estado tal y como lo guarda la base de datos. La columna es un
+    /// <c>enum</c> de PostgreSQL, así que viaja como texto y no como número.
+    /// </summary>
+    public static string ToSql(PrintJobStatus status) => status switch
+    {
+        PrintJobStatus.Pending => "pending",
+        PrintJobStatus.Claimed => "claimed",
+        PrintJobStatus.Printing => "printing",
+        PrintJobStatus.Printed => "printed",
+        PrintJobStatus.Cancelled => "cancelled",
+        _ => throw new ArgumentOutOfRangeException(nameof(status), status, "Estado desconocido."),
+    };
+
+    /// <summary>Lee el estado de una fila de PostgREST (enum como texto).</summary>
+    public static PrintJobStatus ParseStatus(JsonElement row)
+    {
+        if (!row.TryGetProperty("status", out var value))
+        {
+            return PrintJobStatus.Pending;
+        }
+
+        if (value.ValueKind == JsonValueKind.String)
+        {
+            return value.GetString() switch
+            {
+                "claimed" => PrintJobStatus.Claimed,
+                "printing" => PrintJobStatus.Printing,
+                "printed" => PrintJobStatus.Printed,
+                "cancelled" => PrintJobStatus.Cancelled,
+                _ => PrintJobStatus.Pending,
+            };
+        }
+
+        return value.TryGetInt32(out var number) && Enum.IsDefined(typeof(PrintJobStatus), number)
+            ? (PrintJobStatus)number
+            : PrintJobStatus.Pending;
+    }
+
     /// <summary>Convierte una fila de PostgREST (snake_case) en un trabajo.</summary>
     public static PrintJob FromJson(JsonElement row)
     {
@@ -129,7 +168,7 @@ public sealed record PrintJob
             Copies = Math.Max(1, Number(row, "copies", 1)),
             PaperSize = Text(row, "paper_size"),
             IsLabel = Flag(row, "is_label"),
-            Status = (PrintJobStatus)Number(row, "status", 0),
+            Status = ParseStatus(row),
             Attempts = Number(row, "attempts", 0),
             LastError = Text(row, "last_error"),
             NextAttemptAt = Text(row, "next_attempt_at") is null

@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.Json;
 using PiDF.Cloud;
 
 namespace PiDF.Tests;
@@ -97,6 +98,33 @@ public sealed class CloudJobPolicyTests
         Assert.Equal("Pendiente", JobPolicy.Describe(Job()));
         Assert.Equal("Pendiente · 3 intento(s)", JobPolicy.Describe(Job(attempts: 3)));
         Assert.Equal("Impreso", JobPolicy.Describe(Job(PrintJobStatus.Printed)));
+    }
+
+    [Theory]
+    [InlineData(PrintJobStatus.Pending, "pending")]
+    [InlineData(PrintJobStatus.Claimed, "claimed")]
+    [InlineData(PrintJobStatus.Printing, "printing")]
+    [InlineData(PrintJobStatus.Printed, "printed")]
+    [InlineData(PrintJobStatus.Cancelled, "cancelled")]
+    public void TheStatusTravelsAsTheDatabaseEnumText(PrintJobStatus status, string stored)
+        => Assert.Equal(stored, PrintJob.ToSql(status));
+
+    [Theory]
+    [InlineData("pending", PrintJobStatus.Pending)]
+    [InlineData("claimed", PrintJobStatus.Claimed)]
+    [InlineData("printing", PrintJobStatus.Printing)]
+    [InlineData("printed", PrintJobStatus.Printed)]
+    [InlineData("cancelled", PrintJobStatus.Cancelled)]
+    [InlineData("desconocido", PrintJobStatus.Pending)]
+    public void ReadingAJobUnderstandsTheDatabaseEnumText(string stored, PrintJobStatus expected)
+    {
+        // La columna status es un enum de PostgreSQL: PostgREST la devuelve como texto.
+        var json = """{"file_name":"etiqueta.pdf","storage_path":"cuenta/trabajo/etiqueta.pdf","status":"@@"}"""
+            .Replace("@@", stored, StringComparison.Ordinal);
+
+        using var row = JsonDocument.Parse(json);
+
+        Assert.Equal(expected, PrintJob.FromJson(row.RootElement).Status);
     }
 }
 

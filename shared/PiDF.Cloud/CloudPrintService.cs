@@ -111,7 +111,7 @@ public sealed class CloudPrintService
             copies = Math.Max(1, settings.Copies),
             paper_size = settings.PaperSize,
             is_label = settings.IsLabel,
-            status = (int)PrintJobStatus.Pending,
+            status = PrintJob.ToSql(PrintJobStatus.Pending),
             created_at = DateTimeOffset.UtcNow,
         };
 
@@ -155,8 +155,8 @@ public sealed class CloudPrintService
     public Task CancelAsync(Guid jobId, CancellationToken cancellationToken)
         => _client.UpdateAsync(
             "print_jobs",
-            $"id=eq.{jobId}&status=in.(0,1,2)",
-            new { status = (int)PrintJobStatus.Cancelled, claimed_at = (DateTimeOffset?)null },
+            $"id=eq.{jobId}&status=in.({PrintJob.ToSql(PrintJobStatus.Pending)},{PrintJob.ToSql(PrintJobStatus.Claimed)},{PrintJob.ToSql(PrintJobStatus.Printing)})",
+            new { status = PrintJob.ToSql(PrintJobStatus.Cancelled), claimed_at = (DateTimeOffset?)null },
             cancellationToken);
 
     /// <summary>

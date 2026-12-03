@@ -129,9 +129,14 @@ Lista de comprobación para Windows, Android, iOS y macOS:
 
 ### Windows (hecho en su mayor parte)
 
-- [x] Servidor de impresión en segundo plano con bandeja del sistema.
+- [x] Ventana de nube: sesión (se **restaura** al abrir, sin repetir la contraseña),
+      servidor de impresión, impresoras publicadas e historial con descargar y borrar.
 - [x] Enviar a imprimir desde el visor.
-- [ ] Ventana de nube: sesión, dispositivos, historial, compartir impresoras.
+- [x] Servidor que imprime en cuanto hay trabajo y reintenta sin marcar nada como fallido.
+- [ ] Bandeja del sistema y arranque automático del servidor: hoy el servidor vive
+      mientras la ventana principal esté abierta.
+- [ ] Compartir impresoras con usuarios concretos (las tablas y políticas ya existen,
+      falta la interfaz).
 
 ### Android
 
@@ -202,13 +207,60 @@ La app de Windows ya viene con la dirección y la clave pública guardadas en
 | `purge_expired_jobs` | Sin permiso para `anon` ni `authenticated`; solo tareas internas |
 | Clave secreta en el repositorio | Ninguna |
 
+### Pruebas de extremo a extremo (contra el proyecto real)
+
+Ejecutadas con el propio código de `PiDF.Cloud` contra `pidf-cloud`, no con simulaciones:
+**42 comprobaciones, 42 correctas**. Cubren sesión, cuenta, dispositivos, subida,
+cola, impresión, reintentos, historial, borrado y aislamiento entre cuentas.
+
+| Grupo | Qué se comprobó |
+|---|---|
+| Sesión | Entrar con correo y contraseña, renovar el token, rechazar contraseña incorrecta, 401 sin sesión |
+| Cuenta y equipos | `ensure_account` es idempotente, registrar el mismo equipo dos veces no lo duplica, las impresoras se publican sin duplicarse y se marca cuál es de etiquetas 4×6 |
+| Envío | El trabajo queda **pendiente** (nunca «fallido»), con SHA-256, tamaño, `is_label`, `4x6` y caducidad a 30 días |
+| Impresión | Reclamar, descargar intacto (huella), pasar a «imprimiendo» visible desde otro equipo, marcar impreso con fecha y conservar el archivo |
+| Reintentos | Si la impresora falla, el trabajo vuelve a pendiente con el motivo y una espera; no se reintenta antes de tiempo; cuando la impresora vuelve, **se imprime solo** |
+| Cancelar y borrar | Cancelar deja el trabajo cancelado; borrar quita la fila **y** el archivo; un trabajo ya impreso no se puede cancelar |
+| Aislamiento | Otra cuenta no ve el historial, no puede reclamar trabajos, no puede leer filas ajenas ni descargar archivos ajenos |
+
+Además, en la app de Windows (por automatización de interfaz): entrar, publicar las
+impresoras reales del equipo (detecta la CX418 como «Etiquetas · 4×6»), ver el historial
+con *Descargar* y *Borrar*, y **restaurar la sesión al abrir la ventana sin escribir la
+contraseña**.
+
+### Correcciones que salieron de esas pruebas
+
+1. **El estado viajaba como número.** La columna `status` es un `enum` de PostgreSQL
+   (`pending`, `claimed`…), así que escribir un entero lo rechazaba con **400** y leerlo
+   hacía que todos los trabajos apareciesen como «Pendiente». Ahora se envía y se lee
+   como texto (`PrintJob.ToSql` / `PrintJob.ParseStatus`).
+2. **No se podía vaciar un campo.** El cliente omitía los `null` al serializar, y en
+   PostgREST un campo ausente significa «no lo toques». Por eso no se podía reiniciar la
+   espera de un reintento ni limpiar `last_error` ni `claimed_at`. Los `PATCH` ahora
+   escriben los `null` explícitamente.
+3. **Publicar impresoras tumbaba el inicio de sesión.** Si la biblioteca de impresión no
+   carga (por ejemplo, por el bloqueo de Smart App Control), la sesión ya no se rompe:
+   el historial y la nube siguen funcionando y solo se avisa del fallo.
+
+### Cuentas de prueba
+
+Existen dos usuarios creados desde el panel con el correo ya confirmado:
+
+| Correo | Uso |
+|---|---|
+| `pidf.prueba@example.com` | Cuenta principal de pruebas (dueña del historial de ejemplo) |
+| `pidf.ajeno@example.com` | Cuenta vacía, sirve para comprobar el aislamiento |
+
+Se pueden borrar desde *Authentication → Users* cuando ya no hagan falta.
+
 ### Pendiente de configurar
 
-1. **Crear la cuenta** desde la app (botón *Crear cuenta*) y confirmar el correo.
+1. **Crear tu cuenta** desde la app (botón *Crear cuenta*) y confirmar el correo.
 2. **Plantilla del código de restablecimiento**: el servicio de correo integrado de
-   Supabase no permite editar plantillas; para enviar un **código** de 6 dígitos hace
-   falta un **SMTP propio** (Resend, Brevo o similar tienen plan gratuito). Mientras
-   tanto, el restablecimiento funciona pegando el **enlace** del correo.
+   Supabase no permite editar plantillas ni enviar muchos correos (devuelve **429** a los
+   pocos envíos); para enviar un **código** de 6 dígitos hace falta un **SMTP propio**
+   (Resend, Brevo o similar tienen plan gratuito). Mientras tanto, el restablecimiento
+   funciona pegando el **enlace** del correo.
 3. **Migrar a claves nuevas**: las claves JWT heredadas se retiran a principios de
    2027. La app acepta ambas (`apikey`), así que solo hay que cambiar el valor en los
    ajustes cuando toque.

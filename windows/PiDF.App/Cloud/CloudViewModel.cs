@@ -127,33 +127,91 @@ public sealed partial class CloudViewModel : ObservableObject, IDisposable
             var session = await _client!.SignInAsync(Email.Trim(), Password, CancellationToken.None);
             Password = string.Empty;
 
-            var account = await CloudAccounts.EnsureAsync(_client, CancellationToken.None);
-            var deviceId = await RegisterDeviceAsync(CancellationToken.None);
-
-            _transport = new SupabasePrintTransport(_client, deviceId);
-            _service = new CloudPrintService(_client, account.Id);
-
-            IsSignedIn = true;
-            AccountText = session.Email;
-            Status = "Sesión iniciada.";
-
-            _settings.CloudUrl = CloudUrl.Trim();
-            _settings.CloudAnonKey = AnonKey.Trim();
-            _settings.CloudEmail = session.Email;
-            _settings.CloudRefreshToken = session.RefreshToken;
-            _settings.Save();
-
-            await PublishPrintersAsync(account.Id, CancellationToken.None);
-            await RefreshAsync();
+            await CompleteSignInAsync(session, CancellationToken.None);
         }
         catch (CloudException exception)
         {
             Status = $"No se pudo entrar: {exception.Message}";
         }
+        catch (Exception exception)
+        {
+            Status = $"No se pudo completar el inicio de sesión: {exception.Message}";
+        }
         finally
         {
             IsBusy = false;
         }
+    }
+
+    /// <summary>
+    /// Al abrir la ventana se continúa la sesión guardada. Si el token ya no vale, se
+    /// pide la contraseña sin dar un error alarmante.
+    /// </summary>
+    public async Task ResumeSessionAsync()
+    {
+        if (IsSignedIn
+            || string.IsNullOrWhiteSpace(Email)
+            || string.IsNullOrWhiteSpace(_settings.CloudRefreshToken)
+            || !TryCreateClient(out _))
+        {
+            return;
+        }
+
+        IsBusy = true;
+        try
+        {
+            var session = await _client!.ResumeAsync(_settings.CloudRefreshToken, CancellationToken.None);
+            await CompleteSignInAsync(session, CancellationToken.None);
+            Status = $"Sesión restaurada · {Jobs.Count} trabajo(s) en el historial.";
+        }
+        catch (CloudException)
+        {
+            ForgetSession();
+            Status = "Escribe tu contraseña para entrar.";
+        }
+        catch (Exception exception)
+        {
+            Status = $"No se pudo continuar la sesión: {exception.Message}";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    private async Task CompleteSignInAsync(CloudSession session, CancellationToken cancellationToken)
+    {
+        var account = await CloudAccounts.EnsureAsync(_client!, cancellationToken);
+        var deviceId = await RegisterDeviceAsync(cancellationToken);
+
+        _transport = new SupabasePrintTransport(_client!, deviceId);
+        _service = new CloudPrintService(_client!, account.Id);
+
+        IsSignedIn = true;
+        AccountText = session.Email;
+        Status = "Sesión iniciada.";
+
+        _settings.CloudUrl = CloudUrl.Trim();
+        _settings.CloudAnonKey = AnonKey.Trim();
+        _settings.CloudEmail = session.Email;
+        _settings.CloudRefreshToken = session.RefreshToken;
+        _settings.Save();
+
+        await PublishPrintersAsync(account.Id, cancellationToken);
+        await RefreshAsync();
+    }
+
+    private void ForgetSession()
+    {
+        _client?.SignOut();
+        _service = null;
+        _transport = null;
+        IsSignedIn = false;
+        AccountText = string.Empty;
+        Jobs.Clear();
+        Printers.Clear();
+        _settings.CloudRefreshToken = null;
+        _settings.Save();
     }
 
     [RelayCommand]
@@ -195,17 +253,8 @@ public sealed partial class CloudViewModel : ObservableObject, IDisposable
     private void SignOut()
     {
         StopServer();
-        _client?.SignOut();
-        _service = null;
-        _transport = null;
-        IsSignedIn = false;
-        AccountText = string.Empty;
-        Jobs.Clear();
-        Printers.Clear();
+        ForgetSession();
         Status = "Sesión cerrada.";
-
-        _settings.CloudRefreshToken = null;
-        _settings.Save();
     }
 
     [RelayCommand]
@@ -492,26 +541,28 @@ public sealed partial class CloudViewModel : ObservableObject, IDisposable
 
     private async Task PublishPrintersAsync(Guid accountId, CancellationToken cancellationToken)
     {
-        var printers = PrinterService.GetPrinters();
-        var bindings = new List<PrinterBinding>(printers.Count);
-
-        foreach (var printer in printers)
-        {
-            var isLabel = printer.SupportsLabels;
-            bindings.Add(new PrinterBinding(printer.Name, isLabel, isLabel ? "4x6" : null));
-        }
-
-        if (bindings.Count == 0 || _transport is null)
-        {
-            return;
-        }
-
         try
         {
+            var printers = PrinterService.GetPrinters();
+            var bindings = new List<PrinterBinding>(printers.Count);
+
+            foreach (var printer in printers)
+            {
+                var isLabel = printer.SupportsLabels;
+                bindings.Add(new PrinterBinding(printer.Name, isLabel, isLabel ? "4x6" : null));
+            }
+
+            if (bindings.Count == 0 || _transport is null)
+            {
+                return;
+            }
+
             await _transport.PublishPrintersAsync(accountId, bindings, cancellationToken).ConfigureAwait(true);
         }
-        catch (CloudException exception)
+        catch (Exception exception)
         {
+            // Que no se puedan leer o publicar las impresoras no debe impedir usar la nube:
+            // la sesión y el historial siguen funcionando.
             Status = $"No se pudieron publicar las impresoras: {exception.Message}";
         }
     }
