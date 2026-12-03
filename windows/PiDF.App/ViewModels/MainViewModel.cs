@@ -131,6 +131,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     /// <summary>El usuario pidió imprimir el documento actual.</summary>
     public event Action? PrintRequested;
 
+    /// <summary>El usuario pidió abrir la ventana de la nube.</summary>
+    public event Action? CloudRequested;
+
     [RelayCommand]
     public async Task OpenAsync()
     {
@@ -573,6 +576,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     [RelayCommand]
     private void RequestPrint() => PrintRequested?.Invoke();
+
+    [RelayCommand]
+    private void RequestCloud() => CloudRequested?.Invoke();
 
     // --- Selección de texto -----------------------------------------------------
 

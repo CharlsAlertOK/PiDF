@@ -18,6 +18,7 @@ public partial class MainWindow : Window
     private const int DwmwaUseImmersiveDarkMode = 20;
     private const double PageSpacing = 16;
     private bool _updatingFromScroll;
+    private PiDF.App.Cloud.CloudViewModel? _cloud;
 
     public MainWindow()
     {
@@ -28,13 +29,18 @@ public partial class MainWindow : Window
         viewModel.FitWidthRequested += ApplyFitWidth;
         viewModel.LabelsRequested += OpenLabelAssistant;
         viewModel.PrintRequested += PrintCurrentDocument;
+        viewModel.CloudRequested += OpenCloud;
         viewModel.PropertyChanged += OnViewModelPropertyChanged;
         DataContext = viewModel;
 
         this.ClampToWorkArea();
 
         Loaded += OnLoaded;
-        Closed += (_, _) => viewModel.Dispose();
+        Closed += (_, _) =>
+        {
+            _cloud?.Dispose();
+            viewModel.Dispose();
+        };
     }
 
     private MainViewModel ViewModel => (MainViewModel)DataContext;
@@ -52,34 +58,52 @@ public partial class MainWindow : Window
     [DllImport("dwmapi.dll", PreserveSig = true)]
     private static extern int DwmSetWindowAttribute(IntPtr window, int attribute, ref int value, int size);
 
-    private void OnLoaded(object sender, RoutedEventArgs e)
+    private async void OnLoaded(object sender, RoutedEventArgs e)
     {
         ViewModel.ViewportWidth = Viewport.ViewportWidth;
         ViewModel.StatusText = "Arrastra un PDF a la ventana o pulsa Abrir.";
 
-        if (App.StartupFiles.Count > 0)
+        if (App.StartupFiles.Count == 0)
         {
-            _ = OpenStartupDocumentAsync();
+            return;
+        }
+
+        try
+        {
+            await OpenStartupDocumentAsync();
+        }
+        catch (Exception exception) when (exception is InvalidOperationException or System.Windows.Markup.XamlParseException or IOException)
+        {
+            // Un fallo al abrir la ventana inicial no debe dejar la app muda: se avisa.
+            ViewModel.StatusText = $"No se pudo completar el arranque: {exception.Message}";
+            throw;
         }
     }
 
-    /// <summary>Con <c>--labels</c> se abre directamente el asistente de etiquetas.</summary>
+    /// <summary>
+    /// Abre el documento de la línea de comandos y, si se pide, las ventanas de
+    /// etiquetas o de la nube. Las opciones funcionan aunque no se pase ningún PDF.
+    /// </summary>
     public async Task OpenStartupDocumentAsync()
     {
         var path = App.StartupFiles.FirstOrDefault(
             file => File.Exists(file)
                 && string.Equals(Path.GetExtension(file), ".pdf", StringComparison.OrdinalIgnoreCase));
 
-        if (path is null)
+        if (path is not null)
         {
-            return;
+            await ViewModel.LoadAsync(path);
         }
 
-        await ViewModel.LoadAsync(path);
-
-        if (App.StartupFiles.Any(argument => string.Equals(argument, "--labels", StringComparison.OrdinalIgnoreCase)))
+        if (path is not null
+            && App.StartupFiles.Any(argument => string.Equals(argument, "--labels", StringComparison.OrdinalIgnoreCase)))
         {
             OpenLabelAssistant();
+        }
+
+        if (App.StartupFiles.Any(argument => string.Equals(argument, "--cloud", StringComparison.OrdinalIgnoreCase)))
+        {
+            OpenCloud();
         }
     }
 
@@ -202,6 +226,17 @@ public partial class MainWindow : Window
 
     private void OnPageTextSelectionChanged(object? sender, PageTextSelectionEventArgs e)
         => ViewModel.SetTextSelection(e.PageIndex, e.Start, e.Length);
+
+    /// <summary>
+    /// La ventana de la nube se abre sin bloquear, y el modelo se conserva para que el
+    /// servidor de impresión siga funcionando aunque se cierre la ventana.
+    /// </summary>
+    private void OpenCloud()
+    {
+        _cloud ??= new PiDF.App.Cloud.CloudViewModel(AppSettings.Load());
+        new CloudWindow(_cloud) { Owner = this }.Show();
+        ViewModel.StatusText = "Ventana de la nube abierta.";
+    }
 
     private void OnViewModelPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {

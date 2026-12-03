@@ -46,7 +46,13 @@
         <!-- Fila 1: documento, zoom, estado -->
         <DockPanel LastChildFill="True">
           <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+            <Button MinWidth="86"
+                    Padding="12,6"
+                    Command="{Binding RequestCloudCommand}"
+                    Content="Nube…"
+                    ToolTip="Iniciar sesión y usar este equipo como servidor de impresión remota" />
             <Button MinWidth="110"
+                    Margin="6,0,0,0"
                     Padding="12,6"
                     Command="{Binding RequestLabelsCommand}"
                     Content="Etiquetas…"

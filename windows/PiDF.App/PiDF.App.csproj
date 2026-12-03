@@ -14,6 +14,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\..\shared\PiDF.Cloud\PiDF.Cloud.csproj" />
     <ProjectReference Include="..\..\shared\PiDF.Core\PiDF.Core.csproj" />
     <ProjectReference Include="..\..\shared\PiDF.Pdfium\PiDF.Pdfium.csproj" />
     <ProjectReference Include="..\..\shared\PiDF.Pdf\PiDF.Pdf.csproj" />

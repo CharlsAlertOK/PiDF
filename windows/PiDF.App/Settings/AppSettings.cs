@@ -25,6 +25,24 @@ public sealed class AppSettings
     /// <summary>Tema de la interfaz: <c>dark</c>, <c>light</c> o <c>system</c>.</summary>
     public string Theme { get; set; } = "dark";
 
+    /// <summary>Dirección del proyecto de Supabase, por ejemplo <c>https://abcd.supabase.co</c>.</summary>
+    public string? CloudUrl { get; set; }
+
+    /// <summary>Clave pública (anon) del proyecto de Supabase.</summary>
+    public string? CloudAnonKey { get; set; }
+
+    /// <summary>Correo con el que se inició sesión la última vez.</summary>
+    public string? CloudEmail { get; set; }
+
+    /// <summary>Token de renovación, para no pedir la contraseña cada vez.</summary>
+    public string? CloudRefreshToken { get; set; }
+
+    /// <summary>Servidor de impresión activo al arrancar.</summary>
+    public bool CloudServerEnabled { get; set; }
+
+    /// <summary>Borrar el archivo de la nube en cuanto se imprima.</summary>
+    public bool CloudDeleteAfterPrinting { get; set; }
+
     [JsonIgnore]
     public static string SettingsPath
         => Path.Combine(
