@@ -31,7 +31,6 @@ public partial class MainWindow : Window
         DataContext = viewModel;
 
         this.ClampToWorkArea();
-        WindowStartupLocation = WindowStartupLocation.Manual;
 
         Loaded += OnLoaded;
         Closed += (_, _) => viewModel.Dispose();

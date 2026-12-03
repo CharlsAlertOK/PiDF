@@ -24,8 +24,5 @@ internal static class WindowSizing
         {
             window.Height = maxHeight;
         }
-
-        window.Left = Math.Clamp(area.Left + ((area.Width - window.Width) / 2), area.Left, area.Right - window.Width);
-        window.Top = Math.Clamp(area.Top + ((area.Height - window.Height) / 2), area.Top, area.Bottom - window.Height);
     }
 }

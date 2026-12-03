@@ -13,7 +13,6 @@ public partial class LabelAssistantWindow : Window
         DataContext = new LabelAssistantViewModel(source, documentName, settings);
 
         this.ClampToWorkArea();
-        WindowStartupLocation = WindowStartupLocation.Manual;
         Loaded += OnLoaded;
         Closed += OnClosed;
     }

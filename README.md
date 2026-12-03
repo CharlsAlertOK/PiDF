@@ -88,13 +88,28 @@ pwsh build/trust-dev-cert.ps1
 Windows acepte los binarios firmados con ese certificado. Se puede deshacer con
 `-Remove`.
 
-Sin ese paso, `dotnet build` funciona pero Windows no deja ejecutar el resultado
-(código `0x800711C7`, «una directiva de Control de aplicaciones bloqueó este
-archivo»).
+Sin ese paso, `dotnet build` funciona pero Windows puede no dejar ejecutar el
+resultado (código `0x800711C7`, «una directiva de Control de aplicaciones bloqueó
+este archivo»).
 
-- **Versiones públicas:** CI firma x64 y ARM64 con un certificado real (secretos
-  `PIDF_SIGNING_PFX_BASE64` y `PIDF_SIGNING_PFX_PASSWORD`) y sellado de tiempo
-  RFC 3161.
+**Importante, comprobado en un equipo real:** confiar el certificado autofirmado en
+el equipo **no basta**. Smart App Control exige firmas emitidas por una CA pública
+(«Enterprise signing level»), así que un certificado propio, aunque esté en
+`LocalMachine\Root` y `TrustedPublisher` y la firma valide como `Valid`, se sigue
+bloqueando. Las opciones reales son:
+
+- **Desarrollo diario:** lanzar la aplicación con el host de .NET, que está firmado
+  por Microsoft y sí está permitido:
+
+  ```powershell
+  pwsh build/run.ps1 -Document C:\ruta\documento.pdf
+  # equivale a: dotnet PiDF.dll documento.pdf
+  ```
+
+- **Publicación:** un certificado de firma de código de una CA pública. Hay
+  programas gratuitos para proyectos de código abierto (SignPath Foundation,
+  Certum Open Source); la validación de identidad tarda unos días. Mientras tanto,
+  CI publica x64 y ARM64 firmados con los secretos del repositorio.
 
 El certificado de desarrollo sirve **solo para tu equipo**. No lo uses para
 distribuir πDF: cualquiera con su clave privada podría firmar código en nombre del

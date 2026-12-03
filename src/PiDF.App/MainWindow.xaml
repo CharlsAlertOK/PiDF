@@ -232,11 +232,11 @@
                    Text="Arrastra un PDF aquí o pulsa Abrir" />
       </StackPanel>
 
-      <!-- Acciones de la zona recortada -->
-      <Border Margin="16"
+      <!-- Acciones de la zona recortada: arriba para que siempre quede visible -->
+      <Border Margin="16,10,16,0"
               Padding="12"
               HorizontalAlignment="Center"
-              VerticalAlignment="Bottom"
+              VerticalAlignment="Top"
               Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
               BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
               BorderThickness="1"
