@@ -117,6 +117,40 @@ internal static class MinimalPdfFactory
         return Page(builder.ToString(), 612, 792);
     }
 
+    /// <summary>
+    /// Página carta con texto real usando la fuente Helvetica estándar (sin incrustar).
+    /// Sirve para probar la extracción de texto y la búsqueda.
+    /// </summary>
+    public static byte[] TextDocument(params string[] lines)
+    {
+        var content = new StringBuilder();
+        content.Append("BT /F1 14 Tf 72 700 Td 18 TL\n");
+
+        foreach (var line in lines)
+        {
+            content.Append('(').Append(Escape(line)).Append(") Tj T*\n");
+        }
+
+        content.Append("ET\n");
+        var stream = content.ToString();
+
+        var objects = new List<string>
+        {
+            "<< /Type /Catalog /Pages 2 0 R >>",
+            "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>",
+            $"<< /Length {stream.Length} >>\nstream\n{stream}endstream",
+            "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>",
+        };
+
+        return Assemble(objects);
+    }
+
+    private static string Escape(string text)
+        => text.Replace("\\", "\\\\", StringComparison.Ordinal)
+            .Replace("(", "\\(", StringComparison.Ordinal)
+            .Replace(")", "\\)", StringComparison.Ordinal);
+
     /// <summary>Página con texto normal (muchas líneas de ancho completo): no es una etiqueta.</summary>
     public static byte[] TextPage(int pageWidth = 612, int pageHeight = 792)
     {

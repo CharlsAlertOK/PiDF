@@ -17,6 +17,10 @@ public sealed class PdfDocumentSession : IDisposable
 
     private readonly PdfRenderWorker _worker;
     private readonly Dispatcher _dispatcher;
+    private readonly SemaphoreSlim _textGate = new(1, 1);
+    private readonly Dictionary<int, Task<PdfTextLayout>> _textLayouts = [];
+    private readonly string? _password;
+    private PdfiumDocument? _textDocument;
     private int _disposed;
 
     private PdfDocumentSession(
@@ -30,6 +34,7 @@ public sealed class PdfDocumentSession : IDisposable
         FilePath = filePath;
         Content = content;
         Pages = pages;
+        _password = password;
         _dispatcher = dispatcher;
         _worker = new PdfRenderWorker(content, password);
         _worker.TileRendered += OnTileRendered;
@@ -95,6 +100,80 @@ public sealed class PdfDocumentSession : IDisposable
 
     public void RequestTile(RenderRequest request) => _worker.Enqueue(request);
 
+    /// <summary>
+    /// Texto de una página, extraído en segundo plano. Se guarda en caché por página
+    /// porque la extracción recorre todos los caracteres.
+    /// </summary>
+    public Task<PdfTextLayout> GetTextLayoutAsync(int pageIndex)
+    {
+        if (pageIndex < 0 || pageIndex >= PageCount)
+        {
+            return Task.FromResult(PdfTextLayout.Empty);
+        }
+
+        lock (_textLayouts)
+        {
+            if (!_textLayouts.TryGetValue(pageIndex, out var pending))
+            {
+                pending = LoadTextLayoutAsync(pageIndex);
+                _textLayouts[pageIndex] = pending;
+            }
+
+            return pending;
+        }
+    }
+
+    /// <summary>Busca texto en todo el documento, en segundo plano.</summary>
+    public async Task<IReadOnlyList<PdfSearchHit>> SearchAsync(
+        string query,
+        bool matchCase = false,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrEmpty(query))
+        {
+            return [];
+        }
+
+        var hits = new List<PdfSearchHit>();
+
+        for (var pageIndex = 0; pageIndex < PageCount; pageIndex++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+
+            var layout = await GetTextLayoutAsync(pageIndex).ConfigureAwait(false);
+            foreach (var match in layout.Find(query, matchCase))
+            {
+                hits.Add(new PdfSearchHit(pageIndex, match));
+            }
+        }
+
+        return hits;
+    }
+
+    private async Task<PdfTextLayout> LoadTextLayoutAsync(int pageIndex)
+    {
+        await _textGate.WaitAsync().ConfigureAwait(false);
+
+        try
+        {
+            if (Volatile.Read(ref _disposed) != 0)
+            {
+                return PdfTextLayout.Empty;
+            }
+
+            _textDocument ??= PdfiumDocument.Load(Content, _password);
+            return _textDocument.GetTextLayout(pageIndex);
+        }
+        catch (PdfiumException)
+        {
+            return PdfTextLayout.Empty;
+        }
+        finally
+        {
+            _textGate.Release();
+        }
+    }
+
     private void OnTileRendered(object? sender, RenderResult result)
     {
         _dispatcher.BeginInvoke(DispatcherPriority.Render, () =>
@@ -131,5 +210,18 @@ public sealed class PdfDocumentSession : IDisposable
         _worker.Failed -= OnRenderFailed;
         _worker.Dispose();
         SharedCache.RemoveSession(Id);
+
+        // La extracción de texto puede estar en marcha en otro hilo: se espera antes
+        // de liberar el documento para no usar un identificador nativo cerrado.
+        _textGate.Wait();
+        try
+        {
+            _textDocument?.Dispose();
+            _textDocument = null;
+        }
+        finally
+        {
+            _textGate.Release();
+        }
     }
 }

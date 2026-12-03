@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using PiDF.App.Rendering;
+using PiDF.Pdfium;
 
 namespace PiDF.App.Controls;
 
@@ -27,7 +28,7 @@ public sealed class PdfPagePresenter : FrameworkElement
         nameof(PageIndex),
         typeof(int),
         typeof(PdfPagePresenter),
-        new FrameworkPropertyMetadata(0, FrameworkPropertyMetadataOptions.AffectsRender));
+        new FrameworkPropertyMetadata(0, FrameworkPropertyMetadataOptions.AffectsRender, OnPageIndexChanged));
 
     public static readonly DependencyProperty ZoomProperty = DependencyProperty.Register(
         nameof(Zoom),
@@ -44,9 +45,23 @@ public sealed class PdfPagePresenter : FrameworkElement
         typeof(PdfPagePresenter),
         new FrameworkPropertyMetadata(false, OnSelectionEnabledChanged));
 
+    public static readonly DependencyProperty TextSelectionProperty = DependencyProperty.Register(
+        nameof(TextSelection),
+        typeof(PdfTextSelection),
+        typeof(PdfPagePresenter),
+        new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender));
+
+    public static readonly DependencyProperty SearchHighlightsProperty = DependencyProperty.Register(
+        nameof(SearchHighlights),
+        typeof(IReadOnlyList<PdfSearchHighlight>),
+        typeof(PdfPagePresenter),
+        new FrameworkPropertyMetadata(null, OnSearchHighlightsChanged));
+
     private static readonly Pen BorderPen = CreateBorderPen();
     private static readonly Brush SelectionFill = CreateSelectionFill();
     private static readonly Pen SelectionPen = CreateSelectionPen();
+    private static readonly Brush HighlightFill = CreateBrush(0x70, 0xFF, 0xD5, 0x2F);
+    private static readonly Brush CurrentHighlightFill = CreateBrush(0xC0, 0xFF, 0x9F, 0x1F);
 
     private readonly HashSet<PdfTileKey> _pending = [];
     private ScrollViewer? _scrollViewer;
@@ -54,6 +69,12 @@ public sealed class PdfPagePresenter : FrameworkElement
     private Point? _dragOrigin;
     private Rect _selection;
     private bool _dragging;
+    private PdfTextLayout? _layout;
+    private Task<PdfTextLayout>? _layoutTask;
+    private int _layoutPageIndex = -1;
+    private int _textAnchor = -1;
+    private bool _selecting;
+    private PdfSearchHighlight? _pendingFocus;
 
     public PdfPagePresenter()
     {
@@ -71,10 +92,27 @@ public sealed class PdfPagePresenter : FrameworkElement
     /// <summary>Se dispara cuando el usuario hace clic sin arrastrar.</summary>
     public event EventHandler? SelectionCleared;
 
+    /// <summary>Se dispara cuando cambia la selección de texto con el ratón.</summary>
+    public event EventHandler<PageTextSelectionEventArgs>? TextSelectionChanged;
+
     public bool IsSelectionEnabled
     {
         get => (bool)GetValue(IsSelectionEnabledProperty);
         set => SetValue(IsSelectionEnabledProperty, value);
+    }
+
+    /// <summary>Texto seleccionado que debe resaltarse (de cualquier página).</summary>
+    public PdfTextSelection? TextSelection
+    {
+        get => (PdfTextSelection?)GetValue(TextSelectionProperty);
+        set => SetValue(TextSelectionProperty, value);
+    }
+
+    /// <summary>Coincidencias de búsqueda que deben resaltarse.</summary>
+    public IReadOnlyList<PdfSearchHighlight>? SearchHighlights
+    {
+        get => (IReadOnlyList<PdfSearchHighlight>?)GetValue(SearchHighlightsProperty);
+        set => SetValue(SearchHighlightsProperty, value);
     }
 
     /// <summary>Zona seleccionada en DIP (para dibujar).</summary>
@@ -148,7 +186,7 @@ public sealed class PdfPagePresenter : FrameworkElement
         var visible = GetVisibleRect(pageWidth, pageHeight);
         if (visible.IsEmpty)
         {
-            DrawSelection(drawingContext);
+            DrawOverlays(drawingContext);
             return;
         }
 
@@ -201,23 +239,157 @@ public sealed class PdfPagePresenter : FrameworkElement
             }
         }
 
-        DrawSelection(drawingContext);
+        DrawOverlays(drawingContext);
     }
 
-    private void DrawSelection(DrawingContext drawingContext)
+    private void DrawOverlays(DrawingContext drawingContext)
     {
-        if (_selection.IsEmpty || Session is null)
+        var zoom = Zoom <= 0 ? 1 : Zoom;
+        var layout = _layout;
+
+        if (layout is not null)
+        {
+            var highlights = SearchHighlights;
+            if (highlights is not null)
+            {
+                foreach (var highlight in highlights)
+                {
+                    if (highlight.PageIndex != PageIndex || highlight.Length <= 0)
+                    {
+                        continue;
+                    }
+
+                    var brush = highlight.IsCurrent ? CurrentHighlightFill : HighlightFill;
+                    foreach (var box in layout.Rectangles(highlight.Start, highlight.Length))
+                    {
+                        drawingContext.DrawRectangle(brush, null, ToDip(box, zoom));
+                    }
+                }
+            }
+
+            var selection = TextSelection;
+            if (selection is { IsEmpty: false } && selection.PageIndex == PageIndex)
+            {
+                foreach (var box in layout.Rectangles(selection.Start, selection.Length))
+                {
+                    drawingContext.DrawRectangle(SelectionFill, null, ToDip(box, zoom));
+                }
+            }
+        }
+
+        if (!_selection.IsEmpty && Session is not null)
+        {
+            drawingContext.DrawRectangle(SelectionFill, SelectionPen, _selection);
+        }
+    }
+
+    private static Rect ToDip(PdfTextBox box, double zoom)
+        => new(box.Left * zoom, box.Top * zoom, box.Width * zoom, box.Height * zoom);
+
+    /// <summary>
+    /// Pide el texto de la página la primera vez que hace falta. Se extrae en segundo
+    /// plano porque recorrer una página densa tarda.
+    /// </summary>
+    private void EnsureTextLayout()
+    {
+        var session = Session;
+        var pageIndex = PageIndex;
+
+        if (session is null || _layoutTask is not null || pageIndex < 0 || pageIndex >= session.PageCount)
         {
             return;
         }
 
-        drawingContext.DrawRectangle(SelectionFill, SelectionPen, _selection);
+        _layoutPageIndex = pageIndex;
+        _layoutTask = session.GetTextLayoutAsync(pageIndex);
+
+        _layoutTask.ContinueWith(
+            task =>
+            {
+                var layout = task.Status == TaskStatus.RanToCompletion ? task.Result : PdfTextLayout.Empty;
+
+                _ = Dispatcher.BeginInvoke(
+                    System.Windows.Threading.DispatcherPriority.Background,
+                    new Action(() =>
+                    {
+                        if (_layoutPageIndex != pageIndex)
+                        {
+                            return;
+                        }
+
+                        _layout = layout;
+                        InvalidateVisual();
+
+                        if (_pendingFocus is { } focus)
+                        {
+                            _pendingFocus = null;
+                            FocusHighlight(focus);
+                        }
+                    }));
+            },
+            CancellationToken.None,
+            TaskContinuationOptions.ExecuteSynchronously,
+            TaskScheduler.Default);
+    }
+
+    private void FocusHighlight(PdfSearchHighlight highlight)
+    {
+        var layout = _layout;
+        if (layout is null || Zoom <= 0)
+        {
+            return;
+        }
+
+        var bounds = layout.BoundsOf(highlight.Start, highlight.Length);
+        if (bounds.IsEmpty)
+        {
+            return;
+        }
+
+        var rect = ToDip(bounds, Zoom);
+        rect.Inflate(8, 40);
+        BringIntoView(rect);
+    }
+
+    private static void OnSearchHighlightsChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+    {
+        var presenter = (PdfPagePresenter)d;
+        presenter.InvalidateVisual();
+
+        if (e.NewValue is not IReadOnlyList<PdfSearchHighlight> highlights)
+        {
+            return;
+        }
+
+        foreach (var highlight in highlights)
+        {
+            if (highlight.IsCurrent && highlight.PageIndex == presenter.PageIndex)
+            {
+                if (presenter._layout is null)
+                {
+                    presenter.EnsureTextLayout();
+                    presenter._pendingFocus = highlight;
+                }
+                else
+                {
+                    presenter.FocusHighlight(highlight);
+                }
+
+                break;
+            }
+        }
     }
 
     private void OnMouseDown(object sender, System.Windows.Input.MouseButtonEventArgs e)
     {
-        if (!IsSelectionEnabled || Session is null)
+        if (Session is null)
         {
+            return;
+        }
+
+        if (!IsSelectionEnabled)
+        {
+            SelectText(e);
             return;
         }
 
@@ -228,8 +400,78 @@ public sealed class PdfPagePresenter : FrameworkElement
         e.Handled = true;
     }
 
+    /// <summary>Selección de texto: arrastrar para marcar, doble clic para una palabra.</summary>
+    private void SelectText(System.Windows.Input.MouseButtonEventArgs e)
+    {
+        if (_layout is null)
+        {
+            EnsureTextLayout();
+            return;
+        }
+
+        var point = e.GetPosition(this);
+        var index = IndexAt(point);
+        if (index < 0)
+        {
+            if (e.ClickCount == 1)
+            {
+                TextSelectionChanged?.Invoke(this, new PageTextSelectionEventArgs(PageIndex, 0, 0));
+            }
+
+            return;
+        }
+
+        if (e.ClickCount >= 2)
+        {
+            var word = _layout.WordAt(index);
+            TextSelectionChanged?.Invoke(
+                this,
+                new PageTextSelectionEventArgs(PageIndex, word.Start, word.Length));
+
+            e.Handled = true;
+            return;
+        }
+
+        _textAnchor = index;
+        _selecting = true;
+        CaptureMouse();
+        ReportSelection(index, index);
+        e.Handled = true;
+    }
+
+    private int IndexAt(Point dip)
+    {
+        var zoom = Zoom <= 0 ? 1 : Zoom;
+        return _layout?.IndexAt(dip.X / zoom, dip.Y / zoom) ?? -1;
+    }
+
+    private void ReportSelection(int anchor, int focus)
+    {
+        var start = Math.Min(anchor, focus);
+        var end = Math.Max(anchor, focus) + 1;
+        TextSelectionChanged?.Invoke(
+            this,
+            new PageTextSelectionEventArgs(PageIndex, start, Math.Max(0, end - start)));
+    }
+
     private void OnMouseMove(object sender, System.Windows.Input.MouseEventArgs e)
     {
+        if (_selecting)
+        {
+            if (_layout is null || e.LeftButton != System.Windows.Input.MouseButtonState.Pressed)
+            {
+                return;
+            }
+
+            var index = IndexAt(e.GetPosition(this));
+            if (index >= 0 && index != _textAnchor)
+            {
+                ReportSelection(_textAnchor, index);
+            }
+
+            return;
+        }
+
         if (!_dragging || _dragOrigin is null)
         {
             return;
@@ -248,6 +490,13 @@ public sealed class PdfPagePresenter : FrameworkElement
 
     private void OnMouseUp(object sender, System.Windows.Input.MouseButtonEventArgs e)
     {
+        if (_selecting)
+        {
+            _selecting = false;
+            ReleaseMouseCapture();
+            return;
+        }
+
         if (!_dragging)
         {
             return;
@@ -295,7 +544,7 @@ public sealed class PdfPagePresenter : FrameworkElement
     {
         var presenter = (PdfPagePresenter)d;
         var enabled = e.NewValue is true;
-        presenter.Cursor = enabled ? System.Windows.Input.Cursors.Cross : null;
+        presenter.Cursor = enabled ? System.Windows.Input.Cursors.Cross : System.Windows.Input.Cursors.IBeam;
 
         if (!enabled)
         {
@@ -303,9 +552,21 @@ public sealed class PdfPagePresenter : FrameworkElement
         }
     }
 
+    private static void OnPageIndexChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+    {
+        var presenter = (PdfPagePresenter)d;
+        presenter._layout = null;
+        presenter._layoutTask = null;
+        presenter._layoutPageIndex = -1;
+        presenter._pendingFocus = null;
+        presenter.EnsureTextLayout();
+        presenter.InvalidateVisual();
+    }
+
     private void OnLoaded(object? sender, RoutedEventArgs e)
     {
         AttachScrollViewer();
+        EnsureTextLayout();
         InvalidateVisual();
     }
 
@@ -400,6 +661,11 @@ public sealed class PdfPagePresenter : FrameworkElement
         }
 
         presenter._pending.Clear();
+        presenter._layout = null;
+        presenter._layoutTask = null;
+        presenter._layoutPageIndex = -1;
+        presenter._pendingFocus = null;
+        presenter.EnsureTextLayout();
         presenter.InvalidateMeasure();
         presenter.InvalidateVisual();
     }
@@ -416,6 +682,13 @@ public sealed class PdfPagePresenter : FrameworkElement
     private static SolidColorBrush CreateSelectionFill()
     {
         var brush = new SolidColorBrush(Color.FromArgb(0x38, 0x2F, 0x6B, 0xFF));
+        brush.Freeze();
+        return brush;
+    }
+
+    private static SolidColorBrush CreateBrush(byte alpha, byte red, byte green, byte blue)
+    {
+        var brush = new SolidColorBrush(Color.FromArgb(alpha, red, green, blue));
         brush.Freeze();
         return brush;
     }

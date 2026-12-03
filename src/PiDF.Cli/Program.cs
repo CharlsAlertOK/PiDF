@@ -27,6 +27,8 @@ internal static class Program
                 "render" => Render(args),
                 "labels" => Labels(args),
                 "diagnose" => Diagnose(args),
+                "find" => Find(args),
+                "text" => Text(args),
                 "crop" => Crop(args),
                 "print" => Print(args),
                 "printers" => Printers(),
@@ -122,8 +124,105 @@ internal static class Program
         return 0;
     }
 
-    private static int Diagnose(string[] args)
+    private static int Text(string[] args)
     {
+        var positional = CommandLine.Positional(args);
+        if (positional.Count < 1)
+        {
+            return Fail("Uso: pidf text <entrada.pdf> [--page N] [--out archivo.txt]");
+        }
+
+        var pageNumber = (int)CommandLine.Double(args, "--page", 0);
+        var destination = CommandLine.Value(args, "--out");
+
+        using var document = PdfiumDocument.Load(File.ReadAllBytes(positional[0]));
+        var pages = pageNumber > 0
+            ? new[] { pageNumber - 1 }
+            : Enumerable.Range(0, document.PageCount).ToArray();
+
+        var builder = new System.Text.StringBuilder();
+        foreach (var index in pages)
+        {
+            if (index < 0 || index >= document.PageCount)
+            {
+                return Fail($"La página {index + 1} no existe.");
+            }
+
+            var layout = document.GetTextLayout(index);
+            if (destination is null)
+            {
+                Console.WriteLine($"--- Página {index + 1} ---");
+                Console.WriteLine(layout.Text);
+            }
+            else
+            {
+                builder.AppendLine(CultureInfo.InvariantCulture, $"--- Página {index + 1} ---").AppendLine(layout.Text);
+            }
+        }
+
+        if (destination is not null)
+        {
+            File.WriteAllText(destination, builder.ToString());
+            Console.WriteLine($"Texto guardado en {destination}");
+        }
+
+        return 0;
+    }
+
+    private static int Find(string[] args)
+    {
+        var positional = CommandLine.Positional(args);
+        if (positional.Count < 2)
+        {
+            return Fail("Uso: pidf find <entrada.pdf> \"texto\" [--case] [--whole]");
+        }
+
+        var query = positional[1];
+        var matchCase = CommandLine.HasFlag(args, "--case");
+        var wholeWord = CommandLine.HasFlag(args, "--whole");
+
+        using var document = PdfiumDocument.Load(File.ReadAllBytes(positional[0]));
+
+        var hits = new List<PdfSearchHit>();
+        for (var pageIndex = 0; pageIndex < document.PageCount; pageIndex++)
+        {
+            var layout = document.GetTextLayout(pageIndex);
+            foreach (var match in layout.Find(query, matchCase, wholeWord))
+            {
+                hits.Add(new PdfSearchHit(pageIndex, match));
+            }
+        }
+
+        Console.WriteLine(
+            $"{hits.Count} coincidencia(s) de «{query}» en {document.PageCount} página(s).");
+
+        var shown = 0;
+        foreach (var hit in hits)
+        {
+            if (++shown > 40)
+            {
+                Console.WriteLine($"  … y {hits.Count - 40} más.");
+                break;
+            }
+
+            var layout = document.GetTextLayout(hit.PageIndex);
+            var line = layout.LineAt(hit.Start);
+            var context = layout.GetText(line.Start, line.Length).Trim();
+
+            if (context.Length > 90)
+            {
+                var offset = Math.Max(0, hit.Start - line.Start - 30);
+                var length = Math.Min(90, context.Length - offset);
+                context = string.Concat("…", context.AsSpan(offset, length), "…");
+            }
+
+            Console.WriteLine($"  página {hit.PageIndex + 1}: {context}");
+        }
+
+        return hits.Count == 0 ? 5 : 0;
+    }
+
+    private static int Diagnose(string[] args)    {
         var positional = CommandLine.Positional(args);
         if (positional.Count < 1)
         {
@@ -429,8 +528,7 @@ internal static class Program
         Console.WriteLine("  pidf info <archivo.pdf>");
         Console.WriteLine("  pidf render <archivo.pdf> <salida.png> [--page N] [--dpi N]");
         Console.WriteLine();
-        Console.WriteLine("  pidf labels <archivo.pdf> [opciones]");
-        Console.WriteLine("      Detecta etiquetas (por omisión 4x6) en todo el documento.");
+        Console.WriteLine("  pidf labels <archivo.pdf> [opciones]");        Console.WriteLine("      Detecta etiquetas (por omisión 4x6) en todo el documento.");
         Console.WriteLine("      --out <carpeta>       guarda el resultado");
         Console.WriteLine("      --separate            un PDF por etiqueta");
         Console.WriteLine("      --no-rotate           no girar la etiqueta para que salga derecha");
@@ -444,6 +542,11 @@ internal static class Program
         Console.WriteLine("  pidf crop <archivo.pdf> <salida.pdf> --rect x,y,ancho,alto [--page N] [--size 4x6]");
         Console.WriteLine("  pidf print <archivo.pdf> [--printer nombre] [--size 4x6] [--copies N]");
         Console.WriteLine("  pidf printers");
+        Console.WriteLine();
+        Console.WriteLine("  pidf text <archivo.pdf> [--page N] [--out archivo.txt]");
+        Console.WriteLine("      Extrae el texto, una sección por página.");
+        Console.WriteLine("  pidf find <archivo.pdf> \"texto\" [--case] [--whole]");
+        Console.WriteLine("      Busca texto en todas las páginas y muestra la línea donde está.");
         return 0;
     }
 }

@@ -24,6 +24,11 @@ internal static unsafe partial class PdfiumNative
     internal const int FPDF_ERR_SUCCESS = 0;
     internal const int FPDF_ERR_PASSWORD = 4;
 
+    /// <summary>Opciones de búsqueda de texto de PDFium.</summary>
+    internal const uint FPDF_MATCHCASE = 0x01;
+
+    internal const uint FPDF_MATCHWHOLEWORD = 0x02;
+
     private static readonly delegate* unmanaged[Cdecl]<nint, void*, uint, int> WriteBlockPointer = &OnWriteBlock;
 
     // --- Biblioteca y documentos -------------------------------------------------
@@ -199,6 +204,119 @@ internal static unsafe partial class PdfiumNative
         in FsMatrix matrix,
         in FsRectF clipping,
         int flags);
+
+    // --- Texto -------------------------------------------------------------------
+
+    [LibraryImport(Library)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial nint FPDFText_LoadPage(nint page);
+
+    [LibraryImport(Library)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial void FPDFText_ClosePage(nint textPage);
+
+    [LibraryImport(Library)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial int FPDFText_CountChars(nint textPage);
+
+    [LibraryImport(Library)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial uint FPDFText_GetUnicode(nint textPage, int index);
+
+    [LibraryImport(Library)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial double FPDFText_GetFontSize(nint textPage, int index);
+
+    [LibraryImport(Library)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial int FPDFText_CountRects(nint textPage, int startIndex, int count);
+
+    [LibraryImport(Library)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool FPDFText_GetRect(
+        nint textPage,
+        int rectIndex,
+        out double left,
+        out double top,
+        out double right,
+        out double bottom);
+
+    [LibraryImport(Library)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial int FPDFText_GetBoundedText(
+        nint textPage,
+        double left,
+        double top,
+        double right,
+        double bottom,
+        nint buffer,
+        int length);
+
+    [LibraryImport(Library)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial int FPDFText_GetCharIndexAtPos(
+        nint textPage,
+        double x,
+        double y,
+        double xTolerance,
+        double yTolerance);
+
+    [LibraryImport(Library)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial nint FPDFText_FindStart(nint textPage, nint findWhat, uint flags, int startIndex);
+
+    [LibraryImport(Library)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool FPDFText_FindNext(nint handle);
+
+    [LibraryImport(Library)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool FPDFText_FindPrev(nint handle);
+
+    [LibraryImport(Library)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial int FPDFText_GetSchResultIndex(nint handle);
+
+    [LibraryImport(Library)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial int FPDFText_GetSchCount(nint handle);
+
+    [LibraryImport(Library)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial void FPDFText_FindClose(nint handle);
+
+    [LibraryImport(Library)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool FPDFText_GetCharBox(
+        nint textPage,
+        int index,
+        out double left,
+        out double right,
+        out double bottom,
+        out double top);
+
+    /// <summary>
+    /// Convierte una coordenada de la página (origen abajo a la izquierda) a
+    /// coordenadas de dispositivo (origen arriba a la izquierda).
+    /// </summary>
+    [LibraryImport(Library)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool FPDF_PageToDevice(
+        nint page,
+        int startX,
+        int startY,
+        int sizeX,
+        int sizeY,
+        int rotate,
+        double pageX,
+        double pageY,
+        out int deviceX,
+        out int deviceY);
 
     // --- Escritura ---------------------------------------------------------------
 

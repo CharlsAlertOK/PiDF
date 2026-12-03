@@ -5,6 +5,7 @@ using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Win32;
+using PiDF.App.Controls;
 using PiDF.App.Labels;
 using PiDF.App.Rendering;
 using PiDF.App.Settings;
@@ -67,6 +68,38 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     private bool _snapCropToLabel = true;
 
+    /// <summary>Texto seleccionado con el ratón.</summary>
+    [ObservableProperty]
+    private PdfTextSelection? _textSelection;
+
+    /// <summary>Texto de la selección actual, listo para copiar.</summary>
+    [ObservableProperty]
+    private string _selectedText = string.Empty;
+
+    /// <summary>Texto que se está buscando.</summary>
+    [ObservableProperty]
+    private string _searchText = string.Empty;
+
+    /// <summary>La barra de búsqueda está visible.</summary>
+    [ObservableProperty]
+    private bool _isSearchOpen;
+
+    /// <summary>El panel de miniaturas está visible.</summary>
+    [ObservableProperty]
+    private bool _isThumbnailsVisible = true;
+
+    /// <summary>Resultado de la búsqueda, por ejemplo «3 de 12».</summary>
+    [ObservableProperty]
+    private string _searchStatus = string.Empty;
+
+    /// <summary>Coincidencias que las páginas deben resaltar.</summary>
+    [ObservableProperty]
+    private IReadOnlyList<PdfSearchHighlight>? _searchHighlights;
+
+    private IReadOnlyList<PdfSearchHit> _searchHits = [];
+    private int _searchHitIndex = -1;
+    private string _searchQuery = string.Empty;
+
     public MainViewModel(Dispatcher dispatcher) => _dispatcher = dispatcher;
 
     public System.Collections.ObjectModel.ObservableCollection<PdfPageItem> Pages { get; } = [];
@@ -98,6 +131,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     /// <summary>El usuario pidió imprimir el documento actual.</summary>
     public event Action? PrintRequested;
 
+    [RelayCommand]
     public async Task OpenAsync()
     {
         var dialog = new OpenFileDialog
@@ -297,6 +331,22 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         CurrentPage = target;
         ScrollToPageRequested?.Invoke(target - 1);
     }
+
+    /// <summary>Va a la página indicada (0-based). Lo usan las miniaturas.</summary>
+    public void SelectPage(int index)
+    {
+        if (Session is null || Session.PageCount == 0)
+        {
+            return;
+        }
+
+        var target = Math.Clamp(index + 1, 1, Session.PageCount);
+        CurrentPage = target;
+        ScrollToPageRequested?.Invoke(target - 1);
+    }
+
+    [RelayCommand]
+    private void ToggleThumbnails() => IsThumbnailsVisible = !IsThumbnailsVisible;
 
     public void SetCurrentPageFromScroll(int index)
     {
@@ -523,6 +573,201 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     [RelayCommand]
     private void RequestPrint() => PrintRequested?.Invoke();
+
+    // --- Selección de texto -----------------------------------------------------
+
+    public bool HasTextSelection => TextSelection is { IsEmpty: false };
+
+    /// <summary>Registra la selección que el usuario acaba de hacer en una página.</summary>
+    public void SetTextSelection(int pageIndex, int start, int length)
+    {
+        if (length <= 0)
+        {
+            ClearTextSelection();
+            return;
+        }
+
+        var selection = new PdfTextSelection(pageIndex, start, length);
+        TextSelection = selection;
+        OnPropertyChanged(nameof(HasTextSelection));
+        _ = UpdateSelectedTextAsync(selection);
+    }
+
+    private async Task UpdateSelectedTextAsync(PdfTextSelection selection)
+    {
+        var session = Session;
+        if (session is null)
+        {
+            return;
+        }
+
+        try
+        {
+            var layout = await session.GetTextLayoutAsync(selection.PageIndex).ConfigureAwait(true);
+            if (session != Session || TextSelection != selection)
+            {
+                return;
+            }
+
+            SelectedText = layout.GetText(selection.Start, selection.Length);
+            StatusText = SelectedText.Length > 0
+                ? $"{SelectedText.Length} carácter(es) seleccionados · Ctrl+C para copiar"
+                : StatusText;
+        }
+        catch (PdfiumException exception)
+        {
+            StatusText = $"No se pudo leer el texto: {exception.Message}";
+        }
+    }
+
+    [RelayCommand]
+    public void ClearTextSelection()
+    {
+        TextSelection = null;
+        SelectedText = string.Empty;
+        OnPropertyChanged(nameof(HasTextSelection));
+    }
+
+    [RelayCommand]
+    private void CopySelection()
+    {
+        if (SelectedText.Length == 0 || TextSelection is not { } selection)
+        {
+            StatusText = "Selecciona texto con el ratón antes de copiar.";
+            return;
+        }
+
+        try
+        {
+            Clipboard.SetText(SelectedText);
+            StatusText = $"Copiados {SelectedText.Length} carácter(es).";
+        }
+        catch (System.Runtime.InteropServices.COMException)
+        {
+            StatusText = "No se pudo copiar: el portapapeles está ocupado.";
+        }
+    }
+
+    /// <summary>Selecciona todo el texto de la página actual.</summary>
+    public async Task SelectAllTextAsync()
+    {
+        var session = Session;
+        if (session is null)
+        {
+            return;
+        }
+
+        var pageIndex = Math.Clamp(CurrentPage - 1, 0, session.PageCount - 1);
+        var layout = await session.GetTextLayoutAsync(pageIndex).ConfigureAwait(true);
+
+        if (layout.Text.Length == 0)
+        {
+            StatusText = "La página actual no tiene texto seleccionable.";
+            return;
+        }
+
+        SetTextSelection(pageIndex, 0, layout.Text.Length);
+    }
+
+    // --- Búsqueda ---------------------------------------------------------------
+
+    [RelayCommand]
+    public void OpenSearch() => IsSearchOpen = true;
+
+    [RelayCommand]
+    public void CloseSearch()
+    {
+        IsSearchOpen = false;
+        SearchHighlights = null;
+        SearchStatus = string.Empty;
+        _searchHits = [];
+        _searchHitIndex = -1;
+        _searchQuery = string.Empty;
+    }
+
+    [RelayCommand]
+    private Task SearchNext() => RunSearchAsync(forward: true);
+
+    [RelayCommand]
+    private Task SearchPrevious() => RunSearchAsync(forward: false);
+
+    /// <summary>
+    /// Busca el texto escrito y salta a la primera coincidencia; si ya se buscó lo
+    /// mismo, avanza o retrocede a la siguiente.
+    /// </summary>
+    private async Task RunSearchAsync(bool forward)
+    {
+        var session = Session;
+        if (session is null)
+        {
+            StatusText = "Abre un PDF antes de buscar.";
+            return;
+        }
+
+        var query = SearchText.Trim();
+        if (query.Length == 0)
+        {
+            SearchHighlights = null;
+            SearchStatus = string.Empty;
+            return;
+        }
+
+        if (!string.Equals(query, _searchQuery, StringComparison.Ordinal) || _searchHits.Count == 0)
+        {
+            IsBusy = true;
+            try
+            {
+                _searchHits = await session.SearchAsync(query).ConfigureAwait(true);
+                _searchQuery = query;
+                _searchHitIndex = _searchHits.Count == 0 ? -1 : forward ? 0 : _searchHits.Count - 1;
+            }
+            catch (PdfiumException exception)
+            {
+                StatusText = $"No se pudo buscar: {exception.Message}";
+                return;
+            }
+            finally
+            {
+                IsBusy = false;
+            }
+        }
+        else
+        {
+            var count = _searchHits.Count;
+            _searchHitIndex = ((_searchHitIndex + (forward ? 1 : -1)) % count + count) % count;
+        }
+
+        ApplySearchHighlights();
+    }
+
+    private void ApplySearchHighlights()
+    {
+        if (_searchHitIndex < 0 || _searchHits.Count == 0)
+        {
+            SearchHighlights = null;
+            SearchStatus = "Sin resultados";
+            return;
+        }
+
+        var current = _searchHits[_searchHitIndex];
+
+        var highlights = new List<PdfSearchHighlight>(_searchHits.Count);
+        for (var index = 0; index < _searchHits.Count; index++)
+        {
+            var hit = _searchHits[index];
+            highlights.Add(new PdfSearchHighlight(hit.PageIndex, hit.Start, hit.Length, index == _searchHitIndex));
+        }
+
+        // La lista se sustituye entera: así las páginas se vuelven a dibujar.
+        SearchHighlights = highlights;
+        SearchStatus = $"{_searchHitIndex + 1} de {_searchHits.Count}";
+
+        if (Session is not null && CurrentPage - 1 != current.PageIndex)
+        {
+            CurrentPage = current.PageIndex + 1;
+            ScrollToPageRequested?.Invoke(current.PageIndex);
+        }
+    }
 
     // --- Recorte por arrastre ---------------------------------------------------
 

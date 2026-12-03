@@ -28,6 +28,7 @@ public partial class MainWindow : Window
         viewModel.FitWidthRequested += ApplyFitWidth;
         viewModel.LabelsRequested += OpenLabelAssistant;
         viewModel.PrintRequested += PrintCurrentDocument;
+        viewModel.PropertyChanged += OnViewModelPropertyChanged;
         DataContext = viewModel;
 
         this.ClampToWorkArea();
@@ -198,6 +199,115 @@ public partial class MainWindow : Window
 
     private void OnPageSelectionCompleted(object? sender, PageSelectionEventArgs e)
         => ViewModel.SetCropSelection(e.PageIndex, e.ToRect());
+
+    private void OnPageTextSelectionChanged(object? sender, PageTextSelectionEventArgs e)
+        => ViewModel.SetTextSelection(e.PageIndex, e.Start, e.Length);
+
+    private void OnViewModelPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(MainViewModel.IsSearchOpen) && ViewModel.IsSearchOpen)
+        {
+            Dispatcher.BeginInvoke(
+                DispatcherPriority.Input,
+                new Action(() =>
+                {
+                    SearchBox.Focus();
+                    SearchBox.SelectAll();
+                }));
+        }
+
+        if (e.PropertyName == nameof(MainViewModel.CurrentPage))
+        {
+            SyncThumbnailSelection();
+        }
+    }
+
+    private bool _syncingThumbnails;
+
+    private void SyncThumbnailSelection()
+    {
+        if (_syncingThumbnails || ViewModel.Session is null)
+        {
+            return;
+        }
+
+        _syncingThumbnails = true;
+        try
+        {
+            var index = ViewModel.CurrentPage - 1;
+            if (index >= 0 && index < ThumbnailsList.Items.Count && ThumbnailsList.SelectedIndex != index)
+            {
+                ThumbnailsList.SelectedIndex = index;
+                ThumbnailsList.ScrollIntoView(ThumbnailsList.SelectedItem);
+            }
+        }
+        finally
+        {
+            _syncingThumbnails = false;
+        }
+    }
+
+    private void OnThumbnailSelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_syncingThumbnails || ThumbnailsList.SelectedIndex < 0)
+        {
+            return;
+        }
+
+        ViewModel.SelectPage(ThumbnailsList.SelectedIndex);
+    }
+
+    /// <summary>
+    /// Atajos del visor. Se comprueba el foco para no romper los atajos normales de
+    /// los cuadros de texto (copiar o seleccionar todo dentro de un campo).
+    /// </summary>
+    private void OnPreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        var control = (Keyboard.Modifiers & ModifierKeys.Control) != 0;
+        var shift = (Keyboard.Modifiers & ModifierKeys.Shift) != 0;
+        var inTextBox = Keyboard.FocusedElement is System.Windows.Controls.Primitives.TextBoxBase;
+
+        switch (e.Key)
+        {
+            case Key.F when control:
+                ViewModel.OpenSearch();
+                e.Handled = true;
+                return;
+
+            case Key.F3:
+                if (shift)
+                {
+                    ViewModel.SearchPreviousCommand.Execute(null);
+                }
+                else
+                {
+                    ViewModel.SearchNextCommand.Execute(null);
+                }
+
+                e.Handled = true;
+                return;
+
+            case Key.Escape when ViewModel.IsSearchOpen:
+                ViewModel.CloseSearchCommand.Execute(null);
+                e.Handled = true;
+                return;
+
+            case Key.Escape when ViewModel.HasTextSelection:
+                ViewModel.ClearTextSelectionCommand.Execute(null);
+                e.Handled = true;
+                return;
+
+            case Key.C when control && !inTextBox:
+                ViewModel.CopySelectionCommand.Execute(null);
+                e.Handled = true;
+                return;
+
+            case Key.A when control && !inTextBox:
+                _ = ViewModel.SelectAllTextAsync();
+                e.Handled = true;
+                return;
+        }
+    }
 
     private async void PrintCurrentDocument()
     {

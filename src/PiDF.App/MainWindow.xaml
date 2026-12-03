@@ -13,6 +13,7 @@
         DragOver="OnDragOver"
         Drop="OnDrop"
         PreviewMouseWheel="OnPreviewMouseWheel"
+        PreviewKeyDown="OnPreviewKeyDown"
         SizeChanged="OnWindowSizeChanged"
         WindowStartupLocation="CenterScreen">
 
@@ -43,21 +44,26 @@
             BorderThickness="0,0,0,1">
       <StackPanel>
         <!-- Fila 1: documento, zoom, estado -->
-        <Grid>
-          <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="Auto" />
-            <ColumnDefinition Width="Auto" />
-            <ColumnDefinition Width="Auto" />
-            <ColumnDefinition Width="*" />
-            <ColumnDefinition Width="Auto" />
-          </Grid.ColumnDefinitions>
+        <DockPanel LastChildFill="True">
+          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+            <Button MinWidth="110"
+                    Padding="12,6"
+                    Command="{Binding RequestLabelsCommand}"
+                    Content="Etiquetas…"
+                    ToolTip="Detectar etiquetas 4×6 y recortarlas o imprimirlas" />
+            <Button MinWidth="96"
+                    Margin="6,0,0,0"
+                    Padding="12,6"
+                    Command="{Binding RequestPrintCommand}"
+                    Content="Imprimir…" />
+          </StackPanel>
 
-          <StackPanel Grid.Column="0" Orientation="Horizontal">
-            <Button MinWidth="88"
+          <StackPanel DockPanel.Dock="Left" Orientation="Horizontal">
+            <Button MinWidth="84"
                     Padding="12,6"
                     Command="{Binding OpenCommand}"
                     Content="Abrir…" />
-            <Button MinWidth="88"
+            <Button MinWidth="84"
                     Margin="6,0,0,0"
                     Padding="12,6"
                     Command="{Binding SaveCommand}"
@@ -65,15 +71,15 @@
                     ToolTip="Guardar los cambios (Ctrl+S) · crea una copia .bak" />
           </StackPanel>
 
-          <StackPanel Grid.Column="1"
-                      Margin="16,0,0,0"
+          <StackPanel DockPanel.Dock="Left"
+                      Margin="14,0,0,0"
                       Orientation="Horizontal">
             <Button Width="34"
                     Padding="0,4"
                     Command="{Binding ZoomOutCommand}"
                     Content="−"
                     ToolTip="Reducir zoom (Ctrl + rueda)" />
-            <TextBlock MinWidth="62"
+            <TextBlock MinWidth="58"
                        Margin="4,0"
                        VerticalAlignment="Center"
                        FontWeight="SemiBold"
@@ -85,20 +91,20 @@
                     Content="+"
                     ToolTip="Ampliar zoom (Ctrl + rueda)" />
             <Button Margin="8,0,0,0"
-                    Padding="12,6"
+                    Padding="10,6"
                     Command="{Binding FitWidthCommand}"
                     Content="Ajustar ancho" />
             <Button Margin="6,0,0,0"
-                    Padding="12,6"
+                    Padding="10,6"
                     Command="{Binding ResetZoomCommand}"
                     Content="100 %" />
           </StackPanel>
 
-          <StackPanel Grid.Column="2"
-                      Margin="16,0,0,0"
+          <StackPanel DockPanel.Dock="Left"
+                      Margin="14,0,0,0"
                       Orientation="Horizontal">
             <TextBlock VerticalAlignment="Center" Text="Página" />
-            <TextBox Width="56"
+            <TextBox Width="52"
                      Height="30"
                      Margin="6,0"
                      VerticalContentAlignment="Center"
@@ -111,30 +117,26 @@
             <TextBlock VerticalAlignment="Center" Text="{Binding PageIndicator}" />
           </StackPanel>
 
-          <TextBlock Grid.Column="3"
-                     Margin="16,0,0,0"
-                     HorizontalAlignment="Left"
+          <TextBlock Margin="16,0,0,0"
                      VerticalAlignment="Center"
                      Opacity="0.7"
                      Text="{Binding StatusText}"
                      TextTrimming="CharacterEllipsis" />
+        </DockPanel>
 
-          <StackPanel Grid.Column="4" Orientation="Horizontal">
-            <Button MinWidth="120"
-                    Padding="12,6"
-                    Command="{Binding RequestLabelsCommand}"
-                    Content="Etiquetas…"
-                    ToolTip="Detectar etiquetas 4×6 y recortarlas o imprimirlas" />
-            <Button MinWidth="96"
-                    Margin="6,0,0,0"
-                    Padding="12,6"
-                    Command="{Binding RequestPrintCommand}"
-                    Content="Imprimir…" />
-          </StackPanel>
-        </Grid>
+        <!-- Fila 2: edición de páginas, paneles y recorte -->
+        <WrapPanel Margin="0,8,0,0" Orientation="Horizontal">
+          <Button Margin="0,0,10,0"
+                  Padding="10,4"
+                  Command="{Binding ToggleThumbnailsCommand}"
+                  Content="Miniaturas"
+                  ToolTip="Mostrar u ocultar el panel de miniaturas" />
+          <Button Margin="0,0,14,0"
+                  Padding="10,4"
+                  Command="{Binding OpenSearchCommand}"
+                  Content="Buscar"
+                  ToolTip="Buscar texto en el documento (Ctrl+F)" />
 
-        <!-- Fila 2: edición de páginas y recorte -->
-        <StackPanel Margin="0,8,0,0" Orientation="Horizontal">
           <TextBlock Margin="0,0,8,0"
                      VerticalAlignment="Center"
                      Opacity="0.65"
@@ -151,28 +153,30 @@
                   Content="▶"
                   ToolTip="Mover la página actual hacia delante" />
           <Button Margin="12,0,0,0"
-                  Padding="12,6"
+                  Padding="10,4"
                   Command="{Binding RotateLeftCommand}"
                   Content="Girar ↺" />
           <Button Margin="6,0,0,0"
-                  Padding="12,6"
+                  Padding="10,4"
                   Command="{Binding RotateRightCommand}"
                   Content="Girar ↻" />
           <Button Margin="12,0,0,0"
-                  Padding="12,6"
+                  Padding="10,4"
                   Command="{Binding ExtractPageCommand}"
-                  Content="Extraer página…" />
+                  Content="Extraer…"
+                  ToolTip="Guardar la página actual en otro PDF" />
           <Button Margin="6,0,0,0"
-                  Padding="12,6"
+                  Padding="10,4"
                   Command="{Binding DeletePageCommand}"
-                  Content="Eliminar página" />
+                  Content="Eliminar" 
+                  ToolTip="Eliminar la página actual" />
 
           <Border Width="1"
                   Height="22"
-                  Margin="16,0"
+                  Margin="14,0"
                   Background="{DynamicResource CardStrokeColorDefaultBrush}" />
 
-          <ToggleButton Padding="12,6"
+          <ToggleButton Padding="10,4"
                         IsChecked="{Binding IsSelectionMode}"
                         ToolTip="Arrastra sobre la hoja para marcar una zona">
             <TextBlock Text="Recortar zona" />
@@ -182,13 +186,103 @@
                     Content="Ajustar a etiqueta"
                     IsChecked="{Binding SnapCropToLabel}"
                     ToolTip="Expande la zona hasta la proporción de la etiqueta configurada" />
-        </StackPanel>
+        </WrapPanel>
+
+        <!-- Fila 3: búsqueda de texto -->
+        <Border Margin="0,8,0,0"
+                Padding="10,6"
+                Background="{DynamicResource ApplicationBackgroundBrush}"
+                BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+                BorderThickness="1"
+                CornerRadius="8"
+                Visibility="{Binding IsSearchOpen, Converter={StaticResource BoolToVisibility}}">
+          <StackPanel Orientation="Horizontal">
+            <TextBlock Margin="0,0,8,0"
+                       VerticalAlignment="Center"
+                       Opacity="0.7"
+                       Text="Buscar:" />
+            <TextBox x:Name="SearchBox"
+                     Width="240"
+                     Height="30"
+                     VerticalContentAlignment="Center"
+                     Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}">
+              <TextBox.InputBindings>
+                <KeyBinding Key="Enter" Command="{Binding SearchNextCommand}" />
+                <KeyBinding Key="Enter" Command="{Binding SearchPreviousCommand}" Modifiers="Shift" />
+              </TextBox.InputBindings>
+            </TextBox>
+            <Button Margin="6,0,0,0"
+                    Padding="12,4"
+                    Command="{Binding SearchNextCommand}"
+                    Content="Siguiente"
+                    ToolTip="F3 o Intro" />
+            <Button Margin="6,0,0,0"
+                    Padding="12,4"
+                    Command="{Binding SearchPreviousCommand}"
+                    Content="Anterior"
+                    ToolTip="Mayús+F3" />
+            <TextBlock Margin="12,0,0,0"
+                       MinWidth="90"
+                       VerticalAlignment="Center"
+                       FontWeight="SemiBold"
+                       Text="{Binding SearchStatus}" />
+            <Button Margin="10,0,0,0"
+                    Width="28"
+                    Padding="0,2"
+                    Command="{Binding CloseSearchCommand}"
+                    Content="✕"
+                    ToolTip="Cerrar la búsqueda (Esc)" />
+          </StackPanel>
+        </Border>
       </StackPanel>
     </Border>
 
     <!-- Área del documento -->
     <Grid Grid.Row="1" Background="{DynamicResource ApplicationBackgroundBrush}">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="Auto" />
+        <ColumnDefinition Width="*" />
+      </Grid.ColumnDefinitions>
+
+      <!-- Panel de miniaturas -->
+      <Border Grid.Column="0"
+              Width="138"
+              Padding="6"
+              Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
+              BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+              BorderThickness="0,0,1,0"
+              Visibility="{Binding IsThumbnailsVisible, Converter={StaticResource BoolToVisibility}}">
+        <ListBox x:Name="ThumbnailsList"
+                 Background="Transparent"
+                 BorderThickness="0"
+                 ItemsSource="{Binding Pages}"
+                 ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                 SelectionChanged="OnThumbnailSelectionChanged">
+          <ListBox.ItemContainerStyle>
+            <Style TargetType="ListBoxItem">
+              <Setter Property="Padding" Value="4" />
+              <Setter Property="HorizontalContentAlignment" Value="Center" />
+            </Style>
+          </ListBox.ItemContainerStyle>
+          <ListBox.ItemTemplate>
+            <DataTemplate>
+              <StackPanel>
+                <controls:PdfThumbnail HorizontalAlignment="Center"
+                                       PageIndex="{Binding Index}"
+                                       Session="{Binding Session}" />
+                <TextBlock Margin="0,4,0,0"
+                           HorizontalAlignment="Center"
+                           FontSize="11"
+                           Opacity="0.75"
+                           Text="{Binding Number}" />
+              </StackPanel>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+      </Border>
+
       <ScrollViewer x:Name="Viewport"
+                    Grid.Column="1"
                     Padding="0,16,0,16"
                     CanContentScroll="True"
                     HorizontalScrollBarVisibility="Auto"
@@ -209,8 +303,11 @@
                                          HorizontalAlignment="Center"
                                          IsSelectionEnabled="{Binding DataContext.IsSelectionMode, RelativeSource={RelativeSource AncestorType={x:Type Window}}}"
                                          PageIndex="{Binding Index}"
+                                         SearchHighlights="{Binding DataContext.SearchHighlights, RelativeSource={RelativeSource AncestorType={x:Type Window}}}"
                                          SelectionCompleted="OnPageSelectionCompleted"
                                          Session="{Binding Session}"
+                                         TextSelection="{Binding DataContext.TextSelection, RelativeSource={RelativeSource AncestorType={x:Type Window}}}"
+                                         TextSelectionChanged="OnPageTextSelectionChanged"
                                          Zoom="{Binding DataContext.Zoom, RelativeSource={RelativeSource AncestorType={x:Type Window}}}" />
             </DataTemplate>
           </ItemsControl.ItemTemplate>
@@ -218,6 +315,7 @@
       </ScrollViewer>
 
       <StackPanel HorizontalAlignment="Center"
+                  Grid.Column="1"
                   VerticalAlignment="Center"
                   IsHitTestVisible="False"
                   Visibility="{Binding Session, Converter={StaticResource NullToVisibility}}">
@@ -233,7 +331,8 @@
       </StackPanel>
 
       <!-- Acciones de la zona recortada: arriba para que siempre quede visible -->
-      <Border Margin="16,10,16,0"
+      <Border Grid.Column="1"
+              Margin="16,10,16,0"
               Padding="12"
               HorizontalAlignment="Center"
               VerticalAlignment="Top"

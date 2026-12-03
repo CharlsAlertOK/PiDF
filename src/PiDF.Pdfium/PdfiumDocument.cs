@@ -195,8 +195,44 @@ public sealed unsafe class PdfiumDocument : IDisposable
             : new PdfiumPage(handle, pageIndex);
     }
 
-    private static PdfiumException CreateLoadException()
+    /// <summary>Extrae el texto de una página, con los recuadros de cada carácter.</summary>
+    public PdfTextLayout GetTextLayout(int pageIndex)
     {
+        using var page = LoadPage(pageIndex);
+        using var text = page.OpenText();
+        return text.CreateLayout();
+    }
+
+    /// <summary>
+    /// Busca texto en todo el documento. La comparación ignora mayúsculas salvo que
+    /// se indique lo contrario.
+    /// </summary>
+    public IReadOnlyList<PdfSearchHit> Search(
+        string query,
+        bool matchCase = false,
+        bool wholeWord = false,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(query);
+
+        var hits = new List<PdfSearchHit>();
+        var count = PageCount;
+
+        for (var pageIndex = 0; pageIndex < count; pageIndex++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+
+            var layout = GetTextLayout(pageIndex);
+            foreach (var match in layout.Find(query, matchCase, wholeWord))
+            {
+                hits.Add(new PdfSearchHit(pageIndex, match));
+            }
+        }
+
+        return hits;
+    }
+
+    private static PdfiumException CreateLoadException()    {
         var error = (PdfiumError)PdfiumNative.FPDF_GetLastError();
         var message = error switch
         {

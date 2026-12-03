@@ -4,7 +4,11 @@
 
 πDF se pronuncia *PiDF*. Está construido sobre [PDFium](https://pdfium.googlesource.com/pdfium/) (el motor de PDF de Chrome y Edge) y una capa documental propia que aporta lo que PDFium no hace: cifrado AES-256 al guardar, creación de formularios, firmas digitales PAdES y reescritura limpia del archivo.
 
-> **Estado: E0 — fundación.** El visor con renderizado por teselas ya funciona. Los módulos de anotación, páginas, edición, firma, formularios, seguridad, OCR y conversión están planificados y se implementan en las siguientes entregas (ver [Hoja de ruta](#hoja-de-ruta)).
+> **Estado: E1 — visor.** El visor ya permite abrir, navegar con miniaturas,
+> seleccionar y copiar texto y buscar en todo el documento. La detección e impresión
+> de etiquetas 4×6 está completa y probada con hardware real. Los módulos de
+> anotación, edición, firma, formularios, seguridad, OCR y conversión están
+> planificados y se implementan en las siguientes entregas (ver [Hoja de ruta](#hoja-de-ruta)).
 
 ---
 
@@ -23,12 +27,13 @@ Los editores de PDF gratuitos suelen limitar lo importante: 3 páginas al conver
 | Módulo | Estado |
 |---|---|
 | Visor: abrir, teselas, zoom, ajuste de ancho, navegación, PDFs con contraseña | **Hecho** |
+| **Visor: selección de texto, copiar, buscar, miniaturas** | **Hecho** |
 | Edición de páginas: girar, mover, eliminar, extraer, guardar con copia `.bak` | **Hecho** |
 | **Etiquetas 4×6**: detección automática, recorte vectorial, impresión directa | **Hecho** |
 | **Recorte manual**: arrastrar una zona sobre la hoja para imprimir o guardar | **Hecho** |
 | **Impresión**: selección de impresora, tamaño exacto, rotación automática | **Hecho** |
-| CLI: `info`, `render`, `labels`, `crop`, `print`, `printers` | **Hecho** |
-| Visor: búsqueda, miniaturas, selección de texto, diseños de página | En curso (E1) |
+| CLI: `info`, `render`, `text`, `find`, `labels`, `diagnose`, `crop`, `print`, `printers` | **Hecho** |
+| Visor: diseños de página y panel de propiedades | En curso (E1) |
 | Anotar y comentar + XFDF | Planificado (E2) |
 | Organizar páginas, unir, dividir, marcas de agua | Planificado (E3) |
 | Editar texto e imágenes | Planificado (E4) |
@@ -157,17 +162,42 @@ pidf labels lote.pdf --print --printer "Zebra ZD421"
 # Diagnóstico: por qué una página no se detecta como etiqueta
 pidf diagnose factura.pdf --page 1
 
+# Texto: extraer y buscar
+pidf text factura.pdf --page 1
+pidf text factura.pdf --out factura.txt
+pidf find factura.pdf "total" --whole
+
 pidf printers
 ```
 
 Detalles en [docs/etiquetas.md](docs/etiquetas.md).
+
+## El visor
+
+| Acción | Cómo |
+|---|---|
+| Seleccionar texto | Arrastra con el ratón sobre la página |
+| Seleccionar una palabra | Doble clic sobre ella |
+| Seleccionar todo el texto de la página | Ctrl+A |
+| Copiar la selección | Ctrl+C (fuera de un cuadro de texto) |
+| Buscar | Ctrl+F, escribe y pulsa Intro |
+| Siguiente / anterior coincidencia | F3 / Mayús+F3 |
+| Quitar la selección o cerrar la búsqueda | Esc |
+| Ir a una página | Clic en su miniatura, o el número de página de la barra |
+| Mostrar u ocultar miniaturas | Botón **Miniaturas** |
+| Zoom | Ctrl + rueda, `+` y `−`, o **Ajustar ancho** |
+
+La búsqueda recorre **todas las páginas**, resalta cada coincidencia en ámbar (la
+activa en un tono más fuerte) y salta a la página correspondiente. La extracción de
+texto y la búsqueda las hace PDFium, así que el texto sigue siendo seleccionable
+aunque el PDF venga de un escaneo con capa OCR.
 
 ## Hoja de ruta
 
 | Entrega | Contenido |
 |---|---|
 | **E0** | Fundación: solución, CI, interop PDFium, lienzo por teselas |
-| **E1** | Visor 1.0: búsqueda, paneles, selección de texto, diseños de página |
+| **E1** | Visor 1.0: búsqueda, paneles, selección de texto, diseños de página — **hecho**: selección, copia, búsqueda y miniaturas |
 | **E2** | Anotación y comentarios, import/export XFDF |
 | **E3** | Núcleo documental propio + organizar páginas |
 | **E4** | Editar texto, imágenes y enlaces existentes |

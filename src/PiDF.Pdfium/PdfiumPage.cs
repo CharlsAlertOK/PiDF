@@ -59,6 +59,19 @@ public sealed unsafe class PdfiumPage : IDisposable
         set => PdfiumNative.FPDFPage_SetRotation(_page, value % 4);
     }
 
+    /// <summary>Identificador nativo de la página. Solo para la capa de interop.</summary>
+    internal nint Handle
+    {
+        get
+        {
+            ObjectDisposedException.ThrowIf(_disposed != 0, this);
+            return _page;
+        }
+    }
+
+    /// <summary>Abre la capa de texto de esta página para extraer su contenido.</summary>
+    public PdfTextPage OpenText() => PdfTextPage.Open(this);
+
     /// <summary>
     /// Aplica una transformación afín a todo el contenido de la página (objetos y anotaciones).
     /// Es la base para reescalar una página sin rasterizarla.
