@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.IO;
 using PiDF.Core.Imaging;
 using PiDF.Labels;
@@ -26,6 +26,7 @@ internal static class Program
                 "info" => Info(args),
                 "render" => Render(args),
                 "labels" => Labels(args),
+                "diagnose" => Diagnose(args),
                 "crop" => Crop(args),
                 "print" => Print(args),
                 "printers" => Printers(),
@@ -35,23 +36,35 @@ internal static class Program
         }
         catch (PdfiumException exception)
         {
+            Trace(exception);
             Console.Error.WriteLine($"Error del motor PDF: {exception.Message}");
             return 2;
         }
         catch (FileNotFoundException exception)
         {
+            Trace(exception);
             Console.Error.WriteLine($"No existe el archivo: {exception.FileName}");
             return 3;
         }
         catch (IOException exception)
         {
+            Trace(exception);
             Console.Error.WriteLine($"Error de entrada/salida: {exception.Message}");
             return 4;
         }
         catch (Exception exception)
         {
+            Trace(exception);
             Console.Error.WriteLine($"Error: {exception.Message}");
             return 1;
+        }
+    }
+
+    private static void Trace(Exception exception)
+    {
+        if (Environment.GetEnvironmentVariable("PIDF_TRACE") == "1")
+        {
+            Console.Error.WriteLine(exception);
         }
     }
 
@@ -109,12 +122,68 @@ internal static class Program
         return 0;
     }
 
+    private static int Diagnose(string[] args)
+    {
+        var positional = CommandLine.Positional(args);
+        if (positional.Count < 1)
+        {
+            return Fail("Uso: pidf diagnose <entrada.pdf> [--page N] [--size 4x6]");
+        }
+
+        var pageNumber = (int)CommandLine.Double(args, "--page", 0);
+        var labelSize = CommandLine.ParseLabelSize(args, LabelSize.FourBySix);
+        var options = new LabelDetectionOptions { LabelSize = labelSize };
+
+        using var document = PdfiumDocument.Load(File.ReadAllBytes(positional[0]));
+        var pages = pageNumber > 0
+            ? new[] { pageNumber - 1 }
+            : Enumerable.Range(0, document.PageCount).ToArray();
+
+        Console.WriteLine($"Análisis para etiqueta de {labelSize} (proporción {labelSize.Aspect:0.###}).");
+
+        foreach (var index in pages)
+        {
+            using var page = document.LoadPage(index);
+            Console.WriteLine();
+            Console.WriteLine($"Página {index + 1}: {page.Width:0.#} x {page.Height:0.#} pt");
+
+            var blocks = LabelDetector.DescribeBlocks(page, options);
+            if (blocks.Count == 0)
+            {
+                Console.WriteLine("  Sin bloques de contenido.");
+                continue;
+            }
+
+            Console.WriteLine("  Bloques de tinta (por área):");
+            foreach (var block in blocks.Take(12))
+            {
+                var bounds = block.Bounds;
+                var deviation = LabelDetector.AspectDeviation(bounds.Aspect, labelSize.Aspect);
+                var verdict = deviation <= options.AspectTolerance
+                    ? "proporción válida"
+                    : $"descartado (proporción {bounds.Aspect:0.##} vs 2:3)";
+                Console.WriteLine(
+                    $"    ({bounds.X,6:0.0}, {bounds.Y,6:0.0})  {bounds.Width,6:0.0} x {bounds.Height,6:0.0} pt"
+                    + $"  tinta {block.InkDensity * 100,5:0.0} %  desvío {deviation * 100,5:0.0} %  {verdict}");
+            }
+
+            var detected = LabelDetector.DetectPage(document, index, options);
+            Console.WriteLine(detected.Count == 0
+                ? "  Resultado: sin etiqueta."
+                : $"  Resultado: {detected.Count} etiqueta(s): " + string.Join(
+                    ", ",
+                    detected.Select(label => $"{label.Kind} ({label.CropRect.X:0.0}, {label.CropRect.Y:0.0}) {label.CropRect.Width:0.0}x{label.CropRect.Height:0.0} conf {label.Confidence:0.00}")));
+        }
+
+        return 0;
+    }
+
     private static int Labels(string[] args)
     {
         var positional = CommandLine.Positional(args);
         if (positional.Count < 1)
         {
-            return Fail("Uso: pidf labels <entrada.pdf> [--out carpeta] [--size 4x6] [--png] [--separate] [--printer nombre] [--print]");
+            return Fail("Uso: pidf labels <entrada.pdf> [--out carpeta] [--size 4x6] [--png] [--separate] [--no-rotate] [--printer nombre] [--print]");
         }
 
         var input = positional[0];
@@ -127,6 +196,8 @@ internal static class Program
         var separate = CommandLine.HasFlag(args, "--separate");
         var print = CommandLine.HasFlag(args, "--print");
         var printerName = CommandLine.Value(args, "--printer");
+        var rotate = !CommandLine.HasFlag(args, "--no-rotate");
+        var exportOptions = new LabelExportOptions { LabelSize = labelSize, RotateToFitLabel = rotate };
 
         var source = File.ReadAllBytes(input);
 
@@ -155,7 +226,7 @@ internal static class Program
                 var documents = LabelExtractor.CreateSeparateDocuments(
                     source,
                     labels,
-                    new LabelExportOptions { LabelSize = labelSize });
+                    exportOptions);
 
                 for (var index = 0; index < documents.Count; index++)
                 {
@@ -176,7 +247,7 @@ internal static class Program
                 var combined = LabelExtractor.CreateDocument(
                     source,
                     labels,
-                    new LabelExportOptions { LabelSize = labelSize });
+                    exportOptions);
 
                 var path = Path.Combine(outputDirectory, $"{stem}-etiquetas.pdf");
                 File.WriteAllBytes(path, combined);
@@ -198,7 +269,7 @@ internal static class Program
             var combined = LabelExtractor.CreateDocument(
                 source,
                 labels,
-                new LabelExportOptions { LabelSize = labelSize });
+                exportOptions);
 
             var result = PdfPrinter.Print(
                 combined,
@@ -243,6 +314,7 @@ internal static class Program
         var pageIndex = CommandLine.Integer(args, "--page", 1) - 1;
         var labelSize = CommandLine.ParseLabelSize(args, LabelSize.FourBySix);
         var source = File.ReadAllBytes(positional[0]);
+        var rotate = !CommandLine.HasFlag(args, "--no-rotate");
 
         var candidate = new LabelCandidate
         {
@@ -257,7 +329,7 @@ internal static class Program
         var pdf = LabelExtractor.CreateDocument(
             source,
             [candidate],
-            new LabelExportOptions { LabelSize = labelSize });
+            new LabelExportOptions { LabelSize = labelSize, RotateToFitLabel = rotate });
 
         File.WriteAllBytes(positional[1], pdf);
         Console.WriteLine($"Recorte guardado en {positional[1]} ({labelSize}).");
@@ -361,6 +433,7 @@ internal static class Program
         Console.WriteLine("      Detecta etiquetas (por omisión 4x6) en todo el documento.");
         Console.WriteLine("      --out <carpeta>       guarda el resultado");
         Console.WriteLine("      --separate            un PDF por etiqueta");
+        Console.WriteLine("      --no-rotate           no girar la etiqueta para que salga derecha");
         Console.WriteLine("      --png                 exporta también PNG");
         Console.WriteLine("      --size 4x6            tamaño buscado (acepta 100x150mm)");
         Console.WriteLine("      --margin <pt>         margen alrededor del contenido");

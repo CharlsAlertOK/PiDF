@@ -96,7 +96,9 @@ este archivo»).
 el equipo **no basta**. Smart App Control exige firmas emitidas por una CA pública
 («Enterprise signing level»), así que un certificado propio, aunque esté en
 `LocalMachine\Root` y `TrustedPublisher` y la firma valide como `Valid`, se sigue
-bloqueando. Las opciones reales son:
+bloqueando. Además, el bloqueo aparece sobre todo en los binarios recién
+compilados: el mismo archivo puede ejecutarse y, tras una recompilación, quedar
+bloqueado otra vez. Las opciones reales son:
 
 - **Desarrollo diario:** lanzar la aplicación con el host de .NET, que está firmado
   por Microsoft y sí está permitido:
@@ -104,6 +106,14 @@ bloqueando. Las opciones reales son:
   ```powershell
   pwsh build/run.ps1 -Document C:\ruta\documento.pdf
   # equivale a: dotnet PiDF.dll documento.pdf
+  ```
+
+  Para las pruebas, πDF carga sus propias bibliotecas desde memoria
+  (`PIDF_LOAD_FROM_MEMORY=1`, activado por omisión en el proyecto de pruebas),
+  esquivando la comprobación del cargador de archivos:
+
+  ```powershell
+  .\build\test.ps1
   ```
 
 - **Publicación:** un certificado de firma de código de una CA pública. Hay
@@ -143,6 +153,9 @@ pidf render documento.pdf salida.png --page 2 --dpi 150
 pidf labels factura.pdf
 pidf labels lote.pdf --out salida --separate --png
 pidf labels lote.pdf --print --printer "Zebra ZD421"
+
+# Diagnóstico: por qué una página no se detecta como etiqueta
+pidf diagnose factura.pdf --page 1
 
 pidf printers
 ```

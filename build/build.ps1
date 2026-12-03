@@ -71,7 +71,7 @@ try {
             & (Join-Path $scriptRoot 'sign.ps1') -Path $output -Thumbprint $Thumbprint
             if ($LASTEXITCODE -ne 0) { throw 'La firma ha fallado.' }
 
-            $cliOutput = "src\PiDF.Cli\bin\$Configuration\net10.0"
+            $cliOutput = "src\PiDF.Cli\bin\$Configuration\net10.0-windows"
             if (Test-Path $cliOutput) {
                 & (Join-Path $scriptRoot 'sign.ps1') -Path $cliOutput -Thumbprint $Thumbprint
             }

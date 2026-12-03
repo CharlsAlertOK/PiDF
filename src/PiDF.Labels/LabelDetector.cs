@@ -116,6 +116,12 @@ public static class LabelDetector
             return [content];
         }
 
+        var blocks = DetectBlocks(gray, raster, map, pageIndex, options, scaleX, scaleY);
+        if (blocks.Count > 0)
+        {
+            return Order(blocks);
+        }
+
         if (gridCandidates.Count == 1)
         {
             return gridCandidates;
@@ -213,8 +219,214 @@ public static class LabelDetector
             kind: LabelDetectionKind.Content,
             out candidate);
 
-    private static bool TryDetectWindow(
+    /// <summary>
+    /// Agrupa la tinta en bloques conectados y evalúa cada uno. Es lo que permite
+    /// encontrar la etiqueta cuando la hoja trae marcas de agua, logotipos o texto suelto.
+    /// </summary>
+    private static List<LabelCandidate> DetectBlocks(
+        byte[] gray,
+        Raster raster,
         InkMap map,
+        int pageIndex,
+        LabelDetectionOptions options,
+        double scaleX,
+        double scaleY)
+    {
+        if (!options.EnableBlockDetection)
+        {
+            return [];
+        }
+
+        var structure = InkMap.Build(gray, raster.Width, raster.Height, raster.Width, options.StructureThreshold);
+        var results = new List<LabelCandidate>();
+
+        foreach (var block in EnumerateBlocks(structure, options))
+        {
+            // Un bloque que ocupa casi toda la página ya lo cubre el paso de contenido.
+            if (block.Bounds.Area > raster.Width * raster.Height * 0.92)
+            {
+                continue;
+            }
+
+            if (block.InkDensity < options.MinimumBlockDensity)
+            {
+                continue;
+            }
+
+            if (TryCreateCandidate(
+                    map,
+                    pageIndex,
+                    options,
+                    scaleX,
+                    scaleY,
+                    rectangle: block.Bounds,
+                    pageWidth: map.Width / scaleX,
+                    pageHeight: map.Height / scaleY,
+                    kind: LabelDetectionKind.Block,
+                    out var candidate))
+            {
+                results.Add(candidate);
+            }
+        }
+
+        return Deduplicate(results).ToList();
+    }
+
+    /// <summary>Bloque de tinta conectado encontrado en una página.</summary>
+    public readonly record struct InkBlock(PdfRect Bounds, double InkDensity, int InkPixels);
+
+    /// <summary>
+    /// Devuelve los bloques de contenido de una página sin aplicar filtros. Sirve para
+    /// diagnosticar por qué una etiqueta no se detecta.
+    /// </summary>
+    public static IReadOnlyList<InkBlock> DescribeBlocks(PdfiumPage page, LabelDetectionOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(page);
+        ArgumentNullException.ThrowIfNull(options);
+
+        var raster = ComputeRaster(page.Width, page.Height, options);
+        var gray = new byte[raster.Width * raster.Height];
+        page.RenderGray(gray, raster.Width, raster.Height, raster.Width);
+        var map = InkMap.Build(gray, raster.Width, raster.Height, raster.Width, options.StructureThreshold);
+
+        var scaleX = raster.Width / page.Width;
+        var scaleY = raster.Height / page.Height;
+
+        return EnumerateBlocks(map, options)
+            .Select(block => block with { Bounds = ToPoints(block.Bounds, scaleX, scaleY) })
+            .OrderByDescending(block => block.Bounds.Area)
+            .ToList();
+    }
+
+    private static IEnumerable<InkBlock> EnumerateBlocks(InkMap map, LabelDetectionOptions options)
+    {
+        var width = map.Width;
+        var height = map.Height;
+        var radius = Math.Clamp(options.BlockDilationPixels, 1, 32);
+
+        var horizontal = new bool[width * height];
+        for (var y = 0; y < height; y++)
+        {
+            var row = y * width;
+            for (var x = 0; x < width; x++)
+            {
+                if (!map.HasInk(x, y))
+                {
+                    continue;
+                }
+
+                var to = Math.Min(width - 1, x + radius);
+                for (var i = Math.Max(0, x - radius); i <= to; i++)
+                {
+                    horizontal[row + i] = true;
+                }
+            }
+        }
+
+        var dilated = new bool[width * height];
+        for (var x = 0; x < width; x++)
+        {
+            for (var y = 0; y < height; y++)
+            {
+                if (!horizontal[(y * width) + x])
+                {
+                    continue;
+                }
+
+                var to = Math.Min(height - 1, y + radius);
+                for (var i = Math.Max(0, y - radius); i <= to; i++)
+                {
+                    dilated[(i * width) + x] = true;
+                }
+            }
+        }
+
+        var visited = new bool[width * height];
+        var pending = new Stack<int>();
+
+        for (var seed = 0; seed < dilated.Length; seed++)
+        {
+            if (!dilated[seed] || visited[seed])
+            {
+                continue;
+            }
+
+            pending.Clear();
+            pending.Push(seed);
+            visited[seed] = true;
+
+            var minX = width;
+            var minY = height;
+            var maxX = -1;
+            var maxY = -1;
+            var inkPixels = 0;
+
+            while (pending.Count > 0)
+            {
+                var index = pending.Pop();
+                var x = index % width;
+                var y = index / width;
+
+                if (map.HasInk(x, y))
+                {
+                    inkPixels++;
+                    if (x < minX)
+                    {
+                        minX = x;
+                    }
+
+                    if (x > maxX)
+                    {
+                        maxX = x;
+                    }
+
+                    if (y < minY)
+                    {
+                        minY = y;
+                    }
+
+                    if (y > maxY)
+                    {
+                        maxY = y;
+                    }
+                }
+
+                if (x > 0 && dilated[index - 1] && !visited[index - 1])
+                {
+                    visited[index - 1] = true;
+                    pending.Push(index - 1);
+                }
+
+                if (x + 1 < width && dilated[index + 1] && !visited[index + 1])
+                {
+                    visited[index + 1] = true;
+                    pending.Push(index + 1);
+                }
+
+                if (y > 0 && dilated[index - width] && !visited[index - width])
+                {
+                    visited[index - width] = true;
+                    pending.Push(index - width);
+                }
+
+                if (y + 1 < height && dilated[index + width] && !visited[index + width])
+                {
+                    visited[index + width] = true;
+                    pending.Push(index + width);
+                }
+            }
+
+            if (maxX < minX || maxY < minY)
+            {
+                continue;
+            }
+
+            var bounds = new PdfRect(minX, minY, maxX - minX + 1, maxY - minY + 1);
+            yield return new InkBlock(bounds, inkPixels / bounds.Area, inkPixels);
+        }
+    }
+
+    private static bool TryDetectWindow(        InkMap map,
         int pageIndex,
         LabelDetectionOptions options,
         double scaleX,
@@ -373,7 +585,7 @@ public static class LabelDetector
     /// Desviación relativa entre la proporción real y la buscada, aceptando también
     /// la etiqueta girada (4×6 y 6×4).
     /// </summary>
-    internal static double AspectDeviation(double actual, double target)
+    public static double AspectDeviation(double actual, double target)
     {
         if (actual <= 0 || target <= 0)
         {

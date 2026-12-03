@@ -201,8 +201,83 @@ public sealed class LabelDetectorTests
     }
 
     [Fact]
-    public void RotatedPageExtractionProducesExactLabelSize()
+    public void LandscapeLabelWithWatermarkIsDetectedAndRotatedToPortrait()
     {
+        var source = MinimalPdfFactory.SheetWithLandscapeLabelAndWatermark();
+
+        using var document = PdfiumDocument.Load(source);
+        var labels = LabelDetector.DetectDocument(document, cancellationToken: TestContext.Current.CancellationToken);
+
+        var label = Assert.Single(labels);
+        Assert.Equal(LabelDetectionKind.Block, label.Kind);
+
+        // La marca de agua no debe estirar el bloque: la etiqueta es apaisada.
+        Assert.InRange(label.InkRect.Aspect, 1.3, 1.45);
+
+        var pdf = LabelExtractor.CreateDocument(source, labels);
+
+        using var result = PdfiumDocument.Load(pdf);
+        var (width, height) = result.GetPageSize(0);
+
+        // La página de salida siempre es 4×6 vertical, aunque la etiqueta venga girada.
+        Assert.Equal(288, width, 1);
+        Assert.Equal(432, height, 1);
+
+        // La franja que estaba a la izquierda del recorte debe quedar abajo.
+        Assert.True(RowDarkFraction(result, 0, 395, 412) > 0.5, "La franja no quedó en la parte inferior.");
+        Assert.True(RowDarkFraction(result, 0, 0, 12) < 0.05, "El borde superior no debería tener contenido.");
+    }
+
+    [Fact]
+    public void RotationCanBeDisabledToKeepTheLandscapePage()
+    {
+        var source = MinimalPdfFactory.SheetWithLandscapeLabelAndWatermark();
+
+        using var document = PdfiumDocument.Load(source);
+        var labels = LabelDetector.DetectDocument(document, cancellationToken: TestContext.Current.CancellationToken);
+
+        var pdf = LabelExtractor.CreateDocument(
+            source,
+            labels,
+            new LabelExportOptions { RotateToFitLabel = false });
+
+        using var result = PdfiumDocument.Load(pdf);
+        var (width, height) = result.GetPageSize(0);
+
+        Assert.Equal(432, width, 1);
+        Assert.Equal(288, height, 1);
+    }
+
+    private static double RowDarkFraction(PdfiumDocument document, int pageIndex, int fromRow, int toRow)
+    {
+        using var page = document.LoadPage(pageIndex);
+
+        var width = (int)Math.Round(page.Width);
+        var height = (int)Math.Round(page.Height);
+        var pixels = new byte[width * height * 4];
+        page.RenderPage(pixels, width, height, width * 4);
+
+        var dark = 0;
+        var total = 0;
+
+        for (var y = fromRow; y < toRow; y++)
+        {
+            for (var x = 0; x < width; x++)
+            {
+                var offset = ((y * width) + x) * 4;
+                total++;
+                if (pixels[offset] < 100)
+                {
+                    dark++;
+                }
+            }
+        }
+
+        return total == 0 ? 0 : (double)dark / total;
+    }
+
+    [Fact]
+    public void RotatedPageExtractionProducesExactLabelSize()    {
         var source = MinimalPdfFactory.RotatedSheetWithLabel();
 
         using var document = PdfiumDocument.Load(source);

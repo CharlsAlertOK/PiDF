@@ -121,6 +121,10 @@ internal sealed class InkMap
             : PdfRect.FromBounds(minX, minY, maxX + 1, maxY + 1);
     }
 
+    /// <summary>Comprueba si un píxel tiene tinta.</summary>
+    public bool HasInk(int x, int y)
+        => x >= 0 && y >= 0 && x < Width && y < Height && _ink[(y * Width) + x];
+
     /// <summary>Cuenta los píxeles con tinta de una región.</summary>
     public int CountInk(int left, int top, int right, int bottom)
     {

@@ -27,11 +27,32 @@ recortar a mano ni mover reglas.
 | Página completa | La página mide lo mismo que la etiqueta y tiene su proporción | 1 etiqueta, confianza 97 % |
 | Cuadrícula | La hoja tiene huecos en blanco que la dividen en celdas | Una etiqueta por celda |
 | Contenido | Todo el contenido de la página forma un bloque con la proporción | 1 etiqueta |
+| Bloque de contenido | El contenido se agrupa en bloques conectados y uno tiene la proporción | Una etiqueta por bloque |
 | Ventana | Opcional (`EnableWindowFallback`), desactivado por omisión | Último recurso |
 
 **Por qué la ventana está desactivada:** aceptar «cualquier bloque con proporción
 2:3» confunde el bloque de texto de una página A4 con una etiqueta. Se comprobó con
 un caso real y se optó por no generar falsos positivos.
+
+### Detección por bloques y marcas de agua
+
+Los PDF que salen de un editor con marca de agua (EaseUS, Adobe, generadores de
+pruebas) son el caso más difícil: la marca de agua cruza la hoja y une la etiqueta
+con el resto del contenido, así que su proporción se pierde.
+
+πDF lo resuelve en dos pasos:
+
+1. **Umbral de estructura más exigente** (`StructureThreshold`, 160). Las marcas de
+   agua y los fondos son grises: por debajo de ese umbral dejan de contar como
+   tinta, así que no unen la etiqueta con el resto de la hoja. El umbral normal
+   (`InkThreshold`, 245) se sigue usando para medir la extensión real del contenido.
+2. **Bloques conectados.** Con el mapa de estructura se dilata la tinta unos píxeles
+   y se buscan regiones conexas; cada región con proporción 2:3, tamaño plausible y
+   densidad mínima es una etiqueta candidata.
+
+Comprobado con una etiqueta real de devolución de eBay (hoja carta, etiqueta
+apaisada de 379×273 pt y dos marcas de agua del editor): antes de este cambio no se
+detectaba nada; ahora se detecta **una** etiqueta y se descartan las marcas de agua.
 
 Parámetros que se pueden ajustar:
 
@@ -44,6 +65,16 @@ Parámetros que se pueden ajustar:
 | `MinimumSidePoints` | 72 | Evita detectar marcas pequeñas |
 | `PreferNaturalSize` | sí | Exige que el tamaño se parezca al de la etiqueta |
 | `AnalysisDpi` | 100 | Resolución del análisis (velocidad) |
+| `EnableBlockDetection` | sí | Detección por bloques conectados |
+| `StructureThreshold` | 160 | Umbral para agrupar bloques (ignora marcas de agua) |
+| `BlockDilationPixels` | 4 | Unión de trazos separados dentro de un bloque |
+| `MinimumBlockDensity` | 0,02 | Descarta bloques casi vacíos |
+
+Para ver por qué una etiqueta no se detecta:
+
+```powershell
+pidf diagnose factura.pdf --page 1
+```
 
 ## Recorte manual: arrastrar sobre la hoja
 
@@ -85,6 +116,9 @@ También hay acciones por etiqueta: **Guardar esta…** y **Copiar imagen**.
 # Ver qué etiquetas hay (sin guardar nada)
 pidf labels factura.pdf
 
+# Ver por qué una página no se detecta (bloques de contenido y veredicto)
+pidf diagnose factura.pdf --page 1
+
 # Guardar un PDF con todas las etiquetas, una por página de 4×6
 pidf labels factura.pdf --out salida
 
@@ -93,6 +127,9 @@ pidf labels lote.pdf --out salida --separate --png
 
 # Detectar y enviar directamente a la impresora de etiquetas
 pidf labels lote.pdf --print --printer "Zebra ZD421"
+
+# Conservar la orientación original (sin girar a vertical)
+pidf labels lote.pdf --out salida --no-rotate
 
 # Recortar un área concreta (en puntos) a 4×6
 pidf crop entrada.pdf etiqueta.pdf --rect 100,120,288,432
@@ -114,8 +151,10 @@ etiquetas, `6` fallo de impresión.
   en el asistente; si no hay ninguna guardada, se usa la predeterminada.
 - **Tamaño exacto.** Se busca un tamaño de papel compatible en las capacidades de la
   impresora (tolerancia del 5 %); si no existe, se pide uno personalizado de 4×6.
-- **Rotación automática.** Si la etiqueta es apaisada y el papel vertical (o al
-  contrario), se gira para que quepa.
+- **Rotación automática.** Si la etiqueta viene apaisada dentro de una hoja vertical
+  (el caso normal de eBay, UPS y USPS) se gira 90° para que salga derecha y siempre
+  en una página del tamaño configurado. Con `--no-rotate`, o con
+  `RotateToFitLabel = false`, se conserva la orientación original.
 - **Sin escalado del controlador.** El contenido ya viene al tamaño del papel, así
   que el controlador no necesita «ajustar a la página».
 
@@ -124,8 +163,10 @@ etiquetas, `6` fallo de impresión.
 - Una etiqueta **sin márgenes** pegada al borde de la hoja puede confundirse con el
   bloque de texto de la página; en ese caso el asistente permite revisar y
   desmarcar, o usar el recorte manual.
-- Las páginas giradas se soportan (se comprobó con `/Rotate 90`), pero el resultado
-  se orienta según el contenido.
+- Las páginas giradas se soportan (se comprobó con `/Rotate 90`) y el contenido se
+  endereza al extraer.
 - El recorte manual siempre entrega una página del tamaño de etiqueta; para
   conservar la escala original hay que usar el asistente con
   `CropMode = KeepOriginalScale`.
+- Si el PDF está **girado** y además la etiqueta está rotada dentro de la hoja, la
+  orientación final puede requerir `--no-rotate` y girar la página a mano.

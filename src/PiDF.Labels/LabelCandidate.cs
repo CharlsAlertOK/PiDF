@@ -12,6 +12,9 @@ public enum LabelDetectionKind
     /// <summary>Se localizó separando la hoja por sus zonas en blanco (varias etiquetas).</summary>
     Grid,
 
+    /// <summary>Se localizó como bloque de contenido conectado, ignorando el resto de la hoja.</summary>
+    Block,
+
     /// <summary>Se buscó la ventana con más contenido dentro de la página.</summary>
     Window,
 }
@@ -40,6 +43,7 @@ public sealed record LabelCandidate
         LabelDetectionKind.WholePage => "Página completa",
         LabelDetectionKind.Content => "Contenido de la página",
         LabelDetectionKind.Grid => "Cuadrícula",
+        LabelDetectionKind.Block => "Bloque de contenido",
         _ => "Ventana de contenido",
     };
 

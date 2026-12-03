@@ -72,6 +72,51 @@ internal static class MinimalPdfFactory
         return Page(builder.ToString(), 612, 792, rotate: 90);
     }
 
+    /// <summary>
+    /// Reproduce una hoja carta con una etiqueta apaisada pegada a la esquina superior
+    /// izquierda y marcas de agua grises alrededor: el caso real de las etiquetas de
+    /// devolución guardadas con un editor que estampa su propia marca.
+    /// </summary>
+    public static byte[] SheetWithLandscapeLabelAndWatermark()
+    {
+        const double left = 125;
+        const double bottom = 453.6;
+        const double width = 379;
+        const double height = 272.9;
+
+        var builder = new LabelContentBuilder();
+
+        // Marco negro de la etiqueta.
+        builder.Rect(left, bottom, width, 1.5, 0, 0, 0);
+        builder.Rect(left, bottom + height - 1.5, width, 1.5, 0, 0, 0);
+        builder.Rect(left, bottom, 1.5, height, 0, 0, 0);
+        builder.Rect(left + width - 1.5, bottom, 1.5, height, 0, 0, 0);
+
+        // Franja sólida junto al borde izquierdo: al girar la etiqueta debe quedar abajo.
+        builder.Rect(left + 6, bottom + 6, 10, height - 12, 0, 0, 0);
+
+        // Código de barras y líneas de texto dentro de la etiqueta.
+        for (var index = 0; index < 24; index++)
+        {
+            builder.Rect(left + 30 + (index * 9), bottom + 40, 3.5, 120, 0, 0, 0);
+        }
+
+        for (var index = 0; index < 6; index++)
+        {
+            builder.Rect(left + 250, bottom + 40 + (index * 18), 100, 6, 0, 0, 0);
+        }
+
+        // Marca de agua gris: toca el marco y cruza la hoja. No debe unir la etiqueta
+        // con el resto de la página ni alterar su proporción.
+        builder.Rect(left - 40, bottom - 12, 420, 10, 0.72, 0.72, 0.72);
+        builder.Rect(left + 60, 150, 300, 26, 0.72, 0.72, 0.72);
+
+        // Logotipo de color del editor, arriba a la derecha.
+        builder.Rect(430, 745, 120, 28, 0.35, 0.55, 0.85);
+
+        return Page(builder.ToString(), 612, 792);
+    }
+
     /// <summary>Página con texto normal (muchas líneas de ancho completo): no es una etiqueta.</summary>
     public static byte[] TextPage(int pageWidth = 612, int pageHeight = 792)
     {

@@ -23,6 +23,13 @@ public sealed class LabelExportOptions
     /// <summary>Contraseña del documento de origen, si la tiene.</summary>
     public string? Password { get; set; }
 
+    /// <summary>
+    /// Gira el contenido 90° cuando el recorte está apaisado y la etiqueta es
+    /// vertical (o al contrario). Así la página resultante siempre tiene el tamaño
+    /// configurado y la etiqueta sale derecha al imprimir, sin girar el papel.
+    /// </summary>
+    public bool RotateToFitLabel { get; set; } = true;
+
     /// <summary>Resolución del PNG cuando se exporta como imagen.</summary>
     public double PngDpi { get; set; } = 300;
 }
@@ -134,15 +141,35 @@ public static class LabelExtractor
         {
             var targetWidth = options.LabelSize.WidthPoints;
             var targetHeight = options.LabelSize.HeightPoints;
-            if (width > height)
+
+            var mustRotate = options.RotateToFitLabel && (width > height) != (targetWidth > targetHeight);
+
+            if (!mustRotate && !options.RotateToFitLabel && (width > height))
             {
                 (targetWidth, targetHeight) = (targetHeight, targetWidth);
             }
 
-            var scaleX = targetWidth / width;
-            var scaleY = targetHeight / height;
+            if (mustRotate)
+            {
+                var scaleX = targetWidth / height;
+                var scaleY = targetHeight / width;
 
-            page.TransformContent(scaleX, 0, 0, scaleY, -boxLeft * scaleX, -boxBottom * scaleY);
+                page.TransformContent(
+                    0,
+                    scaleY,
+                    -scaleX,
+                    0,
+                    scaleX * (boxBottom + height),
+                    -scaleY * boxLeft);
+            }
+            else
+            {
+                var scaleX = targetWidth / width;
+                var scaleY = targetHeight / height;
+
+                page.TransformContent(scaleX, 0, 0, scaleY, -boxLeft * scaleX, -boxBottom * scaleY);
+            }
+
             page.SetMediaBox(0, 0, targetWidth, targetHeight);
             page.SetCropBox(0, 0, targetWidth, targetHeight);
         }

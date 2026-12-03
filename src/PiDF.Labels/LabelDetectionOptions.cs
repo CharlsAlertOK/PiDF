@@ -28,8 +28,18 @@ public sealed class LabelDetectionOptions
     /// <summary>Resolución del análisis. 100 ppp es suficiente y muy rápido.</summary>
     public double AnalysisDpi { get; set; } = 100;
 
-    /// <summary>Un píxel se considera tinta si su gris es menor que este valor.</summary>
+    /// <summary>
+    /// Un píxel se considera tinta si su gris es menor que este valor.
+    /// </summary>
     public byte InkThreshold { get; set; } = 245;
+
+    /// <summary>
+    /// Umbral más exigente que <see cref="InkThreshold"/>, usado solo para agrupar el
+    /// contenido en bloques conectados. Las marcas de agua y los fondos claros son
+    /// grises: si contaran, unirían la etiqueta con el resto de la hoja y se perdería
+    /// su proporción.
+    /// </summary>
+    public byte StructureThreshold { get; set; } = 160;
 
     /// <summary>Separación mínima (en pulgadas) entre etiquetas para dividir la hoja.</summary>
     public double GutterInches { get; set; } = 0.12;
@@ -39,6 +49,18 @@ public sealed class LabelDetectionOptions
 
     /// <summary>Ocupación mínima de tinta dentro del recorte para aceptar el candidato.</summary>
     public double MinimumInkCoverage { get; set; } = 0.004;
+
+    /// <summary>
+    /// Activa la detección por bloques de contenido conectados. Es la que funciona
+    /// cuando la página tiene marcas de agua o contenido suelto alrededor.
+    /// </summary>
+    public bool EnableBlockDetection { get; set; } = true;
+
+    /// <summary>Dilatación aplicada al mapa de tinta para unir el contenido de un bloque (píxeles).</summary>
+    public int BlockDilationPixels { get; set; } = 4;
+
+    /// <summary>Densidad mínima de tinta dentro del bloque para considerarlo contenido real.</summary>
+    public double MinimumBlockDensity { get; set; } = 0.02;
 
     /// <summary>
     /// Exige que el tamaño del contenido se parezca al de la etiqueta buscada.
