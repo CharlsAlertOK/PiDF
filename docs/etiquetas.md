@@ -53,6 +53,8 @@ con el resto del contenido, así que su proporción se pierde.
 Comprobado con una etiqueta real de devolución de eBay (hoja carta, etiqueta
 apaisada de 379×273 pt y dos marcas de agua del editor): antes de este cambio no se
 detectaba nada; ahora se detecta **una** etiqueta y se descartan las marcas de agua.
+Esa misma etiqueta se imprimió correctamente en una **CX418** con `--print`, sin
+recortar a mano y sin girar el papel.
 
 Parámetros que se pueden ajustar:
 
