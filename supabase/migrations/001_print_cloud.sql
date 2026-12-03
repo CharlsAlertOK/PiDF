@@ -212,16 +212,22 @@ security definer
 set search_path = public
 as $$
 declare
-  v_job public.print_jobs;
+  v_job     public.print_jobs;
+  v_account uuid;
 begin
   if auth.uid() is null then
     raise exception 'Hace falta iniciar sesión';
   end if;
 
-  if not exists (
-    select 1 from public.devices d
-    where d.id = p_device_id and d.user_id = auth.uid()
-  ) then
+  -- El dispositivo debe ser del usuario, y solo se pueden reclamar trabajos de SU
+  -- cuenta. Sin esta comprobación, la función (que se salta RLS) podría tomar
+  -- documentos de otras cuentas.
+  select d.account_id into v_account
+  from public.devices d
+  where d.id = p_device_id
+    and d.user_id = auth.uid();
+
+  if v_account is null then
     raise exception 'Ese dispositivo no es tuyo';
   end if;
 
@@ -230,13 +236,15 @@ begin
   set status = 'pending',
       claimed_at = null,
       next_attempt_at = now()
-  where j.status in ('claimed', 'printing')
+  where j.account_id = v_account
+    and j.status in ('claimed', 'printing')
     and j.claimed_at is not null
     and j.claimed_at < now() - interval '10 minutes';
 
   select * into v_job
   from public.print_jobs j
-  where j.status = 'pending'
+  where j.account_id = v_account
+    and j.status = 'pending'
     and (j.device_id is null or j.device_id = p_device_id)
     and (j.next_attempt_at is null or j.next_attempt_at <= now())
   order by j.created_at
@@ -446,3 +454,39 @@ create policy print_jobs_files_delete on storage.objects
     bucket_id = 'print-jobs'
     and public.is_account_member(((storage.foldername(name))[1])::uuid)
   );
+
+-- --- Permisos para la API ----------------------------------------------------
+
+-- Los clientes entran con el rol "authenticated" (usuario con sesión). El rol
+-- "anon" no recibe ningún permiso: sin iniciar sesión no se puede leer ni
+-- escribir nada, aunque alguien tenga la clave pública.
+grant usage on schema public to authenticated;
+
+grant select, insert, update, delete on public.accounts        to authenticated;
+grant select, insert, update, delete on public.account_members to authenticated;
+grant select, insert, update, delete on public.devices         to authenticated;
+grant select, insert, update, delete on public.printers        to authenticated;
+grant select, insert, update, delete on public.printer_shares  to authenticated;
+grant select, insert, update, delete on public.print_jobs      to authenticated;
+grant select, insert                on public.job_events      to authenticated;
+grant usage, select on all sequences in schema public to authenticated;
+
+revoke all on public.accounts        from anon;
+revoke all on public.account_members from anon;
+revoke all on public.devices         from anon;
+revoke all on public.printers        from anon;
+revoke all on public.printer_shares  from anon;
+revoke all on public.print_jobs      from anon;
+revoke all on public.job_events      from anon;
+
+-- Las funciones se ejecutan con permisos del propietario y comprueban la sesión
+-- por dentro; aun así se limita quién puede llamarlas.
+revoke all on function public.ensure_account() from anon;
+revoke all on function public.claim_print_job(uuid) from anon;
+revoke all on function public.register_device(text, text) from anon;
+revoke all on function public.purge_expired_jobs() from anon, authenticated;
+grant execute on function public.ensure_account() to authenticated;
+grant execute on function public.claim_print_job(uuid) to authenticated;
+grant execute on function public.register_device(text, text) to authenticated;
+grant execute on function public.is_account_member(uuid) to authenticated;
+grant execute on function public.is_account_admin(uuid) to authenticated;

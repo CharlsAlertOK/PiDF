@@ -45,13 +45,21 @@
                   IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBool}}" />
           <Button Margin="6,0,0,0"
                   Padding="14,6"
-                  Command="{Binding RequestResetCommand}"
-                  Content="Restablecer contraseña"
-                  IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBool}}" />
+                  Command="{Binding SignUpCommand}"
+                  Content="Crear cuenta"
+                  IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBool}}"
+                  ToolTip="Registra este correo en la nube (necesitarás confirmarlo)" />
           <Button Margin="6,0,0,0"
                   Padding="14,6"
                   Command="{Binding SignOutCommand}"
                   Content="Salir" />
+        </StackPanel>
+
+        <StackPanel Margin="0,6,0,0" Orientation="Horizontal">
+          <Button Padding="14,6"
+                  Command="{Binding RequestResetCommand}"
+                  Content="Restablecer contraseña"
+                  IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBool}}" />
         </StackPanel>
 
         <Border Margin="0,12,0,0"

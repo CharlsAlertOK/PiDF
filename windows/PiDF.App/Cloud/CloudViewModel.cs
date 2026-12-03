@@ -157,6 +157,41 @@ public sealed partial class CloudViewModel : ObservableObject, IDisposable
     }
 
     [RelayCommand]
+    private async Task SignUpAsync()
+    {
+        if (!TryCreateClient(out var error))
+        {
+            Status = error;
+            return;
+        }
+
+        if (Password.Length < 8)
+        {
+            Status = "La contraseña debe tener al menos 8 caracteres.";
+            return;
+        }
+
+        IsBusy = true;
+        try
+        {
+            var session = await _client!.SignUpAsync(Email.Trim(), Password, CancellationToken.None);
+            Password = string.Empty;
+
+            Status = session is null
+                ? "Cuenta creada. Revisa tu correo y confirma la dirección antes de entrar."
+                : "Cuenta creada y sesión iniciada.";
+        }
+        catch (CloudException exception)
+        {
+            Status = $"No se pudo crear la cuenta: {exception.Message}";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    [RelayCommand]
     private void SignOut()
     {
         StopServer();

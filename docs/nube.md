@@ -166,3 +166,49 @@ Lista de comprobación para Windows, Android, iOS y macOS:
 | 30 días de retención | Suficiente para revisar el historial sin acumular archivos |
 | El bucket es privado y sin enlaces públicos | Un enlace firmado caducaría igualmente; el cliente ya está autenticado |
 | Sin cifrado de extremo a extremo en la v1 | Permite el restablecimiento de contraseña sin perder historial |
+
+---
+
+## Configuración actual (proyecto de producción)
+
+| Dato | Valor |
+|---|---|
+| Proyecto | `pidf-cloud` (organización «Org») |
+| Referencia | `gyzzubmlwlgjmvzdbmvi` |
+| URL de la API | `https://gyzzubmlwlgjmvzdbmvi.supabase.co` |
+| Bucket | `print-jobs` (privado, 100 MB por archivo, solo PDF) |
+| Esquema aplicado | `supabase/migrations/001_print_cloud.sql` |
+| Región | Americas (plan Free) |
+
+La app de Windows ya viene con la dirección y la clave pública guardadas en
+`%LOCALAPPDATA%\PiDF\settings.json`.
+
+### Llaves
+
+- **Pública** (`anon` en el panel heredado, o `sb_publishable_…`): va en los clientes.
+  Es segura porque todos los permisos los decide RLS.
+- **Secreta** (`service_role` / `sb_secret_…`): **no se usa en ningún cliente** y no
+  está escrita en este repositorio. Solo la usarían tareas de administración.
+
+### Comprobaciones de seguridad hechas
+
+| Prueba | Resultado |
+|---|---|
+| Consultar `print_jobs` sin sesión | **401** (cerrado) |
+| Consultar una tabla inexistente sin sesión | 404 (la API responde; la clave es válida) |
+| `print_jobs` con clave inválida | 401 |
+| `claim_print_job` con un dispositivo ajeno | Lanza «Ese dispositivo no es tuyo» |
+| `claim_print_job` sobre trabajos de otra cuenta | **Corregido**: ahora filtra por la cuenta del dispositivo |
+| `purge_expired_jobs` | Sin permiso para `anon` ni `authenticated`; solo tareas internas |
+| Clave secreta en el repositorio | Ninguna |
+
+### Pendiente de configurar
+
+1. **Crear la cuenta** desde la app (botón *Crear cuenta*) y confirmar el correo.
+2. **Plantilla del código de restablecimiento**: el servicio de correo integrado de
+   Supabase no permite editar plantillas; para enviar un **código** de 6 dígitos hace
+   falta un **SMTP propio** (Resend, Brevo o similar tienen plan gratuito). Mientras
+   tanto, el restablecimiento funciona pegando el **enlace** del correo.
+3. **Migrar a claves nuevas**: las claves JWT heredadas se retiran a principios de
+   2027. La app acepta ambas (`apikey`), así que solo hay que cambiar el valor en los
+   ajustes cuando toque.

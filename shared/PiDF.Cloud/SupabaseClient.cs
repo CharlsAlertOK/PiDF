@@ -60,6 +60,34 @@ public sealed class SupabaseClient : IDisposable
         return _session;
     }
 
+    /// <summary>
+    /// Crea una cuenta nueva. Si el proyecto exige confirmar el correo, la sesión
+    /// llega vacía y hay que confirmar antes de entrar; si no, entra directamente.
+    /// </summary>
+    public async Task<CloudSession?> SignUpAsync(string email, string password, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(email);
+        ArgumentException.ThrowIfNullOrWhiteSpace(password);
+
+        var response = await SendAsync(
+            HttpMethod.Post,
+            "auth/v1/signup",
+            new { email, password },
+            authenticated: false,
+            cancellationToken).ConfigureAwait(false);
+
+        // Sin confirmación pendiente, la respuesta trae los tokens de sesión.
+        if (response.ValueKind == JsonValueKind.Object
+            && response.TryGetProperty("access_token", out _)
+            && response.TryGetProperty("refresh_token", out _))
+        {
+            _session = CloudSession.FromJson(response, DateTimeOffset.UtcNow);
+            return _session;
+        }
+
+        return null;
+    }
+
     /// <summary>Renueva el token de acceso con el de renovación.</summary>
     public async Task<CloudSession> RefreshAsync(CancellationToken cancellationToken)
     {
