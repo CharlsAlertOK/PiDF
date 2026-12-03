@@ -1,0 +1,14 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\shared\PiDF.Core\PiDF.Core.csproj" />
+    <ProjectReference Include="..\..\shared\PiDF.Pdfium\PiDF.Pdfium.csproj" />
+    <ProjectReference Include="..\..\shared\PiDF.Labels\PiDF.Labels.csproj" />
+  </ItemGroup>
+
+</Project>

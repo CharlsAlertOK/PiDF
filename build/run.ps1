@@ -35,7 +35,7 @@ $ErrorActionPreference = 'Stop'
 
 $scriptRoot = if ($PSScriptRoot) { $PSScriptRoot } else { Split-Path -Parent $MyInvocation.MyCommand.Path }
 $root = [System.IO.Path]::GetFullPath((Join-Path $scriptRoot '..'))
-$output = Join-Path $root 'src\PiDF.App\bin\Debug\net10.0-windows'
+$output = Join-Path $root 'windows\PiDF.App\bin\Debug\net10.0-windows'
 
 if (-not $NoBuild) {
     & (Join-Path $scriptRoot 'build.ps1') | Out-Null

@@ -16,7 +16,7 @@ Add-Type -AssemblyName System.Drawing
 
 if ([string]::IsNullOrWhiteSpace($Output)) {
     $scriptRoot = if ($PSScriptRoot) { $PSScriptRoot } else { Split-Path -Parent $MyInvocation.MyCommand.Path }
-    $Output = Join-Path $scriptRoot '..\src\PiDF.App\Assets\pidf.ico'
+    $Output = Join-Path $scriptRoot '..\windows\PiDF.App\Assets\pidf.ico'
 }
 
 $Output = [System.IO.Path]::GetFullPath($Output)

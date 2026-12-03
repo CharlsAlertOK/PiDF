@@ -108,4 +108,4 @@ Write-Host "  PFX:         $pfxPath"
 Write-Host "  Contrasena:  $Password"
 Write-Host ''
 Write-Host 'Firma la compilacion con:' -ForegroundColor Cyan
-Write-Host "  pwsh build/sign.ps1 -Path src/PiDF.App/bin/Debug/net10.0-windows -Thumbprint $($cert.Thumbprint)"
+Write-Host "  pwsh build/sign.ps1 -Path windows/PiDF.App/bin/Debug/net10.0-windows -Thumbprint $($cert.Thumbprint)"

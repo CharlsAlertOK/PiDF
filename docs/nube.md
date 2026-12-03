@@ -1,0 +1,168 @@
+# Nube de impresión remota
+
+πDF puede funcionar como **servidor de impresión de tu cuenta**: dejas la app de
+Windows en segundo plano, y desde cualquier otro dispositivo (Windows o Android)
+mandas un documento a imprimir. El PC lo recoge y lo imprime en la impresora que
+elijas.
+
+Este documento es también la **nota de funciones para portar la app** a otras
+plataformas (iOS, macOS): lo que hay que implementar en cada una está al final.
+
+---
+
+## Circuito completo
+
+```
+   Origen (Windows / Android / iOS)                     Equipo servidor (Windows)
+   ───────────────────────────────                      ────────────────────────
+   1. Eliges impresora  ──┐                             4. Reclama el trabajo
+   2. Se sube el PDF ────┼──►  Supabase  ◄──────────────   (claim_print_job)
+      (ya recortado si                     5. Descarga el archivo del bucket
+       es etiqueta)                         6. Verifica el SHA-256
+   3. Se crea el trabajo ─┘                 7. Imprime en la impresora
+                                               8. Marca impreso (o lo devuelve
+                                                  a pendiente si falla)
+```
+
+Nada se pierde: el archivo se queda en el bucket privado hasta que se imprime o
+hasta que caduca la retención.
+
+## Estados de un trabajo
+
+```
+                    ┌──────────── fallo (impresora, red, papel) ────────────┐
+                    ▼                                                      │
+  pending ──► claimed ──► printing ──► printed                            │
+     ▲                                                                    │
+     └────────────────────────────────────────────────────────────────────┘
+     │
+     └──► cancelled   (solo el autor o un administrador, antes de imprimir)
+```
+
+- **Nunca existe el estado «fallido».** Un fallo devuelve el trabajo a `pending`
+  con `last_error`, `attempts + 1` y `next_attempt_at`.
+- La espera crece con los intentos: 0 s, 10 s, 30 s, 1 min, 2 min, 5 min y 10 min
+  como máximo (`JobPolicy.BackoffFor`).
+- Si el equipo se apaga a mitad, su **arriendo** caduca a los 10 minutos
+  (`claim_print_job` lo devuelve a `pending`).
+
+## Retención y borrado
+
+| Situación | Qué pasa con el archivo |
+|---|---|
+| Recién enviado | Se guarda en `print-jobs/{cuenta}/{trabajo}/archivo.pdf` |
+| Impreso | Se queda 30 días para poder descargarlo del historial |
+| Impreso con «borrar tras imprimir» | Se elimina en cuanto se marca como impreso |
+| 30 días | `purge_expired_jobs()` borra la fila; el archivo se elimina con la tarea de limpieza |
+| Cancelado | Se queda hasta la caducidad, por si el usuario quiere reenviarlo |
+| Borrado manual | Desaparece la fila y el archivo |
+
+## Seguridad
+
+- **Nunca se embarca la clave `service_role`.** Los clientes usan solo la clave
+  pública (`anon`) y el token del usuario. Todos los permisos los decide RLS.
+- **RLS en todas las tablas**: solo los miembros de la cuenta ven sus trabajos,
+  dispositivos e impresoras.
+- **Bucket privado** `print-jobs`; el acceso se limita a rutas cuya primera carpeta
+  es el identificador de una cuenta a la que pertenece el usuario.
+- **TLS** en todas las comunicaciones (Supabase solo sirve por HTTPS).
+- **Cifrado en reposo** de Supabase (base de datos y almacenamiento).
+- **Integridad**: cada trabajo lleva el SHA-256 del archivo; el servidor de impresión
+  lo verifica antes de imprimir y rechaza lo que llegue dañado.
+- **Contraseñas**: las gestiona Supabase Auth (bcrypt/scrypt del lado servidor). La
+  app nunca las guarda.
+- **Restablecimiento con código**: `auth/v1/recover` envía al correo un código
+  (`{{ .Token }}` en la plantilla); `auth/v1/verify` lo canjea y `auth/v1/user`
+  cambia la contraseña. El código caduca solo.
+- **Compartir impresoras**: `printer_shares` permite dar acceso a usuarios concretos
+  de la cuenta; los administradores son quienes reparten.
+
+> La opción de **cifrado de extremo a extremo** se descartó a propósito: haría que
+> el restablecimiento de contraseña dejara ilegibles los trabajos antiguos. Queda
+> anotada como mejora futura con clave de recuperación explícita.
+
+## Modelo de datos
+
+| Tabla | Para qué |
+|---|---|
+| `accounts` | Cuenta (espacio de trabajo) con su propietario |
+| `account_members` | Quién pertenece a la cuenta y con qué rol (`owner` / `admin` / `member`) |
+| `devices` | Equipos registrados, plataforma y última conexión |
+| `printers` | Impresoras publicadas por cada equipo, con si son de etiquetas |
+| `printer_shares` | Impresoras compartidas con usuarios concretos |
+| `print_jobs` | Cola e historial: archivo, impresora, estado, intentos, caducidad |
+| `job_events` | Traza de cada cambio de estado (auditoría) |
+
+Funciones:
+
+| Función | Qué hace |
+|---|---|
+| `ensure_account()` | Devuelve la cuenta del usuario y la crea la primera vez |
+| `register_device(nombre, plataforma)` | Da de alta o actualiza el equipo |
+| `claim_print_job(device_id)` | Reclama el siguiente trabajo con `SKIP LOCKED` |
+| `purge_expired_jobs()` | Borra lo que supera la retención |
+
+## Etiquetas 4×6: se recortan en el origen
+
+El requisito es que **lo que llegue al servidor ya esté listo para imprimir**. Por eso:
+
+1. El dispositivo que envía (Windows o Android) abre el PDF.
+2. Ejecuta la misma detección de etiquetas del proyecto compartido
+   (`PiDF.Labels.LabelDetector`).
+3. Recorta a 4×6 con `LabelExtractor` (vectorial, sin reescalar el código de barras).
+4. Sube el PDF **ya recortado**, con `is_label = true` y `paper_size = "4x6"`.
+5. El equipo servidor solo tiene que imprimir a tamaño exacto.
+
+Así el resultado es idéntico desde cualquier plataforma y el servidor no necesita
+lógica de detección.
+
+## Qué debe implementar cada plataforma
+
+Lista de comprobación para Windows, Android, iOS y macOS:
+
+### Común (biblioteca compartida, ya hecho)
+
+- [x] `PiDF.Cloud`: sesión, subida, cola, historial, borrado.
+- [x] `PrintQueueAgent`: bucle del servidor de impresión.
+- [x] `PiDF.Labels`: detección y recorte de etiquetas.
+- [x] `PiDF.Pdfium`: render y texto (PDFium nativo por plataforma).
+
+### Windows (hecho en su mayor parte)
+
+- [x] Servidor de impresión en segundo plano con bandeja del sistema.
+- [x] Enviar a imprimir desde el visor.
+- [ ] Ventana de nube: sesión, dispositivos, historial, compartir impresoras.
+
+### Android
+
+- [ ] Iniciar sesión / restablecer contraseña con código.
+- [ ] Elegir impresora de la cuenta y enviar un PDF.
+- [ ] Detectar y recortar etiquetas 4×6 antes de enviar.
+- [ ] Historial: ver, descargar, reenviar, borrar.
+- [ ] Visor básico de PDF (PDFium para Android).
+- [ ] Aviso de trabajos pendientes propios.
+
+### iOS / macOS (cuando toque)
+
+- Igual que Android. En iOS no hay servidor de impresión (el sistema no permite
+  escuchar impresoras en segundo plano): el móvil **envía**, no imprime.
+
+## Notas de portabilidad
+
+- `PiDF.Cloud` es `net10.0` puro: sirve tal cual en MAUI (Android/iOS/Mac).
+- `PiDF.Labels` depende de `PiDF.Pdfium`; para Android/iOS hay que compilar PDFium
+  para esa arquitectura y copiarlo como recurso nativo (`libpdfium.so` /
+  `pdfium.xcframework`). Está previsto en `build/fetch-pdfium.ps1`.
+- La impresión (`PiDF.Printing`) es de Windows (`System.Drawing.Printing`). En
+  Android/iOS no se usa: solo envía.
+- Nada de la lógica de negocio depende de WPF: se puede reutilizar en MAUI.
+
+## Límites y decisiones
+
+| Decisión | Motivo |
+|---|---|
+| El servidor de impresión es la app de Windows, no un servicio del sistema | Un servicio exigiría permisos de administrador y complicaría la instalación |
+| Un trabajo puede ir dirigido a un equipo concreto o a cualquiera | Si no eliges equipo, lo imprime el primero que esté libre |
+| 30 días de retención | Suficiente para revisar el historial sin acumular archivos |
+| El bucket es privado y sin enlaces públicos | Un enlace firmado caducaría igualmente; el cliente ya está autenticado |
+| Sin cifrado de extremo a extremo en la v1 | Permite el restablecimiento de contraseña sin perder historial |

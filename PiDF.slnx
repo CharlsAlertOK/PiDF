@@ -1,12 +1,15 @@
 <Solution>
-  <Folder Name="/src/">
-    <Project Path="src/PiDF.App/PiDF.App.csproj" />
-    <Project Path="src/PiDF.Cli/PiDF.Cli.csproj" />
-    <Project Path="src/PiDF.Core/PiDF.Core.csproj" />
-    <Project Path="src/PiDF.Labels/PiDF.Labels.csproj" />
-    <Project Path="src/PiDF.Pdf/PiDF.Pdf.csproj" />
-    <Project Path="src/PiDF.Pdfium/PiDF.Pdfium.csproj" />
-    <Project Path="src/PiDF.Printing/PiDF.Printing.csproj" />
+  <Folder Name="/shared/">
+    <Project Path="shared/PiDF.Cloud/PiDF.Cloud.csproj" />
+    <Project Path="shared/PiDF.Core/PiDF.Core.csproj" />
+    <Project Path="shared/PiDF.Labels/PiDF.Labels.csproj" />
+    <Project Path="shared/PiDF.Pdf/PiDF.Pdf.csproj" />
+    <Project Path="shared/PiDF.Pdfium/PiDF.Pdfium.csproj" />
+  </Folder>
+  <Folder Name="/windows/">
+    <Project Path="windows/PiDF.App/PiDF.App.csproj" />
+    <Project Path="windows/PiDF.Cli/PiDF.Cli.csproj" />
+    <Project Path="windows/PiDF.Printing/PiDF.Printing.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/PiDF.Tests/PiDF.Tests.csproj" />

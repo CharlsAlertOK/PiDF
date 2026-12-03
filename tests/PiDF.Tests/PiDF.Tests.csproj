@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk">
+﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
@@ -16,10 +16,11 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\src\PiDF.Core\PiDF.Core.csproj" />
-    <ProjectReference Include="..\..\src\PiDF.Pdfium\PiDF.Pdfium.csproj" />
-    <ProjectReference Include="..\..\src\PiDF.Pdf\PiDF.Pdf.csproj" />
-    <ProjectReference Include="..\..\src\PiDF.Labels\PiDF.Labels.csproj" />
+    <ProjectReference Include="..\..\shared\PiDF.Cloud\PiDF.Cloud.csproj" />
+    <ProjectReference Include="..\..\shared\PiDF.Core\PiDF.Core.csproj" />
+    <ProjectReference Include="..\..\shared\PiDF.Pdfium\PiDF.Pdfium.csproj" />
+    <ProjectReference Include="..\..\shared\PiDF.Pdf\PiDF.Pdf.csproj" />
+    <ProjectReference Include="..\..\shared\PiDF.Labels\PiDF.Labels.csproj" />
   </ItemGroup>
 
 </Project>

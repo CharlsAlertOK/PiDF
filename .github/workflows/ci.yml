@@ -1,4 +1,4 @@
-name: CI
+﻿name: CI
 
 on:
   push:
@@ -50,12 +50,12 @@ jobs:
 
       - name: Publicar (x64)
         run: >
-          dotnet publish src/PiDF.App -c Release -r win-x64 --self-contained true
+          dotnet publish windows/PiDF.App -c Release -r win-x64 --self-contained true
           -o artifacts/win-x64 --no-build
 
       - name: Publicar (ARM64)
         run: >
-          dotnet publish src/PiDF.App -c Release -r win-arm64 --self-contained true
+          dotnet publish windows/PiDF.App -c Release -r win-arm64 --self-contained true
           -o artifacts/win-arm64
 
       # Smart App Control bloquea los binarios sin reputacion que no tienen una

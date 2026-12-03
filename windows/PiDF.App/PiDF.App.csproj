@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk">
+﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
@@ -14,11 +14,11 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\PiDF.Core\PiDF.Core.csproj" />
-    <ProjectReference Include="..\PiDF.Pdfium\PiDF.Pdfium.csproj" />
-    <ProjectReference Include="..\PiDF.Pdf\PiDF.Pdf.csproj" />
+    <ProjectReference Include="..\..\shared\PiDF.Core\PiDF.Core.csproj" />
+    <ProjectReference Include="..\..\shared\PiDF.Pdfium\PiDF.Pdfium.csproj" />
+    <ProjectReference Include="..\..\shared\PiDF.Pdf\PiDF.Pdf.csproj" />
     <ProjectReference Include="..\PiDF.Printing\PiDF.Printing.csproj" />
-    <ProjectReference Include="..\PiDF.Labels\PiDF.Labels.csproj" />
+    <ProjectReference Include="..\..\shared\PiDF.Labels\PiDF.Labels.csproj" />
   </ItemGroup>
 
   <ItemGroup>
