@@ -21,6 +21,8 @@ public sealed class MainPage : ContentPage
     private readonly Switch _esEtiqueta = new() { IsToggled = true, OnColor = Color.FromArgb("#4CD137") };
     private readonly Button _enviar = new() { Text = "Elegir PDF y enviar", IsVisible = false, BackgroundColor = Color.FromArgb("#4CD137"), TextColor = Colors.Black };
     private readonly Button _salir = new() { Text = "Salir", IsVisible = false, BackgroundColor = Color.FromArgb("#1B2128"), TextColor = Colors.White };
+    private readonly Button _actualizar = new() { Text = "Actualizar historial", IsVisible = false, BackgroundColor = Color.FromArgb("#1B2128"), TextColor = Colors.White };
+    private readonly VerticalStackLayout _historial = new() { Spacing = 8 };
 
     private SupabaseClient? _cliente;
     private CloudPrintService? _servicio;
@@ -34,6 +36,7 @@ public sealed class MainPage : ContentPage
 
         _enviar.Clicked += async (_, _) => await EnviarAsync();
         _salir.Clicked += async (_, _) => await SalirAsync();
+        _actualizar.Clicked += async (_, _) => await RefrescarHistorialAsync();
 
 #if DEBUG
         // Relleno de pruebas: así se entra pulsando «Entrar» sin teclear nada.
@@ -70,6 +73,9 @@ public sealed class MainPage : ContentPage
                     },
                     _enviar,
                     _salir,
+                    new Label { Text = "Historial", FontSize = 18, TextColor = Colors.White },
+                    _actualizar,
+                    _historial,
                 },
             },
         };
@@ -172,12 +178,151 @@ public sealed class MainPage : ContentPage
 
         _enviar.IsVisible = true;
         _salir.IsVisible = true;
+        _actualizar.IsVisible = true;
         _correo.IsVisible = false;
         _clave.IsVisible = false;
 
         _estado.Text = impresoras.Count == 0
             ? $"Sesión iniciada como {sesion.Email}, pero no hay impresoras compartidas contigo."
             : string.Create(CultureInfo.InvariantCulture, $"{sesion.Email} · {impresoras.Count} impresora(s) disponible(s).");
+
+        await RefrescarHistorialAsync();
+    }
+
+    /// <summary>Historial de la cuenta: lo último enviado, con opción de verlo o borrarlo.</summary>
+    private async Task RefrescarHistorialAsync()
+    {
+        if (_servicio is null || _cliente is null)
+        {
+            return;
+        }
+
+        try
+        {
+            var trabajos = await _servicio.GetHistoryAsync(30, CancellationToken.None);
+
+            _historial.Clear();
+            if (trabajos.Count == 0)
+            {
+                _historial.Add(new Label { Text = "Todavía no has enviado nada.", TextColor = Color.FromArgb("#A7B0BC") });
+                return;
+            }
+
+            foreach (var trabajo in trabajos)
+            {
+                _historial.Add(CrearFila(trabajo));
+            }
+        }
+        catch (Exception exception)
+        {
+            _estado.Text = $"No se pudo leer el historial: {exception.Message}";
+        }
+    }
+
+    private Grid CrearFila(PrintJob trabajo)
+    {
+        var nombre = new Label { Text = trabajo.FileName, TextColor = Colors.White };
+        var detalle = new Label
+        {
+            Text = string.Create(
+                CultureInfo.CurrentCulture,
+                $"{trabajo.CreatedAt.ToLocalTime():g} · {JobPolicy.Describe(trabajo)}"),
+            FontSize = 12,
+            TextColor = Color.FromArgb("#A7B0BC"),
+        };
+
+        var ver = new Button
+        {
+            Text = "Ver",
+            FontSize = 12,
+            Padding = new Thickness(10, 4),
+            BackgroundColor = Color.FromArgb("#1B2128"),
+            TextColor = Colors.White,
+        };
+
+        ver.Clicked += async (_, _) => await VerAsync(trabajo);
+
+        var borrar = new Button
+        {
+            Text = "Borrar",
+            FontSize = 12,
+            Padding = new Thickness(10, 4),
+            BackgroundColor = Color.FromArgb("#2A1F22"),
+            TextColor = Colors.White,
+        };
+
+        borrar.Clicked += async (_, _) => await BorrarAsync(trabajo);
+
+        var texto = new VerticalStackLayout { Spacing = 2, Children = { nombre, detalle } };
+        var botones = new HorizontalStackLayout { Spacing = 6, Children = { ver, borrar } };
+
+        var grid = new Grid
+        {
+            ColumnDefinitions = [new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Auto)],
+            Padding = new Thickness(0, 6),
+        };
+
+        grid.Add(texto, 0);
+        grid.Add(botones, 1);
+
+        return grid;
+    }
+
+    private async Task VerAsync(PrintJob trabajo)
+    {
+        if (_cliente is null)
+        {
+            return;
+        }
+
+        try
+        {
+            _estado.Text = $"Descargando {trabajo.FileName}…";
+            var contenido = await _cliente.DownloadFileAsync(
+                CloudPrintService.BucketName,
+                trabajo.StoragePath,
+                CancellationToken.None);
+
+            var ruta = Path.Combine(FileSystem.CacheDirectory, trabajo.FileName);
+            await File.WriteAllBytesAsync(ruta, contenido);
+
+            await Launcher.Default.OpenAsync(new OpenFileRequest(trabajo.FileName, new ReadOnlyFile(ruta)));
+            _estado.Text = "Documento abierto.";
+        }
+        catch (Exception exception)
+        {
+            _estado.Text = $"No se pudo abrir: {exception.Message}";
+        }
+    }
+
+    private async Task BorrarAsync(PrintJob trabajo)
+    {
+        if (_servicio is null)
+        {
+            return;
+        }
+
+        var confirmar = await DisplayAlertAsync(
+            "Borrar del historial",
+            $"¿Borrar «{trabajo.FileName}» de la nube?",
+            "Borrar",
+            "Cancelar");
+
+        if (!confirmar)
+        {
+            return;
+        }
+
+        try
+        {
+            await _servicio.DeleteAsync(trabajo, CancellationToken.None);
+            _estado.Text = "Trabajo borrado.";
+            await RefrescarHistorialAsync();
+        }
+        catch (Exception exception)
+        {
+            _estado.Text = $"No se pudo borrar: {exception.Message}";
+        }
     }
 
     private async Task EnviarAsync()
@@ -221,6 +366,7 @@ public sealed class MainPage : ContentPage
                 CancellationToken.None);
 
             _estado.Text = $"Enviado. Se imprimirá en «{_impresoras.SelectedItem}» en cuanto el PC pueda.";
+            await RefrescarHistorialAsync();
         }
         catch (Exception exception)
         {
