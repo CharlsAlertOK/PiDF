@@ -1,5 +1,7 @@
 using System.Globalization;
 using PiDF.Cloud;
+using PiDF.Labels;
+using PiDF.Pdfium;
 
 namespace PiDF.Mobile.Views;
 
@@ -352,26 +354,90 @@ public sealed class MainPage : ContentPage
             await original.CopyToAsync(memoria);
 
             var etiqueta = _esEtiqueta.IsToggled;
+            var bytes = memoria.ToArray();
+
+            var aEnviar = new List<(string Nombre, byte[] Contenido)>();
+            if (etiqueta)
+            {
+                _estado.Text = "Buscando etiquetas 4×6 en el documento…";
+                aEnviar.AddRange(RecortarEtiquetas(archivo.FileName, bytes));
+            }
+
+            if (aEnviar.Count == 0)
+            {
+                aEnviar.Add((archivo.FileName, bytes));
+            }
+
             _estado.Text = "Enviando a la nube…";
 
-            await _servicio.SendAsync(
-                archivo.FileName,
-                memoria.ToArray(),
-                new SendToPrinterOptions
-                {
-                    IsLabel = etiqueta,
-                    PaperSize = etiqueta ? "4x6" : null,
-                    PrinterName = _impresoras.SelectedItem as string,
-                },
-                CancellationToken.None);
+            foreach (var (nombre, contenido) in aEnviar)
+            {
+                await _servicio.SendAsync(
+                    nombre,
+                    contenido,
+                    new SendToPrinterOptions
+                    {
+                        IsLabel = etiqueta,
+                        PaperSize = etiqueta ? "4x6" : null,
+                        PrinterName = _impresoras.SelectedItem as string,
+                    },
+                    CancellationToken.None);
+            }
 
-            _estado.Text = $"Enviado. Se imprimirá en «{_impresoras.SelectedItem}» en cuanto el PC pueda.";
+            _estado.Text = aEnviar.Count > 1
+                ? $"Enviadas {aEnviar.Count} etiquetas 4×6. Se imprimirán en «{_impresoras.SelectedItem}»."
+                : $"Enviado. Se imprimirá en «{_impresoras.SelectedItem}» en cuanto el PC pueda.";
             await RefrescarHistorialAsync();
         }
         catch (Exception exception)
         {
             _estado.Text = $"No se pudo enviar: {exception.Message}";
         }
+    }
+
+    /// <summary>
+    /// Recorta las etiquetas 4×6 que haya dentro de la hoja, en el propio móvil y sin
+    /// perder calidad (el recorte es vectorial). Así al PC solo le llega lo que hay que
+    /// imprimir y el resultado es idéntico al que se ve aquí.
+    /// </summary>
+    private static List<(string Nombre, byte[] Contenido)> RecortarEtiquetas(string nombre, byte[] contenido)
+    {
+        var resultado = new List<(string Nombre, byte[] Contenido)>();
+
+        try
+        {
+            using var documento = PdfiumDocument.Load(contenido);
+
+            var detectadas = LabelDetector
+                .Order(LabelDetector.DetectDocument(
+                    documento,
+                    new LabelDetectionOptions { LabelSize = LabelSize.FourBySix },
+                    cancellationToken: CancellationToken.None))
+                .ToList();
+
+            if (detectadas.Count == 0)
+            {
+                return resultado;
+            }
+
+            var recortadas = LabelExtractor.CreateSeparateDocuments(
+                contenido,
+                detectadas,
+                new LabelExportOptions { LabelSize = LabelSize.FourBySix, RotateToFitLabel = true });
+
+            var baseNombre = Path.GetFileNameWithoutExtension(nombre);
+            for (var i = 0; i < recortadas.Count; i++)
+            {
+                resultado.Add(($"{baseNombre}-etiqueta-{i + 1}.pdf", recortadas[i]));
+            }
+        }
+        catch (Exception)
+        {
+            // Si el documento no se puede analizar, se envía tal cual: mejor eso que nada.
+            resultado.Clear();
+        }
+
+        return resultado;
     }
 
     private async Task SalirAsync()
