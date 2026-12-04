@@ -33,6 +33,7 @@ internal static class Program
                 "crop" => Crop(args),
                 "merge" => Merge(args),
                 "rotate" => Rotate(args),
+                "compare" => Compare(args),
                 "split" => Split(args),
                 "extract" => Extract(args),
                 "print" => Print(args),
@@ -480,6 +481,63 @@ internal static class Program
         Console.WriteLine($"Girado {degrees}° y guardado en {positional[1]}.");
         return 0;
     }
+
+    /// <summary>Compara el texto de dos documentos, página a página.</summary>
+    private static int Compare(string[] args)
+    {
+        var positional = CommandLine.Positional(args);
+        if (positional.Count < 2)
+        {
+            return Fail("Uso: pidf compare <a.pdf> <b.pdf> [--password clave]");
+        }
+
+        var password = CommandLine.Value(args, "--password");
+        using var documentoA = PdfiumDocument.Load(File.ReadAllBytes(positional[0]), password);
+        using var documentoB = PdfiumDocument.Load(File.ReadAllBytes(positional[1]), password);
+
+        var paginas = Math.Max(documentoA.PageCount, documentoB.PageCount);
+        var distintas = 0;
+
+        for (var index = 0; index < paginas; index++)
+        {
+            var textoA = index < documentoA.PageCount ? documentoA.GetTextLayout(index).Text : string.Empty;
+            var textoB = index < documentoB.PageCount ? documentoB.GetTextLayout(index).Text : string.Empty;
+
+            if (string.Equals(textoA, textoB, StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            distintas++;
+            Console.WriteLine($"Página {index + 1}: distinta");
+
+            var lineasA = SepararLineas(textoA);
+            var lineasB = SepararLineas(textoB);
+
+            foreach (var linea in lineasA.Except(lineasB).Take(10))
+            {
+                Console.WriteLine($"  - solo en el primero: {linea}");
+            }
+
+            foreach (var linea in lineasB.Except(lineasA).Take(10))
+            {
+                Console.WriteLine($"  + solo en el segundo: {linea}");
+            }
+        }
+
+        Console.WriteLine(distintas == 0
+            ? $"Los dos documentos tienen el mismo texto ({paginas} página(s))."
+            : $"{distintas} de {paginas} página(s) con diferencias.");
+
+        return 0;
+    }
+
+    private static List<string> SepararLineas(string texto)
+        => texto
+            .Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
+            .Select(linea => linea.Trim())
+            .Where(linea => linea.Length > 0)
+            .ToList();
 
     private static int Merge(string[] args)
     {        var positional = CommandLine.Positional(args);
