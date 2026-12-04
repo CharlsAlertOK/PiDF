@@ -221,3 +221,18 @@ aunque el PDF venga de un escaneo con capa OCR.
 πDF se distribuye bajo **GNU General Public License v3.0 o posterior** (ver [LICENSE](LICENSE)).
 
 Las dependencias de terceros usan licencias compatibles (BSD-3, MIT, Apache-2.0 y MPL-2.0) y **ninguna requiere pago ni impone límites de uso**. El detalle está en [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+
+---
+
+## Descargas
+
+Las versiones publicadas están en <https://github.com/CharlsAlertOK/PiDF/releases>:
+comprimidos de Windows (x64 y ARM64) y el APK de Android, generados por el flujo de
+publicación del repositorio.
+
+## Firma de código
+
+Los binarios de Windows se firman con **SignPath Foundation**, que ofrece firma
+gratuita a proyectos de código abierto, para que Windows no los bloquee como
+software desconocido. Mientras la solicitud está en trámite, las versiones salen sin
+firmar y Windows Smart App Control puede bloquearlas.
