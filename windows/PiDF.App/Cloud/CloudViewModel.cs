@@ -920,6 +920,25 @@ internal sealed class WindowsJobPrinter : IJobPrinter
         return Task.Run(
             () =>
             {
+                // Un trabajo puede venir apuntando a una impresora que existe en la nube pero
+                // no en este equipo (por ejemplo, si se publicó desde otro PC). Mejor decirlo
+                // claro que dejar que falle con un error de Windows indescifrable.
+                if (!string.IsNullOrWhiteSpace(job.PrinterName))
+                {
+                    var disponibles = PrinterService.GetPrinters();
+                    var existe = disponibles.Any(p =>
+                        string.Equals(p.Name, job.PrinterName, StringComparison.OrdinalIgnoreCase));
+
+                    if (!existe)
+                    {
+                        var nombres = string.Join(", ", disponibles.Select(p => p.Name));
+                        throw new InvalidOperationException(
+                            $"La impresora «{job.PrinterName}» no existe en este equipo. " +
+                            $"Disponibles: {(nombres.Length > 0 ? nombres : "ninguna")}. " +
+                            "Borra el trabajo y vuelve a enviarlo eligiendo otra.");
+                    }
+                }
+
                 var result = PdfPrinter.Print(
                     content,
                     new PrintOptions

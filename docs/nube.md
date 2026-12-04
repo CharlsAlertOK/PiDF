@@ -280,8 +280,25 @@ contraseña**.
 5. El archivo **se conserva** en la nube después de imprimir (2 214 bytes), listo para
    descargarlo desde el historial.
 
-Es decir: el circuito completo (móvil → Supabase → PC → impresora de etiquetas) funciona
-de punta a punta.
+### Desde la app Android, de punta a punta
+
+Con el APK instalado en el emulador (`Medium_Phone_API_36.0`):
+
+1. Se pulsa **Entrar** (Debug trae el correo de prueba relleno) y la app muestra
+   **6 impresoras del PC**.
+2. Se elige un PDF con el selector del sistema y se envía como etiqueta 4×6.
+3. El trabajo aparece en Supabase como **`pending`** con la impresora y el papel
+   correctos.
+4. Al abrir πDF en el PC (el servidor arranca solo), el trabajo pasa a **`printed`**
+   y sale por la CX418.
+
+Es decir: **móvil → Supabase → PC → impresora**, todo real.
+
+> Lección aprendida: si un trabajo apunta a una impresora que existe en la nube pero no
+> en el equipo que imprime, antes fallaba con «El nombre de la impresora no es válido».
+> Ahora el trabajo sigue pendiente (nunca se pierde) pero el historial dice exactamente
+> qué pasa y qué impresoras hay: «La impresora «X» no existe en este equipo.
+> Disponibles: …».
 
 ### Correcciones que salieron de esas pruebas
 
