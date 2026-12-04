@@ -34,6 +34,7 @@ internal static class Program
                 "merge" => Merge(args),
                 "rotate" => Rotate(args),
                 "compare" => Compare(args),
+                "image2pdf" => ImageToPdfCommand(args),
                 "split" => Split(args),
                 "extract" => Extract(args),
                 "print" => Print(args),
@@ -480,6 +481,34 @@ internal static class Program
         File.WriteAllBytes(positional[1], result);
         Console.WriteLine($"Girado {degrees}° y guardado en {positional[1]}.");
         return 0;
+    }
+
+    /// <summary>Crea un PDF con una página por cada imagen JPEG.</summary>
+    private static int ImageToPdfCommand(string[] args)
+    {
+        var positional = CommandLine.Positional(args);
+        if (positional.Count < 2)
+        {
+            return Fail("Uso: pidf image2pdf <salida.pdf> <imagen1.jpg> <imagen2.jpg> ...");
+        }
+
+        try
+        {
+            var imagenes = new List<byte[]>(positional.Count - 1);
+            for (var index = 1; index < positional.Count; index++)
+            {
+                imagenes.Add(File.ReadAllBytes(positional[index]));
+            }
+
+            var pdf = ImageToPdf.FromJpegs(imagenes);
+            File.WriteAllBytes(positional[0], pdf);
+            Console.WriteLine($"Guardado: {positional[0]} ({imagenes.Count} página(s)).");
+            return 0;
+        }
+        catch (InvalidOperationException exception)
+        {
+            return Fail(exception.Message);
+        }
     }
 
     /// <summary>Compara el texto de dos documentos, página a página.</summary>
