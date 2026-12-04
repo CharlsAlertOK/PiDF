@@ -209,6 +209,18 @@
                         ToolTip="Haz clic para dejar una nota en ese punto">
             <TextBlock Text="Nota" />
           </ToggleButton>
+          <ToggleButton Margin="6,0,0,0"
+                        Padding="10,4"
+                        IsChecked="{Binding IsAnnotationUnderline}"
+                        ToolTip="Arrastra bajo el texto para subrayarlo">
+            <TextBlock Text="Subrayar" />
+          </ToggleButton>
+          <ToggleButton Margin="6,0,0,0"
+                        Padding="10,4"
+                        IsChecked="{Binding IsAnnotationStrike}"
+                        ToolTip="Arrastra sobre el texto para tacharlo">
+            <TextBlock Text="Tachar" />
+          </ToggleButton>
 
           <Border Width="1"
                   Height="22"

@@ -397,14 +397,14 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     private bool _isAnnotationNote;
 
-    /// <summary>Herramienta activa para la vista: vacío, <c>Highlight</c>, <c>Square</c> o <c>Note</c>.</summary>
-    public string AnnotationTool => IsAnnotationHighlight
-        ? "Highlight"
-        : IsAnnotationBox
-            ? "Square"
-            : IsAnnotationNote
-                ? "Note"
-                : string.Empty;
+    [ObservableProperty]
+    private bool _isAnnotationUnderline;
+
+    [ObservableProperty]
+    private bool _isAnnotationStrike;
+
+    /// <summary>Herramienta activa para la vista, o vacío si no hay ninguna.</summary>
+    public string AnnotationTool => CurrentAnnotationKind?.ToString() ?? string.Empty;
 
     /// <summary>Tipo de anotación activo, o <c>null</c> si no hay ninguno.</summary>
     public AnnotationKind? CurrentAnnotationKind => IsAnnotationHighlight
@@ -413,7 +413,11 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             ? AnnotationKind.Square
             : IsAnnotationNote
                 ? AnnotationKind.Note
-                : null;
+                : IsAnnotationUnderline
+                    ? AnnotationKind.Underline
+                    : IsAnnotationStrike
+                        ? AnnotationKind.StrikeOut
+                        : null;
 
     /// <summary>Apaga todas las herramientas (después de dibujar una anotación).</summary>
     public void ClearAnnotationTool()
@@ -421,6 +425,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         IsAnnotationHighlight = false;
         IsAnnotationBox = false;
         IsAnnotationNote = false;
+        IsAnnotationUnderline = false;
+        IsAnnotationStrike = false;
     }
 
     partial void OnIsAnnotationHighlightChanged(bool value)
@@ -429,6 +435,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         {
             IsAnnotationBox = false;
             IsAnnotationNote = false;
+            IsAnnotationUnderline = false;
+            IsAnnotationStrike = false;
         }
 
         NotifyAnnotationTool();
@@ -440,6 +448,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         {
             IsAnnotationHighlight = false;
             IsAnnotationNote = false;
+            IsAnnotationUnderline = false;
+            IsAnnotationStrike = false;
         }
 
         NotifyAnnotationTool();
@@ -451,6 +461,34 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         {
             IsAnnotationHighlight = false;
             IsAnnotationBox = false;
+            IsAnnotationUnderline = false;
+            IsAnnotationStrike = false;
+        }
+
+        NotifyAnnotationTool();
+    }
+
+    partial void OnIsAnnotationUnderlineChanged(bool value)
+    {
+        if (value)
+        {
+            IsAnnotationHighlight = false;
+            IsAnnotationBox = false;
+            IsAnnotationNote = false;
+            IsAnnotationStrike = false;
+        }
+
+        NotifyAnnotationTool();
+    }
+
+    partial void OnIsAnnotationStrikeChanged(bool value)
+    {
+        if (value)
+        {
+            IsAnnotationHighlight = false;
+            IsAnnotationBox = false;
+            IsAnnotationNote = false;
+            IsAnnotationUnderline = false;
         }
 
         NotifyAnnotationTool();
