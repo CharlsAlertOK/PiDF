@@ -582,6 +582,77 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         return Task.CompletedTask;
     }
 
+    /// <summary>Añade al final del documento los PDF que se elijan.</summary>
+    [RelayCommand]
+    private Task MergeDocuments()
+    {
+        var content = _content;
+        if (content is null)
+        {
+            return Task.CompletedTask;
+        }
+
+        var dialog = new Microsoft.Win32.OpenFileDialog
+        {
+            Title = "Unir PDF: elige los documentos que se añaden al final",
+            Filter = "Documento PDF (*.pdf)|*.pdf",
+            Multiselect = true,
+        };
+
+        if (dialog.ShowDialog() != true || dialog.FileNames.Length == 0)
+        {
+            return Task.CompletedTask;
+        }
+
+        var extras = dialog.FileNames.Select(File.ReadAllBytes).ToList();
+        var cuantos = extras.Count;
+        return ApplyEditAsync(
+            original => PiDF.Pdf.DocumentTools.Merge([original, .. extras], _password),
+            $"{cuantos} documento(s) añadidos al final.");
+    }
+
+    /// <summary>Guarda cada página del documento como un PDF suelto.</summary>
+    [RelayCommand]
+    private Task SplitDocument()
+    {
+        var content = _content;
+        if (content is null)
+        {
+            return Task.CompletedTask;
+        }
+
+        using var dialog = new System.Windows.Forms.FolderBrowserDialog
+        {
+            Description = "Carpeta donde guardar las páginas sueltas",
+            UseDescriptionForTitle = true,
+        };
+
+        if (dialog.ShowDialog() != System.Windows.Forms.DialogResult.OK)
+        {
+            return Task.CompletedTask;
+        }
+
+        try
+        {
+            var partes = PiDF.Pdf.DocumentTools.Split(content, 1, _password);
+            var baseNombre = Path.GetFileNameWithoutExtension(DocumentName);
+
+            for (var index = 0; index < partes.Count; index++)
+            {
+                var ruta = Path.Combine(dialog.SelectedPath, $"{baseNombre}-pagina{index + 1:000}.pdf");
+                File.WriteAllBytes(ruta, partes[index]);
+            }
+
+            StatusText = $"{partes.Count} archivo(s) guardados en {dialog.SelectedPath}";
+        }
+        catch (Exception exception) when (exception is IOException or InvalidOperationException or PdfiumException)
+        {
+            StatusText = $"No se pudo dividir el documento: {exception.Message}";
+        }
+
+        return Task.CompletedTask;
+    }
+
     private async Task ApplyEditAsync(Func<byte[], byte[]> transform, string status, int? keepPage = null)
     {
         var session = Session;

@@ -173,6 +173,16 @@
                   ToolTip="Guardar la página actual en otro PDF" />
           <Button Margin="6,0,0,0"
                   Padding="10,4"
+                  Command="{Binding MergeDocumentsCommand}"
+                  Content="Unir…"
+                  ToolTip="Añadir otros PDF al final del documento" />
+          <Button Margin="6,0,0,0"
+                  Padding="10,4"
+                  Command="{Binding SplitDocumentCommand}"
+                  Content="Dividir…"
+                  ToolTip="Guardar cada página como un PDF suelto" />
+          <Button Margin="6,0,0,0"
+                  Padding="10,4"
                   Command="{Binding DeletePageCommand}"
                   Content="Eliminar" 
                   ToolTip="Eliminar la página actual" />
