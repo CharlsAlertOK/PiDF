@@ -44,10 +44,11 @@ public sealed class MainPage : ContentPage
         _actualizar.Clicked += async (_, _) => await RefrescarHistorialAsync();
 
 #if DEBUG
-        // Relleno de pruebas: así se entra pulsando «Entrar» sin teclear nada.
-        // Solo existe en las compilaciones de Debug; Release no lo incluye.
+        // Relleno de pruebas: así se entra pulsando «Entrar» casi sin teclear nada.
+        // La contraseña NO se guarda en el repositorio: este proyecto es público y
+        // la cuenta existe de verdad en la nube. Se escribe una vez; luego la
+        // sesión queda guardada con SecureStorage.
         _correo.Text = "pidf.prueba@example.com";
-        _clave.Text = "PiDF-prueba-2026!";
 #endif
 
         Content = new ScrollView

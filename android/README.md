@@ -88,6 +88,13 @@ android/
 Las notas de todas las funciones y el diseño de la nube están en
 [../docs/funciones.md](../docs/funciones.md) y [../docs/nube.md](../docs/nube.md).
 
+## Credenciales de prueba
+
+La cuenta `pidf.prueba@example.com` existe en el proyecto real de Supabase. En las
+compilaciones de Debug el correo viene relleno, pero **la contraseña no está en el
+repositorio** (este proyecto es público): se escribe una vez y la sesión queda
+guardada con `SecureStorage`.
+
 ## Instalar el APK a mano
 
 `build/build-android.ps1` ya empaqueta los ensamblados dentro del APK. Si lo
