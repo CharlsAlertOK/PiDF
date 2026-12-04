@@ -529,6 +529,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         AnnotationKind.Highlight => "#FFD400",
         AnnotationKind.Underline => "#1976D2",
         AnnotationKind.StrikeOut => "#E53935",
+        AnnotationKind.Ink => "#C2185B",
+        AnnotationKind.Arrow => "#C2185B",
         AnnotationKind.Note => "#FFB300",
         _ => "#E53935",
     };
