@@ -741,6 +741,47 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         return Task.CompletedTask;
     }
 
+    /// <summary>
+    /// Estampa un sello de firma en el centro de la página actual con el usuario de
+    /// Windows y la fecha. Es una firma visible (no criptográfica): sirve para firmar
+    /// un documento propio, no para certificar identidad ante terceros.
+    /// </summary>
+    [RelayCommand]
+    private Task StampSignature()
+    {
+        var session = Session;
+        var content = _content;
+        if (session is null || content is null)
+        {
+            return Task.CompletedTask;
+        }
+
+        try
+        {
+            using var documento = PdfiumDocument.Load(content, _password);
+            using var pagina = documento.LoadPage(CurrentPage - 1);
+
+            const double ancho = 260;
+            const double alto = 46;
+            var centroX = pagina.Width / 2;
+            var centroY = pagina.Height / 2;
+
+            var rect = new AnnotationRect(
+                centroX - (ancho / 2),
+                centroY - (alto / 2),
+                centroX + (ancho / 2),
+                centroY + (alto / 2));
+
+            var texto = $"Firmado por {Environment.UserName} el {DateTime.Now:d}";
+            return AddAnnotationAsync(CurrentPage - 1, AnnotationKind.FreeText, rect, texto);
+        }
+        catch (Exception exception) when (exception is InvalidOperationException or PdfiumException)
+        {
+            StatusText = $"No se pudo estampar la firma: {exception.Message}";
+            return Task.CompletedTask;
+        }
+    }
+
     private async Task ApplyEditAsync(Func<byte[], byte[]> transform, string status, int? keepPage = null)
     {
         var session = Session;

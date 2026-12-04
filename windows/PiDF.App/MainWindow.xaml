@@ -226,6 +226,11 @@
                         ToolTip="Arrastra sobre el texto para tacharlo">
             <TextBlock Text="Tachar" />
           </ToggleButton>
+          <Button Margin="6,0,0,0"
+                  Padding="10,4"
+                  Command="{Binding StampSignatureCommand}"
+                  Content="Firmar"
+                  ToolTip="Estampa tu firma con el usuario y la fecha en el centro de la página" />
 
           <Border Width="1"
                   Height="22"
