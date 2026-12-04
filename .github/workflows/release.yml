@@ -1,0 +1,171 @@
+name: Release
+
+# Se dispara al empujar una etiqueta de versión, por ejemplo:
+#   git tag -a v0.1.0 -m "πDF 0.1.0" && git push origin v0.1.0
+on:
+  push:
+    tags: [ 'v*' ]
+  workflow_dispatch:
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: true
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    name: Windows (compilar, probar, firmar)
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Instalar .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Descargar PDFium
+        shell: pwsh
+        run: ./build/fetch-pdfium.ps1
+
+      - name: Compilar
+        run: dotnet build -c Release --nologo
+
+      - name: Probar
+        run: dotnet run --project tests/PiDF.Tests -c Release --no-build
+
+      - name: Publicar (x64)
+        run: >
+          dotnet publish windows/PiDF.App -c Release -r win-x64 --self-contained true
+          -o artifacts/win-x64 --no-build
+
+      - name: Publicar (ARM64)
+        run: >
+          dotnet publish windows/PiDF.App -c Release -r win-arm64 --self-contained true
+          -o artifacts/win-arm64
+
+      - name: Empaquetar
+        shell: pwsh
+        run: |
+          foreach ($platform in 'win-x64', 'win-arm64') {
+            Compress-Archive -Path "artifacts/$platform/*" -DestinationPath "artifacts/piDF-$platform.zip" -Force
+          }
+
+      # SignPath firma el artefacto y devuelve otro con los binarios firmados.
+      # Solo se ejecuta si el proyecto está dado de alta (variable configurada).
+      - name: Subir sin firmar
+        id: upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: pidf-unsigned
+          path: artifacts/piDF-win-*.zip
+          if-no-files-found: error
+
+      - name: Firmar con SignPath
+        id: sign
+        if: ${{ vars.SIGNPATH_PROJECT_SLUG != '' }}
+        uses: signpath/github-action-submit-signing-request@v1
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
+          github-artifact-id: ${{ steps.upload.outputs.artifact-id }}
+          wait-for-completion: true
+          output-artifact-directory: artifacts/signed
+
+      - name: Publicar artefactos
+        uses: actions/upload-artifact@v4
+        with:
+          name: pidf-win
+          path: |
+            artifacts/piDF-win-*.zip
+            artifacts/signed/**
+          if-no-files-found: error
+
+  android:
+    name: Android (APK)
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Instalar .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Instalar la carga de trabajo de MAUI para Android
+        run: dotnet workload install maui-android
+
+      - name: Descargar PDFium para Android
+        shell: pwsh
+        run: ./build/fetch-pdfium-android.ps1
+
+      # Sin el almacén de firma configurado el APK sale sin firmar: sirve para
+      # probar, no para publicar en Google Play. Los secretos se generan una vez
+      # con build/build-android.ps1 -Configuration Release y se guardan como
+      # secretos del repositorio.
+      - name: Compilar APK
+        shell: pwsh
+        env:
+          KEYSTORE_BASE64: ${{ secrets.PIDF_ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.PIDF_ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          $arguments = @(
+            'build', 'android/PiDF.Mobile/PiDF.Mobile.csproj',
+            '-c', 'Release', '-f', 'net10.0-android', '--nologo'
+          )
+
+          if (-not [string]::IsNullOrWhiteSpace($env:KEYSTORE_BASE64)) {
+            $keystore = Join-Path $env:RUNNER_TEMP 'pidf-android.keystore'
+            [System.IO.File]::WriteAllBytes($keystore, [Convert]::FromBase64String($env:KEYSTORE_BASE64))
+            $arguments += @(
+              '-p:AndroidKeyStore=true',
+              "-p:AndroidSigningKeyStore=$keystore",
+              '-p:AndroidSigningKeyAlias=pidf',
+              "-p:AndroidSigningKeyPass=$env:KEYSTORE_PASSWORD",
+              "-p:AndroidSigningStorePass=$env:KEYSTORE_PASSWORD"
+            )
+            Write-Host 'APK firmado con el almacén del repositorio.'
+          }
+          else {
+            Write-Host 'Sin almacén de firma: el APK sale sin firmar.'
+          }
+
+          dotnet @arguments
+
+      - name: Publicar APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: pidf-android
+          path: android/PiDF.Mobile/bin/Release/net10.0-android/*.apk
+          if-no-files-found: error
+
+  release:
+    name: Publicar la versión
+    needs: [ windows, android ]
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Descargar artefactos
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Crear la versión
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          gh release create "$TAG" dist/* \
+            --repo "${{ github.repository }}" \
+            --title "πDF $TAG" \
+            --generate-notes

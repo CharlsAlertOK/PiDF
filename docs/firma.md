@@ -60,6 +60,14 @@ ninguna clave privada: SignPath firma en su HSM y el certificado nunca toca tu P
 
 ### Pasos
 
+0. **Publicar el repositorio** (hoy es solo local, sin remoto). Hace falta que sea
+   público, porque los programas de firma OSS lo comprueban:
+
+   ```powershell
+   git remote add origin https://github.com/TU_USUARIO/PiDF.git
+   git push -u origin main --tags
+   ```
+
 1. Entra en <https://signpath.org/> y pulsa **Apply for free signing**.
 2. Rellena el formulario con:
    - Nombre del proyecto: `πDF`
@@ -82,26 +90,35 @@ ninguna clave privada: SignPath firma en su HSM y el certificado nunca toca tu P
    | `SIGNPATH_PROJECT_SLUG` | variable | `pidf` |
    | `SIGNPATH_SIGNING_POLICY_SLUG` | variable | `release-signing` |
 
-6. Añade el paso de firma al final de `.github/workflows/ci.yml`, después de publicar
-   los artefactos y antes de subirlos:
+6. El flujo de publicación ya está escrito: `.github/workflows/release.yml` firma con
+   SignPath al empujar una etiqueta (`git push origin v0.1.0`) y crea la versión con
+   los binarios. Solo hay que rellenar los secretos de arriba; mientras
+   `SIGNPATH_PROJECT_SLUG` esté vacío, la firma se salta y se publica sin firmar.
 
-   ```yaml
-   - name: Firmar con SignPath
-     if: ${{ github.event_name != 'pull_request' }}
-     uses: signpath/github-action-submit-signing-request@v1
-     with:
-       api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
-       organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
-       project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
-       signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
-       github-artifact-id: ${{ steps.upload.outputs.artifact-id }}
-       wait-for-completion: true
-       output-artifact-directory: artifacts/signed
+   Para el APK de Android hacen falta dos secretos más, con el almacén que genera
+   `build/build-android.ps1 -Configuration Release`:
+
+   | Nombre | Tipo | Valor |
+   |---|---|---|
+   | `PIDF_ANDROID_KEYSTORE_BASE64` | secreto | el `.keystore` en base64 |
+   | `PIDF_ANDROID_KEYSTORE_PASSWORD` | secreto | la contraseña del almacén |
+
+   ```powershell
+   [Convert]::ToBase64String([IO.File]::ReadAllBytes('third_party\certs\pidf-android.keystore'))
    ```
 
-   > El `artifact-id` sale del paso `actions/upload-artifact`, así que conviene
-   > darle un `id: upload`. Cuando llegue el certificado, ese ajuste se hace en un
-   > momento.
+### Qué queda por tu parte
+
+| Paso | Estado |
+|---|---|
+| Licencia OSI aprobada (GPL-3.0) | Hecho |
+| README, CONTRIBUTING, SECURITY, avisos de terceros | Hecho |
+| Compilación y pruebas en CI (Windows y Android) | Hecho |
+| Flujo de publicación con firma (`release.yml`) | Hecho |
+| Versiones etiquetadas (`v0.1.0`) | Hecho |
+| Repositorio público con remoto | **Falta (paso 0)** |
+| Solicitud en SignPath o Certum | **Falta** |
+| Secretos y variables en GitHub | **Falta**, cuando aprueben |
 
 Con esto, cada release sale firmada con un certificado de CA pública y SAC deja de
 bloquearla.
