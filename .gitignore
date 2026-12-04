@@ -25,6 +25,7 @@ x86/
 third_party/
 artifacts/
 publish/
+dist/
 
 ## Test / coverage
 [Tt]est[Rr]esult*/

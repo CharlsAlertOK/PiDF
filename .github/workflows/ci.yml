@@ -94,3 +94,49 @@ jobs:
           name: pidf-win
           path: artifacts/
           if-no-files-found: error
+
+  android:
+    name: Compilar APK de Android
+    runs-on: windows-latest
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Instalar .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Instalar la carga de trabajo de MAUI para Android
+        run: dotnet workload install maui-android
+
+      - name: Cache de NuGet
+        uses: actions/cache@v4
+        with:
+          path: ~/.nuget/packages
+          key: nuget-android-${{ runner.os }}-${{ hashFiles('**/*.csproj') }}
+          restore-keys: nuget-android-${{ runner.os }}-
+
+      - name: Descargar PDFium para Android
+        shell: pwsh
+        run: ./build/fetch-pdfium-android.ps1
+
+      # El runner ya trae el SDK de Android y Java, así que no hace falta el
+      # script completo (que crea el almacén de firma para Release).
+      - name: Compilar APK (Debug)
+        shell: pwsh
+        run: >
+          dotnet build android/PiDF.Mobile/PiDF.Mobile.csproj
+          -c Debug -f net10.0-android
+          -p:EmbedAssembliesIntoApk=true
+          --nologo
+
+      - name: Subir APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: pidf-android
+          path: android/PiDF.Mobile/bin/Debug/net10.0-android/*.apk
+          if-no-files-found: error

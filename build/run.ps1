@@ -37,6 +37,8 @@ $scriptRoot = if ($PSScriptRoot) { $PSScriptRoot } else { Split-Path -Parent $My
 $root = [System.IO.Path]::GetFullPath((Join-Path $scriptRoot '..'))
 $output = Join-Path $root 'windows\PiDF.App\bin\Debug\net10.0-windows'
 
+. (Join-Path $scriptRoot 'dotnet-path.ps1')
+
 if (-not $NoBuild) {
     & (Join-Path $scriptRoot 'build.ps1') | Out-Null
 }
@@ -58,7 +60,7 @@ if ($UseExe) {
 else {
     Push-Location $output
     try {
-        Start-Process -FilePath 'dotnet' -ArgumentList (@('PiDF.dll') + $arguments) -WorkingDirectory $output
+        Start-Process -FilePath $DotNet -ArgumentList (@('PiDF.dll') + $arguments) -WorkingDirectory $output
         Write-Host 'Iniciado con el host de .NET (evita el bloqueo de Smart App Control).'
     }
     finally {

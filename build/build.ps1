@@ -46,13 +46,15 @@ $root = [System.IO.Path]::GetFullPath((Join-Path $scriptRoot '..'))
 Push-Location $root
 
 try {
+    . (Join-Path $scriptRoot 'dotnet-path.ps1')
+
     if (-not (Test-Path 'third_party\pdfium\x64\bin\pdfium.dll')) {
         Write-Host 'Descargando PDFium...' -ForegroundColor Cyan
         & (Join-Path $scriptRoot 'fetch-pdfium.ps1')
     }
 
     Write-Host "Compilando ($Configuration)..." -ForegroundColor Cyan
-    dotnet build -c $Configuration --nologo
+    & $DotNet build -c $Configuration --nologo
     if ($LASTEXITCODE -ne 0) { throw 'La compilacion ha fallado.' }
 
     if (-not $SkipSign) {

@@ -40,7 +40,9 @@ $root = [System.IO.Path]::GetFullPath((Join-Path $scriptRoot '..'))
 Push-Location $root
 
 try {
-    dotnet build tests/PiDF.Tests -c $Configuration --nologo
+    . (Join-Path $scriptRoot 'dotnet-path.ps1')
+
+    & $DotNet build tests/PiDF.Tests -c $Configuration --nologo
     if ($LASTEXITCODE -ne 0) { throw 'La compilacion de las pruebas ha fallado.' }
 
     if (-not $SkipSign) {
@@ -66,7 +68,7 @@ try {
         $arguments += @('--', '-filter', $Filter)
     }
 
-    & dotnet @arguments
+    & $DotNet @arguments
     exit $LASTEXITCODE
 }
 finally {

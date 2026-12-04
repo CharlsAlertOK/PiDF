@@ -248,10 +248,12 @@ internal static class MinimalPdfFactory
     public static byte[] MultiPage(int pageCount)    {
         const string content = "0 0 1 rg 20 20 160 60 re f\n";
 
+        // Los objetos van numerados: 1 catálogo, 2 árbol de páginas y luego, por cada
+        // página, el objeto de la página y el de su flujo de contenido.
         var kids = new StringBuilder();
         for (var i = 0; i < pageCount; i++)
         {
-            kids.Append(pageCount + 1 + (i * 2)).Append(" 0 R ");
+            kids.Append(3 + (i * 2)).Append(" 0 R ");
         }
 
         var objects = new List<string>
@@ -262,7 +264,7 @@ internal static class MinimalPdfFactory
 
         for (var i = 0; i < pageCount; i++)
         {
-            objects.Add($"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 100] /Contents {pageCount + 1 + (i * 2)} 0 R /Resources << >> >>");
+            objects.Add($"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 100] /Contents {4 + (i * 2)} 0 R /Resources << >> >>");
             objects.Add($"<< /Length {content.Length} >>\nstream\n{content}endstream");
         }
 
