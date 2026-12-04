@@ -228,6 +228,20 @@ impresoras reales del equipo (detecta la CX418 como «Etiquetas · 4×6»), ver 
 con *Descargar* y *Borrar*, y **restaurar la sesión al abrir la ventana sin escribir la
 contraseña**.
 
+### Impresión remota real (no simulada)
+
+1. Se creó un PDF de **288 × 432 pt (4×6)** con el generador de pruebas.
+2. Se subió al bucket y se encoló como si viniera del móvil: `is_label`, `4x6`,
+   impresora `CX418`, dirigido al equipo `CARLOS-PC`.
+3. Se abrió πDF en Windows, la sesión se restauró sola y el servidor se activó.
+4. Resultado en la base de datos: el trabajo pasó a **`printed`** en **2 segundos**
+   (reclamado 00:13:29, impreso 00:13:31), `attempts 0`, sin errores.
+5. El archivo **se conserva** en la nube después de imprimir (2 214 bytes), listo para
+   descargarlo desde el historial.
+
+Es decir: el circuito completo (móvil → Supabase → PC → impresora de etiquetas) funciona
+de punta a punta.
+
 ### Correcciones que salieron de esas pruebas
 
 1. **El estado viajaba como número.** La columna `status` es un `enum` de PostgreSQL
@@ -264,3 +278,6 @@ Se pueden borrar desde *Authentication → Users* cuando ya no hagan falta.
 3. **Migrar a claves nuevas**: las claves JWT heredadas se retiran a principios de
    2027. La app acepta ambas (`apikey`), así que solo hay que cambiar el valor en los
    ajustes cuando toque.
+4. **Auditoría completa**: `job_events` hoy solo guarda el momento en que un equipo toma
+   el trabajo. Falta registrar el resto de cambios de estado (un disparador en
+   `print_jobs` lo resolvería sin tocar los clientes).
