@@ -782,6 +782,49 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         }
     }
 
+    /// <summary>Guarda el texto de la página actual en un archivo de texto.</summary>
+    [RelayCommand]
+    private Task ExportPageText()
+    {
+        var content = _content;
+        if (content is null)
+        {
+            return Task.CompletedTask;
+        }
+
+        var dialog = new Microsoft.Win32.SaveFileDialog
+        {
+            Title = "Guardar el texto de la página",
+            Filter = "Texto (*.txt)|*.txt",
+            FileName = $"{Path.GetFileNameWithoutExtension(DocumentName)}-pagina-{CurrentPage:000}.txt",
+            AddExtension = true,
+            DefaultExt = ".txt",
+        };
+
+        if (dialog.ShowDialog() != true)
+        {
+            return Task.CompletedTask;
+        }
+
+        try
+        {
+            using var documento = PdfiumDocument.Load(content, _password);
+            var layout = documento.GetTextLayout(CurrentPage - 1);
+
+            File.WriteAllText(dialog.FileName, layout.Text, new System.Text.UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
+
+            StatusText = layout.Text.Length == 0
+                ? $"La página {CurrentPage} no tiene texto seleccionable (puede ser un escaneo)."
+                : $"Texto de la página {CurrentPage} guardado en {dialog.FileName}";
+        }
+        catch (Exception exception) when (exception is IOException or InvalidOperationException or PdfiumException)
+        {
+            StatusText = $"No se pudo guardar el texto: {exception.Message}";
+        }
+
+        return Task.CompletedTask;
+    }
+
     private async Task ApplyEditAsync(Func<byte[], byte[]> transform, string status, int? keepPage = null)
     {
         var session = Session;
