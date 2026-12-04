@@ -1,4 +1,4 @@
-#
+﻿#
 # Busca el ejecutable de .NET y lo deja en $DotNet.
 #
 # En muchos equipos Windows el SDK está instalado pero dotnet.exe no está en el

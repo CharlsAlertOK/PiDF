@@ -18,6 +18,32 @@ bloqueado — es lo que provoca los avisos que has visto.
 La solución definitiva es firmar con un certificado emitido por una **CA pública**.
 Para un proyecto GPL-3.0 hay dos programas gratuitos.
 
+### Qué se ha comprobado en este equipo
+
+Medido con el registro `Microsoft-Windows-CodeIntegrity/Operational` (evento 3077,
+política `{0283ac0f-fff1-49ae-ada1-8a933130cad6}` = Smart App Control):
+
+| Binario | Resultado |
+|---|---|
+| Compilado nuevo y **sin firmar** | Bloqueado (`0x800711C7`) |
+| Compilado nuevo y firmado con el certificado de desarrollo | **También bloqueado** |
+| Compilado hace días (ya verificado por Windows) | Arranca |
+
+Es decir: SAC no bloquea «porque no tenga firma», bloquea **porque no tiene
+reputación**. Y peor: un binario recién compilado se bloquea *aunque lo firmes*
+con tu certificado, porque ese firmante no tiene historial. Instalar el
+certificado en `LocalMachine\Root` y `LocalMachine\TrustedPublisher` (lo que hace
+`build/trust-dev-cert.ps1`) solo arregla la cadena de confianza, no la reputación.
+
+Consecuencias prácticas:
+
+- **Para desarrollar** en un equipo con SAC activo, compila y espera: Windows va
+  dando permiso a los binarios que va viendo. Si necesitas iterar rápido, la vía
+  es compilar y probar en una máquina virtual, o desactivar SAC (decisión del
+  usuario: desactivarlo **no se puede volver a activar** sin reinstalar Windows).
+- **Para publicar**, la firma con CA pública no es opcional: es el único camino
+  para que la app arranque en un Windows 11 recién instalado.
+
 ---
 
 ## Opción 1 (recomendada): SignPath Foundation

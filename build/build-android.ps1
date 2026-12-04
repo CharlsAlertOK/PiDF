@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     Compila el APK de πDF para Android (y opcionalmente lo instala).
 

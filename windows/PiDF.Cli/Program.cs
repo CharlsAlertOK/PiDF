@@ -2,6 +2,7 @@
 using System.IO;
 using PiDF.Core.Imaging;
 using PiDF.Labels;
+using PiDF.Pdf;
 using PiDF.Pdfium;
 using PiDF.Printing;
 
@@ -30,6 +31,9 @@ internal static class Program
                 "find" => Find(args),
                 "text" => Text(args),
                 "crop" => Crop(args),
+                "merge" => Merge(args),
+                "split" => Split(args),
+                "extract" => Extract(args),
                 "print" => Print(args),
                 "printers" => Printers(),
                 "help" or "--help" or "-h" => PrintUsage(),
@@ -435,9 +439,120 @@ internal static class Program
         return 0;
     }
 
-    private static int Print(string[] args)
+    private static int Merge(string[] args)
     {
         var positional = CommandLine.Positional(args);
+        if (positional.Count < 3)
+        {
+            return Fail("Uso: pidf merge <salida.pdf> <entrada1.pdf> <entrada2.pdf> ...");
+        }
+
+        var documents = new List<byte[]>(positional.Count - 1);
+        for (var index = 1; index < positional.Count; index++)
+        {
+            documents.Add(File.ReadAllBytes(positional[index]));
+        }
+
+        var merged = DocumentTools.Merge(documents, CommandLine.Value(args, "--password"));
+        File.WriteAllBytes(positional[0], merged);
+
+        Console.WriteLine(
+            $"Unido: {positional[0]} ({DocumentTools.CountPages(merged)} páginas de {documents.Count} documento(s)).");
+        return 0;
+    }
+
+    private static int Extract(string[] args)
+    {
+        var positional = CommandLine.Positional(args);
+        if (positional.Count < 2)
+        {
+            return Fail("Uso: pidf extract <entrada.pdf> <salida.pdf> --pages 2-4 [--password clave]");
+        }
+
+        var rangeText = CommandLine.Value(args, "--pages");
+        if (string.IsNullOrWhiteSpace(rangeText))
+        {
+            return Fail("Falta --pages, por ejemplo 2-4 (numeración desde 1).");
+        }
+
+        var password = CommandLine.Value(args, "--password");
+        var source = File.ReadAllBytes(positional[0]);
+        var total = DocumentTools.CountPages(source, password);
+
+        if (!TryParsePageRange(rangeText, out var first, out var last))
+        {
+            return Fail("El rango de páginas debe ser «3» o «2-4».");
+        }
+
+        if (first < 1 || first > total || last < first)
+        {
+            return Fail($"El rango {rangeText} no cabe en el documento, que tiene {total} página(s).");
+        }
+
+        var result = DocumentTools.ExtractRange(source, first - 1, Math.Min(last, total) - 1, password);
+        File.WriteAllBytes(positional[1], result);
+        Console.WriteLine($"Extraído: {positional[1]} ({DocumentTools.CountPages(result)} páginas).");
+        return 0;
+    }
+
+    private static int Split(string[] args)
+    {
+        var positional = CommandLine.Positional(args);
+        if (positional.Count < 1)
+        {
+            return Fail("Uso: pidf split <entrada.pdf> --out <carpeta> [--every N] [--password clave]");
+        }
+
+        var destination = CommandLine.Value(args, "--out");
+        if (string.IsNullOrWhiteSpace(destination))
+        {
+            return Fail("Falta --out <carpeta>.");
+        }
+
+        var every = CommandLine.Integer(args, "--every", 2);
+        var password = CommandLine.Value(args, "--password");
+        var source = File.ReadAllBytes(positional[0]);
+        var parts = DocumentTools.Split(source, every, password);
+
+        Directory.CreateDirectory(destination);
+        var baseName = Path.GetFileNameWithoutExtension(positional[0]);
+
+        for (var index = 0; index < parts.Count; index++)
+        {
+            var name = Path.Combine(destination, $"{baseName}-parte{index + 1:00}.pdf");
+            File.WriteAllBytes(name, parts[index]);
+            Console.WriteLine($"  {name} ({DocumentTools.CountPages(parts[index])} páginas)");
+        }
+
+        Console.WriteLine($"Dividido en {parts.Count} parte(s) en {destination}.");
+        return 0;
+    }
+
+    /// <summary>Acepta «3» o «2-4».</summary>
+    private static bool TryParsePageRange(string text, out int first, out int last)
+    {
+        first = 0;
+        last = 0;
+
+        var pieces = text.Split('-', StringSplitOptions.TrimEntries);
+        if (pieces.Length == 1)
+        {
+            if (!int.TryParse(pieces[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out first))
+            {
+                return false;
+            }
+
+            last = first;
+            return true;
+        }
+
+        return pieces.Length == 2
+            && int.TryParse(pieces[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out first)
+            && int.TryParse(pieces[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out last);
+    }
+
+    private static int Print(string[] args)
+    {        var positional = CommandLine.Positional(args);
         if (positional.Count < 1)
         {
             return Fail("Uso: pidf print <archivo.pdf> [--printer nombre] [--size 4x6] [--copies N]");
@@ -540,6 +655,14 @@ internal static class Program
         Console.WriteLine("      --printer <nombre>    impresora destino (si se omite, la predeterminada)");
         Console.WriteLine();
         Console.WriteLine("  pidf crop <archivo.pdf> <salida.pdf> --rect x,y,ancho,alto [--page N] [--size 4x6]");
+        Console.WriteLine();
+        Console.WriteLine("  pidf merge <salida.pdf> <entrada1.pdf> <entrada2.pdf> ...");
+        Console.WriteLine("      Une varios PDF en uno, en el orden indicado.");
+        Console.WriteLine("  pidf extract <entrada.pdf> <salida.pdf> --pages 2-4 [--password clave]");
+        Console.WriteLine("      Saca un documento nuevo con esas páginas (numeración desde 1).");
+        Console.WriteLine("  pidf split <entrada.pdf> --out <carpeta> [--every N] [--password clave]");
+        Console.WriteLine("      Divide el documento en partes de N páginas (2 por omisión).");
+        Console.WriteLine();
         Console.WriteLine("  pidf print <archivo.pdf> [--printer nombre] [--size 4x6] [--copies N]");
         Console.WriteLine("  pidf printers");
         Console.WriteLine();

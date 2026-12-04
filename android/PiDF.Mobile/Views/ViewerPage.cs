@@ -1,22 +1,27 @@
 using System.Globalization;
 using PiDF.Core.Imaging;
+using PiDF.Pdf;
 using PiDF.Pdfium;
 
 namespace PiDF.Mobile.Views;
 
 /// <summary>
-/// Visor sencillo: dibuja las páginas del PDF una debajo de otra con PDFium, en el
-/// propio móvil y sin conexión.
+/// Visor con herramientas: dibuja las páginas del PDF una debajo de otra con PDFium,
+/// en el propio móvil y sin conexión, y permite girar, extraer, borrar y unir.
 /// </summary>
 public sealed class ViewerPage : ContentPage
 {
     private const int MaximoPaginas = 40;
     private const int AnchoMaximo = 1600;
 
-    private readonly string _nombre;
-    private readonly byte[] _contenido;
+    private string _nombre;
+    private byte[] _contenido;
+    private int _paginaActual;
+    private int _totalPaginas;
+
     private readonly VerticalStackLayout _paginas = new() { Spacing = 10 };
     private readonly Label _estado = new() { TextColor = Color.FromArgb("#A7B0BC") };
+    private readonly Label _posicion = new() { TextColor = Colors.White, VerticalTextAlignment = TextAlignment.Center };
 
     public ViewerPage(string nombre, byte[] contenido)
     {
@@ -32,9 +37,167 @@ public sealed class ViewerPage : ContentPage
             {
                 Padding = 12,
                 Spacing = 12,
-                Children = { _estado, _paginas },
+                Children = { BuildToolbar(), BuildPager(), _estado, _paginas },
             },
         };
+    }
+
+    private static Button ToolButton(string text, EventHandler clicked)
+    {
+        var button = new Button
+        {
+            Text = text,
+            FontSize = 13,
+            Padding = new Thickness(10, 4),
+            BackgroundColor = Color.FromArgb("#1B2128"),
+            TextColor = Colors.White,
+        };
+
+        button.Clicked += clicked;
+        return button;
+    }
+
+    private ScrollView BuildToolbar()
+    {
+        var barra = new HorizontalStackLayout { Spacing = 8 };
+        barra.Add(ToolButton("Girar", (_, _) => Apply("Girando…", () => PdfPageOperations.Rotate(_contenido, _paginaActual, 1))));
+        barra.Add(ToolButton("Extraer", async (_, _) => await ExtractAsync()));
+        barra.Add(ToolButton("Borrar", async (_, _) => await DeleteAsync()));
+        barra.Add(ToolButton("Unir", async (_, _) => await MergeAsync()));
+        barra.Add(ToolButton("Compartir", async (_, _) => await ShareAsync(_contenido, _nombre)));
+
+        return new ScrollView
+        {
+            Orientation = ScrollOrientation.Horizontal,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Never,
+            Content = barra,
+        };
+    }
+
+    private HorizontalStackLayout BuildPager()
+    {
+        var anterior = new Button { Text = "‹", WidthRequest = 44, BackgroundColor = Color.FromArgb("#1B2128"), TextColor = Colors.White };
+        var siguiente = new Button { Text = "›", WidthRequest = 44, BackgroundColor = Color.FromArgb("#1B2128"), TextColor = Colors.White };
+
+        anterior.Clicked += (_, _) => GoTo(_paginaActual - 1);
+        siguiente.Clicked += (_, _) => GoTo(_paginaActual + 1);
+
+        var fila = new HorizontalStackLayout { Spacing = 8, VerticalOptions = LayoutOptions.Center };
+        fila.Add(anterior);
+        fila.Add(_posicion);
+        fila.Add(siguiente);
+
+        return fila;
+    }
+
+    /// <summary>Elige la página sobre la que actúan las herramientas.</summary>
+    private void GoTo(int index)
+    {
+        if (_totalPaginas == 0)
+        {
+            return;
+        }
+
+        _paginaActual = Math.Clamp(index, 0, _totalPaginas - 1);
+        UpdatePosition();
+    }
+
+    private void UpdatePosition()
+        => _posicion.Text = string.Create(
+            CultureInfo.CurrentCulture,
+            $"Página {_paginaActual + 1} de {Math.Max(1, _totalPaginas)}");
+
+    /// <summary>Aplica una operación al documento y vuelve a dibujarlo.</summary>
+    private void Apply(string mensaje, Func<byte[]> operacion)
+    {
+        try
+        {
+            _estado.Text = mensaje;
+            _contenido = operacion();
+            _ = RenderAsync();
+        }
+        catch (Exception exception)
+        {
+            _estado.Text = $"No se pudo hacer el cambio: {exception.Message}";
+        }
+    }
+
+    private async Task ExtractAsync()
+    {
+        try
+        {
+            var parte = PdfPageOperations.Extract(_contenido, [_paginaActual]);
+            var nombre = $"{Path.GetFileNameWithoutExtension(_nombre)}-pagina{_paginaActual + 1}.pdf";
+            await ShareAsync(parte, nombre);
+            _estado.Text = string.Create(
+                CultureInfo.CurrentCulture,
+                $"Página {_paginaActual + 1} lista para guardar o enviar.");
+        }
+        catch (Exception exception)
+        {
+            _estado.Text = $"No se pudo extraer: {exception.Message}";
+        }
+    }
+
+    private async Task DeleteAsync()
+    {
+        if (_totalPaginas <= 1)
+        {
+            _estado.Text = "Un documento no puede quedarse sin páginas.";
+            return;
+        }
+
+        var confirmar = await DisplayAlertAsync(
+            "Borrar página",
+            $"¿Quitar la página {_paginaActual + 1} de {_totalPaginas}?",
+            "Borrar",
+            "Cancelar");
+
+        if (confirmar)
+        {
+            Apply("Borrando…", () => PdfPageOperations.Delete(_contenido, [_paginaActual]));
+        }
+    }
+
+    private async Task MergeAsync()
+    {
+        try
+        {
+            var elegido = await FilePicker.Default.PickAsync(new PickOptions
+            {
+                PickerTitle = "Elige el PDF que quieres añadir",
+            });
+
+            if (elegido is null)
+            {
+                return;
+            }
+
+            using var origen = await elegido.OpenReadAsync();
+            using var memoria = new MemoryStream();
+            await origen.CopyToAsync(memoria);
+
+            _contenido = DocumentTools.Merge([_contenido, memoria.ToArray()]);
+            _nombre = $"{Path.GetFileNameWithoutExtension(_nombre)}+{Path.GetFileNameWithoutExtension(elegido.FileName)}.pdf";
+            Title = _nombre;
+            await RenderAsync();
+        }
+        catch (Exception exception)
+        {
+            _estado.Text = $"No se pudo unir: {exception.Message}";
+        }
+    }
+
+    private static async Task ShareAsync(byte[] contenido, string nombre)
+    {
+        var destino = Path.Combine(FileSystem.CacheDirectory, nombre);
+        await File.WriteAllBytesAsync(destino, contenido);
+
+        await Share.Default.RequestAsync(new ShareFileRequest
+        {
+            Title = nombre,
+            File = new ShareFile(destino),
+        });
     }
 
     protected override async void OnAppearing()
@@ -53,6 +216,7 @@ public sealed class ViewerPage : ContentPage
 
     private async Task RenderAsync()
     {
+        _paginas.Clear();
         _estado.Text = "Abriendo…";
         await Task.Yield();
 
@@ -62,12 +226,15 @@ public sealed class ViewerPage : ContentPage
         var ancho = (int)Math.Min(AnchoMaximo, info.Width / Math.Max(1, info.Density));
         ancho = Math.Max(320, ancho - 24);
 
-        var total = documento.PageCount;
-        var hasta = Math.Min(total, MaximoPaginas);
+        _totalPaginas = documento.PageCount;
+        _paginaActual = Math.Clamp(_paginaActual, 0, Math.Max(0, _totalPaginas - 1));
+        UpdatePosition();
+
+        var hasta = Math.Min(_totalPaginas, MaximoPaginas);
 
         for (var i = 0; i < hasta; i++)
         {
-            _estado.Text = string.Create(CultureInfo.CurrentCulture, $"Página {i + 1} de {total}…");
+            _estado.Text = string.Create(CultureInfo.CurrentCulture, $"Página {i + 1} de {_totalPaginas}…");
 
             using var pagina = documento.LoadPage(i);
             var alto = (int)Math.Max(1, pagina.Height * (ancho / pagina.Width));
@@ -91,8 +258,8 @@ public sealed class ViewerPage : ContentPage
             await Task.Yield();
         }
 
-        _estado.Text = total > MaximoPaginas
-            ? string.Create(CultureInfo.CurrentCulture, $"{_nombre} · {total} páginas (se muestran las {MaximoPaginas} primeras)")
-            : string.Create(CultureInfo.CurrentCulture, $"{_nombre} · {total} página(s)");
+        _estado.Text = _totalPaginas > MaximoPaginas
+            ? string.Create(CultureInfo.CurrentCulture, $"{_nombre} · {_totalPaginas} páginas (se muestran las {MaximoPaginas} primeras)")
+            : string.Create(CultureInfo.CurrentCulture, $"{_nombre} · {_totalPaginas} página(s)");
     }
 }

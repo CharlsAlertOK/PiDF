@@ -33,6 +33,7 @@
     <PackageReference Include="Microsoft.Maui.Controls" Version="$(MauiVersion)" />
     <ProjectReference Include="..\..\shared\PiDF.Cloud\PiDF.Cloud.csproj" />
     <ProjectReference Include="..\..\shared\PiDF.Labels\PiDF.Labels.csproj" />
+    <ProjectReference Include="..\..\shared\PiDF.Pdf\PiDF.Pdf.csproj" />
   </ItemGroup>
 
   <!-- PDFium nativo por arquitectura (lo baja build/fetch-pdfium-android.ps1).
