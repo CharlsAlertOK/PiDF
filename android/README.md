@@ -34,17 +34,26 @@ El móvil **envía**, no imprime: la impresión la hace el PC que esté como ser
 | Ajustes y sesión | `Preferences` de MAUI (token de renovación cifrado con el llavero de Android) |
 | Notificaciones | Opcional: aviso de trabajos pendientes |
 
-## Cómo compilar (cuando esté la carga de trabajo)
+## Cómo compilar
 
 ```powershell
-# 1. Instalar la carga de trabajo de MAUI (una sola vez, descarga grande)
+# Compila el APK y lo deja en dist\PiDF-0.1-Debug.apk
+powershell -ExecutionPolicy Bypass -File build\build-android.ps1
+
+# Además lo instala en el emulador o móvil conectado
+powershell -ExecutionPolicy Bypass -File build\build-android.ps1 -Install
+
+# APK optimizado, firmado con el almacén de publicación
+powershell -ExecutionPolicy Bypass -File build\build-android.ps1 -Configuration Release
+```
+
+El script busca solo el SDK de .NET (incluido el instalado en el perfil del
+usuario), el SDK de Android y Java, descarga PDFium para Android si falta y crea
+el almacén de firma la primera vez (en `third_party/certs`, fuera del
+repositorio). Antes hace falta, una sola vez:
+
+```powershell
 dotnet workload install maui-android
-
-# 2. Compilar
-dotnet build android/PiDF.Mobile -f net10.0-android -c Release
-
-# 3. Instalar en un dispositivo conectado
-dotnet build android/PiDF.Mobile -f net10.0-android -t:Run
 ```
 
 > Hace falta el SDK de Android y un emulador o un móvil con depuración USB. La
@@ -62,28 +71,31 @@ android/
   README.md               Este archivo
 ```
 
-## Lista de comprobación de la primera entrega
+## Lista de comprobación
 
-- [ ] Proyecto MAUI con `net10.0-android` (y `net10.0-ios` preparado).
-- [ ] Referencias a `shared/PiDF.Cloud` y `shared/PiDF.Labels`.
-- [ ] Pantalla de sesión: entrar, salir, restablecer con código.
-- [ ] Registro del dispositivo con `register_device`.
+- [x] Proyecto MAUI con `net10.0-android` (y `net10.0-ios` preparado).
+- [x] Referencias a `shared/PiDF.Cloud`, `shared/PiDF.Labels` y `shared/PiDF.Pdf`.
+- [x] Pantalla de sesión: entrar, salir, restaurar la sesión al abrir.
 - [x] Selector de PDF y subida a la nube.
-- [ ] Detección y recorte de etiquetas antes de enviar.
-- [ ] Historial con descarga, reenvío y borrado.
-- [ ] Guardar el token de renovación de forma segura (`SecureStorage`).
+- [x] Detección y recorte de etiquetas antes de enviar.
+- [x] Historial con vista previa y borrado.
+- [x] Visor propio con PDFium, sin conexión.
+- [x] Herramientas de página en el visor: girar, extraer, borrar, unir y compartir.
+- [x] Guardar el token de renovación de forma segura (`SecureStorage`).
+- [ ] Restablecer la contraseña con código por correo (pendiente de la clave SMTP).
+- [ ] Buscar texto, anotar y firmar (fases 6–8 del plan, igual que en Windows).
 
 Las notas de todas las funciones y el diseño de la nube están en
-[../docs/nube.md](../docs/nube.md).
+[../docs/funciones.md](../docs/funciones.md) y [../docs/nube.md](../docs/nube.md).
 
 ## Instalar el APK a mano
 
-El APK de Debug usa *Fast Deployment* por omision: las DLL viajan aparte y, si se instala con `adb install`, la app aborta con `No assemblies found in .__override__`. Para instalarlo a mano hay que empaquetarlas:
+`build/build-android.ps1` ya empaqueta los ensamblados dentro del APK. Si lo
+compilas a mano, no olvides `-p:EmbedAssembliesIntoApk=true`: con el
+*Fast Deployment* (el valor por omisión en Debug) las DLL viajan aparte y, al
+instalarlo con `adb install`, la app aborta con
+`No assemblies found in .__override__`.
 
-```powershell
-dotnet build -c Debug -p:EmbedAssembliesIntoApk=true
-adb install -r bin/Debug/net10.0-android/es.pidf.mobile-Signed.apk
-```n
 
 
 
