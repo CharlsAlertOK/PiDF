@@ -183,6 +183,11 @@
                   ToolTip="Guardar cada página como un PDF suelto" />
           <Button Margin="6,0,0,0"
                   Padding="10,4"
+                  Command="{Binding ExportPageToPngCommand}"
+                  Content="PNG…"
+                  ToolTip="Guardar la página actual como imagen PNG" />
+          <Button Margin="6,0,0,0"
+                  Padding="10,4"
                   Command="{Binding DeletePageCommand}"
                   Content="Eliminar" 
                   ToolTip="Eliminar la página actual" />

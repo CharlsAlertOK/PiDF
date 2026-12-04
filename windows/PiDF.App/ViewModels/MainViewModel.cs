@@ -691,6 +691,56 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         return Task.CompletedTask;
     }
 
+    /// <summary>Guarda la página actual como imagen PNG a 150 ppp.</summary>
+    [RelayCommand]
+    private Task ExportPageToPng()
+    {
+        var content = _content;
+        if (content is null)
+        {
+            return Task.CompletedTask;
+        }
+
+        var dialog = new Microsoft.Win32.SaveFileDialog
+        {
+            Title = "Guardar la página como imagen",
+            Filter = "Imagen PNG (*.png)|*.png",
+            FileName = $"{Path.GetFileNameWithoutExtension(DocumentName)}-pagina-{CurrentPage:000}.png",
+            AddExtension = true,
+            DefaultExt = ".png",
+        };
+
+        if (dialog.ShowDialog() != true)
+        {
+            return Task.CompletedTask;
+        }
+
+        try
+        {
+            const int dpi = 150;
+            using var documento = PdfiumDocument.Load(content, _password);
+            using var pagina = documento.LoadPage(CurrentPage - 1);
+
+            var ancho = Math.Max(1, (int)Math.Round(pagina.Width * dpi / 72.0));
+            var alto = Math.Max(1, (int)Math.Round(pagina.Height * dpi / 72.0));
+
+            var buffer = new byte[ancho * alto * 4];
+            pagina.RenderPage(buffer, ancho, alto, ancho * 4);
+
+            using var memoria = new MemoryStream();
+            PiDF.Core.Imaging.PngWriter.WriteFromBgra(memoria, buffer, ancho, alto, ancho * 4);
+            File.WriteAllBytes(dialog.FileName, memoria.ToArray());
+
+            StatusText = $"Página {CurrentPage} guardada como imagen ({ancho}×{alto} px).";
+        }
+        catch (Exception exception) when (exception is IOException or InvalidOperationException or PdfiumException)
+        {
+            StatusText = $"No se pudo exportar la imagen: {exception.Message}";
+        }
+
+        return Task.CompletedTask;
+    }
+
     private async Task ApplyEditAsync(Func<byte[], byte[]> transform, string status, int? keepPage = null)
     {
         var session = Session;
