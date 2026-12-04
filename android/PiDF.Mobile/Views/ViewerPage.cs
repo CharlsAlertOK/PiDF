@@ -62,6 +62,7 @@ public sealed class ViewerPage : ContentPage
         var barra = new HorizontalStackLayout { Spacing = 8 };
         barra.Add(ToolButton("Girar", (_, _) => Apply("Girando…", () => PdfPageOperations.Rotate(_contenido, _paginaActual, 1))));
         barra.Add(ToolButton("Extraer", async (_, _) => await ExtractAsync()));
+        barra.Add(ToolButton("Dividir", async (_, _) => await SplitAsync()));
         barra.Add(ToolButton("Borrar", async (_, _) => await DeleteAsync()));
         barra.Add(ToolButton("Unir", async (_, _) => await MergeAsync()));
         barra.Add(ToolButton("Compartir", async (_, _) => await ShareAsync(_contenido, _nombre)));
@@ -139,9 +140,52 @@ public sealed class ViewerPage : ContentPage
         }
     }
 
-    private async Task DeleteAsync()
+    /// <summary>Parte el documento en un PDF por página y los comparte para guardarlos.</summary>
+    private async Task SplitAsync()
     {
-        if (_totalPaginas <= 1)
+        if (_totalPaginas < 2)
+        {
+            _estado.Text = "El documento ya tiene una sola página.";
+            return;
+        }
+
+        try
+        {
+            _estado.Text = "Dividiendo…";
+            await Task.Yield();
+
+            var carpeta = Path.Combine(FileSystem.CacheDirectory, "partes");
+            Directory.CreateDirectory(carpeta);
+
+            var baseNombre = Path.GetFileNameWithoutExtension(_nombre);
+            var archivos = new List<ShareFile>(_totalPaginas);
+
+            for (var i = 0; i < _totalPaginas; i++)
+            {
+                var parte = PdfPageOperations.Extract(_contenido, [i]);
+                var ruta = Path.Combine(carpeta, $"{baseNombre}-pagina{i + 1:00}.pdf");
+                await File.WriteAllBytesAsync(ruta, parte);
+                archivos.Add(new ShareFile(ruta));
+            }
+
+            await Share.Default.RequestAsync(new ShareMultipleFilesRequest
+            {
+                Title = baseNombre,
+                Files = archivos,
+            });
+
+            _estado.Text = string.Create(
+                CultureInfo.CurrentCulture,
+                $"{archivos.Count} archivos listos para guardar o enviar.");
+        }
+        catch (Exception exception)
+        {
+            _estado.Text = $"No se pudo dividir: {exception.Message}";
+        }
+    }
+
+    private async Task DeleteAsync()
+    {        if (_totalPaginas <= 1)
         {
             _estado.Text = "Un documento no puede quedarse sin páginas.";
             return;

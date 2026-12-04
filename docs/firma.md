@@ -196,3 +196,6 @@ Get-AuthenticodeSignature windows/PiDF.App/bin/Release/net10.0-windows/PiDF.exe 
 | Aviso de SmartScreen al instalar | Sí | No (tras algo de reputación) |
 | «Editor: desconocido» en Propiedades | Sí | No, aparece el nombre del proyecto |
 | Sirve para distribuir | No | Sí |
+
+> **Solicitud enviada** a SignPath Foundation el 4 de diciembre de 2026 (formulario /apply, proyecto PiDF). Pendiente de respuesta; no hay que hacer nada más hasta que llegue el correo de aprobación.
+
