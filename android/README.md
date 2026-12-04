@@ -75,3 +75,12 @@ android/
 
 Las notas de todas las funciones y el diseño de la nube están en
 [../docs/nube.md](../docs/nube.md).
+
+## Instalar el APK a mano
+
+El APK de Debug usa *Fast Deployment* por omision: las DLL viajan aparte y, si se instala con `adb install`, la app aborta con `No assemblies found in .__override__`. Para instalarlo a mano hay que empaquetarlas:
+
+```powershell
+dotnet build -c Debug -p:EmbedAssembliesIntoApk=true
+adb install -r bin/Debug/net10.0-android/es.pidf.mobile-Signed.apk
+```n
