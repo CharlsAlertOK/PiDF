@@ -86,3 +86,4 @@ adb install -r bin/Debug/net10.0-android/es.pidf.mobile-Signed.apk
 ```n
 
 
+

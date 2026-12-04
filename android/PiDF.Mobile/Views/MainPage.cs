@@ -22,6 +22,7 @@ public sealed class MainPage : ContentPage
     private readonly Picker _impresoras = new() { Title = "Impresora", TextColor = Colors.White };
     private readonly Switch _esEtiqueta = new() { IsToggled = true, OnColor = Color.FromArgb("#4CD137") };
     private readonly Button _enviar = new() { Text = "Elegir PDF y enviar", IsVisible = false, BackgroundColor = Color.FromArgb("#4CD137"), TextColor = Colors.Black };
+    private readonly Button _ver = new() { Text = "Abrir y ver un PDF", IsVisible = false, BackgroundColor = Color.FromArgb("#1B2128"), TextColor = Colors.White };
     private readonly Button _salir = new() { Text = "Salir", IsVisible = false, BackgroundColor = Color.FromArgb("#1B2128"), TextColor = Colors.White };
     private readonly Button _actualizar = new() { Text = "Actualizar historial", IsVisible = false, BackgroundColor = Color.FromArgb("#1B2128"), TextColor = Colors.White };
     private readonly VerticalStackLayout _historial = new() { Spacing = 8 };
@@ -37,6 +38,7 @@ public sealed class MainPage : ContentPage
         entrar.Clicked += async (_, _) => await EntrarAsync();
 
         _enviar.Clicked += async (_, _) => await EnviarAsync();
+        _ver.Clicked += async (_, _) => await VerDocumentoAsync();
         _salir.Clicked += async (_, _) => await SalirAsync();
         _actualizar.Clicked += async (_, _) => await RefrescarHistorialAsync();
 
@@ -74,6 +76,7 @@ public sealed class MainPage : ContentPage
                         },
                     },
                     _enviar,
+                    _ver,
                     _salir,
                     new Label { Text = "Historial", FontSize = 18, TextColor = Colors.White },
                     _actualizar,
@@ -179,6 +182,7 @@ public sealed class MainPage : ContentPage
         }
 
         _enviar.IsVisible = true;
+        _ver.IsVisible = true;
         _salir.IsVisible = true;
         _actualizar.IsVisible = true;
         _correo.IsVisible = false;
@@ -392,6 +396,34 @@ public sealed class MainPage : ContentPage
         catch (Exception exception)
         {
             _estado.Text = $"No se pudo enviar: {exception.Message}";
+        }
+    }
+
+    /// <summary>Abre un PDF del teléfono en el visor propio, sin enviarlo a ninguna parte.</summary>
+    private async Task VerDocumentoAsync()
+    {
+        try
+        {
+            var archivo = await FilePicker.Default.PickAsync(new PickOptions
+            {
+                PickerTitle = "Elige el PDF para verlo",
+                FileTypes = FilePickerFileType.Pdf,
+            });
+
+            if (archivo is null)
+            {
+                return;
+            }
+
+            using var original = await archivo.OpenReadAsync();
+            using var memoria = new MemoryStream();
+            await original.CopyToAsync(memoria);
+
+            await Navigation.PushAsync(new ViewerPage(archivo.FileName, memoria.ToArray()));
+        }
+        catch (Exception exception)
+        {
+            _estado.Text = $"No se pudo abrir: {exception.Message}";
         }
     }
 
