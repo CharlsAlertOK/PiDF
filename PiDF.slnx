@@ -1,5 +1,6 @@
-<Solution>
+﻿<Solution>
   <Folder Name="/shared/">
+    <Project Path="shared/PiDF.Annotations/PiDF.Annotations.csproj" />
     <Project Path="shared/PiDF.Cloud/PiDF.Cloud.csproj" />
     <Project Path="shared/PiDF.Core/PiDF.Core.csproj" />
     <Project Path="shared/PiDF.Labels/PiDF.Labels.csproj" />
@@ -15,3 +16,4 @@
     <Project Path="tests/PiDF.Tests/PiDF.Tests.csproj" />
   </Folder>
 </Solution>
+
