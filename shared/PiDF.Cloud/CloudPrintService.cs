@@ -38,6 +38,34 @@ public sealed record CloudMember(Guid UserId, string Email, string Role, bool Is
 /// <summary>Cuenta a la que pertenece el usuario: la suya o una que le han compartido.</summary>
 public sealed record CloudAccountInfo(Guid Id, string Name, string Role, bool IsMine, int PrinterCount);
 
+/// <summary>Licencia del servicio en la nube. Sin licencia, el plan es gratuito.</summary>
+public sealed record CloudLicense(string Plan, string Status, DateTimeOffset? ValidUntil, int Seats)
+{
+    public static CloudLicense Free { get; } = new("free", "active", null, 0);
+
+    public bool IsPremium =>
+        string.Equals(Plan, "pro", StringComparison.Ordinal) &&
+        string.Equals(Status, "active", StringComparison.Ordinal) &&
+        (ValidUntil is null || ValidUntil > DateTimeOffset.UtcNow);
+
+    public string Summary
+    {
+        get
+        {
+            if (!IsPremium)
+            {
+                return string.Equals(Status, "active", StringComparison.Ordinal)
+                    ? "Plan gratuito · activa la nube en la web de πDF"
+                    : $"Plan gratuito · la licencia está {Status}";
+            }
+
+            return ValidUntil is null
+                ? "Plan con licencia · sin caducidad"
+                : $"Plan con licencia · hasta el {ValidUntil.Value.ToLocalTime():d}";
+        }
+    }
+}
+
 /// <summary>Opciones de un envío a imprimir.</summary>
 public sealed class SendToPrinterOptions
 {
@@ -78,6 +106,40 @@ public sealed class CloudPrintService
     }
 
     public Guid AccountId { get; }
+
+    // --- Licencia -------------------------------------------------------------
+
+    /// <summary>
+    /// Plan del servicio en la nube de esta cuenta. El servidor es quien manda: si
+    /// devuelve gratuito, la nube rechaza los envíos y el uso compartido aunque esta
+    /// copia del programa esté modificada.
+    /// </summary>
+    public async Task<CloudLicense> GetLicenseAsync(CancellationToken cancellationToken)
+    {
+        var rows = await _client.RpcAsync("my_license", null, cancellationToken).ConfigureAwait(false);
+
+        if (rows.ValueKind != JsonValueKind.Array || rows.GetArrayLength() == 0)
+        {
+            return CloudLicense.Free;
+        }
+
+        var row = rows[0];
+        var plan = ReadString(row, "plan") ?? "free";
+        var status = ReadString(row, "status") ?? "active";
+        var seats = row.TryGetProperty("seats", out var seatsValue) && seatsValue.TryGetInt32(out var numero)
+            ? numero
+            : 0;
+
+        DateTimeOffset? until = null;
+        if (row.TryGetProperty("valid_until", out var untilValue) &&
+            untilValue.ValueKind == JsonValueKind.String &&
+            untilValue.TryGetDateTimeOffset(out var fecha))
+        {
+            until = fecha;
+        }
+
+        return new CloudLicense(plan, status, until, seats);
+    }
 
     // --- Personas -------------------------------------------------------------
 
