@@ -1,7 +1,7 @@
-using PiDF.Pdfium.Interop;
+﻿using PiDF.Pdfium.Interop;
 namespace PiDF.Pdfium;
 
-/// <summary>Página cargada del motor. Se usa para consultar tamaño y renderizar regiones.</summary>
+/// <summary>PÃ¡gina cargada del motor. Se usa para consultar tamaÃ±o y renderizar regiones.</summary>
 public sealed unsafe class PdfiumPage : IDisposable
 {
     private nint _page;
@@ -34,7 +34,7 @@ public sealed unsafe class PdfiumPage : IDisposable
         }
     }
 
-    /// <summary>Define la caja de medios (tamaño y origen de la página).</summary>
+    /// <summary>Define la caja de medios (tamaÃ±o y origen de la pÃ¡gina).</summary>
     public void SetMediaBox(double left, double bottom, double right, double top)
     {
         ObjectDisposedException.ThrowIf(_disposed != 0, this);
@@ -52,14 +52,14 @@ public sealed unsafe class PdfiumPage : IDisposable
         PdfiumNative.FPDFPage_SetCropBox(_page, (float)left, (float)bottom, (float)right, (float)top);
     }
 
-    /// <summary>Rotación de la página en cuartos de vuelta (0 a 3).</summary>
+    /// <summary>RotaciÃ³n de la pÃ¡gina en cuartos de vuelta (0 a 3).</summary>
     public int Rotation
     {
         get => PdfiumNative.FPDFPage_GetRotation(_page);
         set => PdfiumNative.FPDFPage_SetRotation(_page, value % 4);
     }
 
-    /// <summary>Identificador nativo de la página. Solo para la capa de interop.</summary>
+    /// <summary>Identificador nativo de la pÃ¡gina. Solo para la capa de interop.</summary>
     internal nint Handle
     {
         get
@@ -69,12 +69,12 @@ public sealed unsafe class PdfiumPage : IDisposable
         }
     }
 
-    /// <summary>Abre la capa de texto de esta página para extraer su contenido.</summary>
+    /// <summary>Abre la capa de texto de esta pÃ¡gina para extraer su contenido.</summary>
     public PdfTextPage OpenText() => PdfTextPage.Open(this);
 
     /// <summary>
-    /// Aplica una transformación afín a todo el contenido de la página (objetos y anotaciones).
-    /// Es la base para reescalar una página sin rasterizarla.
+    /// Aplica una transformaciÃ³n afÃ­n a todo el contenido de la pÃ¡gina (objetos y anotaciones).
+    /// Es la base para reescalar una pÃ¡gina sin rasterizarla.
     /// </summary>
     public void TransformContent(double a, double b, double c, double d, double e, double f)
     {
@@ -94,9 +94,9 @@ public sealed unsafe class PdfiumPage : IDisposable
     }
 
     /// <summary>
-    /// Transforma también las anotaciones. Debe llamarse por separado porque
+    /// Transforma tambiÃ©n las anotaciones. Debe llamarse por separado porque
     /// <c>FPDFPage_TransformAnnots</c> provoca un fallo interno de PDFium en algunas
-    /// páginas sin anotaciones (comprobado con la versión 160.0.8193).
+    /// pÃ¡ginas sin anotaciones (comprobado con la versiÃ³n 160.0.8193).
     /// </summary>
     public void TransformAnnotations(double a, double b, double c, double d, double e, double f)
     {
@@ -105,7 +105,7 @@ public sealed unsafe class PdfiumPage : IDisposable
     }
 
     /// <summary>
-    /// Renderiza la página completa en un búfer BGRA de 32 bits ya asignado por el llamador.
+    /// Renderiza la pÃ¡gina completa en un bÃºfer BGRA de 32 bits ya asignado por el llamador.
     /// </summary>
     public void RenderPage(
         void* destination,
@@ -130,19 +130,19 @@ public sealed unsafe class PdfiumPage : IDisposable
     }
 
     /// <summary>
-    /// Renderiza una región (tesela) de la página.
+    /// Renderiza una regiÃ³n (tesela) de la pÃ¡gina.
     /// </summary>
-    /// <param name="destination">Búfer BGRA de destino.</param>
-    /// <param name="tileWidth">Ancho del búfer en píxeles.</param>
-    /// <param name="tileHeight">Alto del búfer en píxeles.</param>
-    /// <param name="stride">Bytes por fila del búfer.</param>
+    /// <param name="destination">BÃºfer BGRA de destino.</param>
+    /// <param name="tileWidth">Ancho del bÃºfer en pÃ­xeles.</param>
+    /// <param name="tileHeight">Alto del bÃºfer en pÃ­xeles.</param>
+    /// <param name="stride">Bytes por fila del bÃºfer.</param>
     /// <param name="pageDeviceWidth">
-    /// Ancho de la página completa a la escala deseada. Debe ser el mismo para todas las teselas
-    /// de una misma vista; de lo contrario aparecerán costuras de un píxel.
+    /// Ancho de la pÃ¡gina completa a la escala deseada. Debe ser el mismo para todas las teselas
+    /// de una misma vista; de lo contrario aparecerÃ¡n costuras de un pÃ­xel.
     /// </param>
-    /// <param name="pageDeviceHeight">Alto de la página completa a la escala deseada.</param>
-    /// <param name="tileX">Coordenada X de la tesela dentro de la página en píxeles de dispositivo.</param>
-    /// <param name="tileY">Coordenada Y de la tesela dentro de la página en píxeles de dispositivo.</param>
+    /// <param name="pageDeviceHeight">Alto de la pÃ¡gina completa a la escala deseada.</param>
+    /// <param name="tileX">Coordenada X de la tesela dentro de la pÃ¡gina en pÃ­xeles de dispositivo.</param>
+    /// <param name="tileY">Coordenada Y de la tesela dentro de la pÃ¡gina en pÃ­xeles de dispositivo.</param>
     public void RenderTile(
         void* destination,
         int tileWidth,
@@ -168,12 +168,12 @@ public sealed unsafe class PdfiumPage : IDisposable
 
         if (stride < tileWidth * 4)
         {
-            throw new ArgumentOutOfRangeException(nameof(stride), "El paso debe cubrir al menos un píxel BGRA por columna.");
+            throw new ArgumentOutOfRangeException(nameof(stride), "El paso debe cubrir al menos un pÃ­xel BGRA por columna.");
         }
 
         if (pageDeviceWidth <= 0 || pageDeviceHeight <= 0)
         {
-            throw new ArgumentOutOfRangeException(nameof(pageDeviceWidth), "El tamaño de página debe ser positivo.");
+            throw new ArgumentOutOfRangeException(nameof(pageDeviceWidth), "El tamaÃ±o de pÃ¡gina debe ser positivo.");
         }
 
         var bitmap = PdfiumNative.FPDFBitmap_CreateEx(
@@ -193,8 +193,8 @@ public sealed unsafe class PdfiumPage : IDisposable
             // Fondo blanco opaco: PDFium no pinta el papel.
             PdfiumNative.FPDFBitmap_FillRect(bitmap, 0, 0, tileWidth, tileHeight, 0xFFFFFFFF);
 
-            // PDFium entrega el espacio de página con el origen arriba a la izquierda,
-            // así que la matriz solo escala y desplaza la tesela.
+            // PDFium entrega el espacio de pÃ¡gina con el origen arriba a la izquierda,
+            // asÃ­ que la matriz solo escala y desplaza la tesela.
             var scaleX = pageDeviceWidth / Width;
             var scaleY = pageDeviceHeight / Height;
 
@@ -257,8 +257,8 @@ public sealed unsafe class PdfiumPage : IDisposable
     }
 
     /// <summary>
-    /// Renderiza la página completa en escala de grises (1 byte por píxel).
-    /// Es el formato que usa el análisis de contenido (detección de etiquetas).
+    /// Renderiza la pÃ¡gina completa en escala de grises (1 byte por pÃ­xel).
+    /// Es el formato que usa el anÃ¡lisis de contenido (detecciÃ³n de etiquetas).
     /// </summary>
     public void RenderGray(Span<byte> destination, int pixelWidth, int pixelHeight, int stride)
     {
@@ -268,12 +268,12 @@ public sealed unsafe class PdfiumPage : IDisposable
 
         if (stride < pixelWidth)
         {
-            throw new ArgumentOutOfRangeException(nameof(stride), "El paso debe cubrir al menos un píxel por columna.");
+            throw new ArgumentOutOfRangeException(nameof(stride), "El paso debe cubrir al menos un pÃ­xel por columna.");
         }
 
         if (destination.Length < (long)stride * pixelHeight)
         {
-            throw new ArgumentException("El búfer es más pequeño de lo que indican las dimensiones.", nameof(destination));
+            throw new ArgumentException("El bÃºfer es mÃ¡s pequeÃ±o de lo que indican las dimensiones.", nameof(destination));
         }
 
         fixed (byte* pointer = destination)
@@ -326,6 +326,82 @@ public sealed unsafe class PdfiumPage : IDisposable
         }
     }
 
+    // --- Anotaciones ----------------------------------------------------------
+
+    /// <summary>CuÃ¡ntas anotaciones tiene la pÃ¡gina.</summary>
+    public int AnnotationCount => PdfiumNative.FPDFPage_GetAnnotCount(_page);
+
+    /// <summary>Tipos de PDFium de las anotaciones de la pÃ¡gina, para comprobar quÃ© hay.</summary>
+    public IReadOnlyList<int> GetAnnotationSubtypes()
+    {
+        var total = AnnotationCount;
+        var tipos = new List<int>(total);
+        for (var i = 0; i < total; i++)
+        {
+            var annot = PdfiumNative.FPDFPage_GetAnnot(_page, i);
+            if (annot != 0)
+            {
+                tipos.Add(PdfiumNative.FPDFAnnot_GetSubtype(annot));
+            }
+        }
+
+        return tipos;
+    }
+
+    /// <summary>
+    /// Escribe una anotaciÃ³n real en la pÃ¡gina: la verÃ¡ cualquier lector de PDF y se
+    /// guarda dentro del archivo al guardarlo.
+    /// </summary>
+    public bool AddAnnotation(PdfAnnotSpec spec)
+    {
+        var subtipo = PdfAnnotSpec.SubtypeToPdfium(spec.Subtype);
+        if (subtipo < 0)
+        {
+            return false;
+        }
+
+        var annot = PdfiumNative.FPDFPage_CreateAnnot(_page, subtipo);
+        if (annot == 0)
+        {
+            return false;
+        }
+
+        var rect = new FsRectF
+        {
+            Left = (float)spec.Left,
+            Top = (float)spec.Top,
+            Right = (float)spec.Right,
+            Bottom = (float)spec.Bottom,
+        };
+
+        _ = PdfiumNative.FPDFAnnot_SetRect(annot, &rect);
+        _ = PdfiumNative.FPDFAnnot_SetColor(annot, PdfiumNative.AnnotColor, spec.Red, spec.Green, spec.Blue, spec.Alpha);
+
+        if (spec.Ink is { Count: > 0 } trazo)
+        {
+            var puntos = new FsPointF[trazo.Count];
+            for (var i = 0; i < trazo.Count; i++)
+            {
+                puntos[i] = new FsPointF { X = (float)trazo[i].X, Y = (float)trazo[i].Y };
+            }
+
+            fixed (FsPointF* puntero = puntos)
+            {
+                _ = PdfiumNative.FPDFAnnot_AddInkStroke(annot, puntero, (nuint)puntos.Length);
+            }
+        }
+
+        if (!string.IsNullOrWhiteSpace(spec.Contents))
+        {
+            fixed (char* texto = spec.Contents)
+            {
+                _ = PdfiumNative.FPDFAnnot_SetStringValue(annot, "Contents", (nint)texto);
+            }
+        }
+
+        return true;
+    }
+
     public void Dispose()
     {
         if (Interlocked.Exchange(ref _disposed, 1) != 0)
@@ -340,3 +416,4 @@ public sealed unsafe class PdfiumPage : IDisposable
         }
     }
 }
+

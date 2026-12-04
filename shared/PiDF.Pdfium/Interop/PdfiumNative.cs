@@ -1,10 +1,10 @@
-using System.Runtime.CompilerServices;
+﻿using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
 namespace PiDF.Pdfium.Interop;
 
 /// <summary>
-/// Enlaces directos a la API C pública de PDFium (BSD-3-Clause).
+/// Enlaces directos a la API C pÃºblica de PDFium (BSD-3-Clause).
 /// Solo se declaran las funciones que el proyecto usa realmente.
 /// </summary>
 internal static unsafe partial class PdfiumNative
@@ -24,7 +24,7 @@ internal static unsafe partial class PdfiumNative
     internal const int FPDF_ERR_SUCCESS = 0;
     internal const int FPDF_ERR_PASSWORD = 4;
 
-    /// <summary>Opciones de búsqueda de texto de PDFium.</summary>
+    /// <summary>Opciones de bÃºsqueda de texto de PDFium.</summary>
     internal const uint FPDF_MATCHCASE = 0x01;
 
     internal const uint FPDF_MATCHWHOLEWORD = 0x02;
@@ -72,7 +72,7 @@ internal static unsafe partial class PdfiumNative
     [return: MarshalAs(UnmanagedType.Bool)]
     internal static partial bool FPDF_SaveAsCopy(nint document, nint fileWrite, uint flags);
 
-    // --- Páginas -----------------------------------------------------------------
+    // --- PÃ¡ginas -----------------------------------------------------------------
 
     [LibraryImport(Library)]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -149,6 +149,57 @@ internal static unsafe partial class PdfiumNative
         double d,
         double e,
         double f);
+
+    // --- Anotaciones ----------------------------------------------------------
+
+    internal const int AnnotColor = 0;
+
+    [LibraryImport(Library)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial int FPDFPage_GetAnnotCount(nint page);
+
+    [LibraryImport(Library)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial nint FPDFPage_GetAnnot(nint page, int index);
+
+    [LibraryImport(Library)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial nint FPDFPage_CreateAnnot(nint page, int subtype);
+
+    [LibraryImport(Library)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool FPDFPage_RemoveAnnot(nint page, int index);
+
+    [LibraryImport(Library)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial int FPDFAnnot_GetSubtype(nint annot);
+
+    [LibraryImport(Library)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static unsafe partial bool FPDFAnnot_SetRect(nint annot, FsRectF* rect);
+
+    [LibraryImport(Library)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static unsafe partial bool FPDFAnnot_GetRect(nint annot, FsRectF* rect);
+
+    [LibraryImport(Library)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool FPDFAnnot_SetColor(nint annot, int colorType, uint red, uint green, uint blue, uint alpha);
+
+    [LibraryImport(Library)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool FPDFAnnot_SetStringValue(nint annot, [MarshalAs(UnmanagedType.LPStr)] string key, nint value);
+
+    [LibraryImport(Library)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static unsafe partial bool FPDFAnnot_AddInkStroke(nint annot, FsPointF* points, nuint count);
+
 
     [LibraryImport(Library)]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -300,7 +351,7 @@ internal static unsafe partial class PdfiumNative
         out double top);
 
     /// <summary>
-    /// Convierte una coordenada de la página (origen abajo a la izquierda) a
+    /// Convierte una coordenada de la pÃ¡gina (origen abajo a la izquierda) a
     /// coordenadas de dispositivo (origen arriba a la izquierda).
     /// </summary>
     [LibraryImport(Library)]
@@ -402,3 +453,12 @@ internal struct FsRectF
     public float Right;
     public float Bottom;
 }
+
+/// <summary>Punto de PDFium, para los trazos a mano alzada.</summary>
+[StructLayout(LayoutKind.Sequential)]
+internal struct FsPointF
+{
+    public float X;
+    public float Y;
+}
+
