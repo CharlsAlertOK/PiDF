@@ -28,7 +28,9 @@
     <ProjectReference Include="..\..\shared\PiDF.Pdfium\PiDF.Pdfium.csproj" />
     <ProjectReference Include="..\..\shared\PiDF.Pdf\PiDF.Pdf.csproj" />
     <ProjectReference Include="..\PiDF.Printing\PiDF.Printing.csproj" />
+    <ProjectReference Include="..\..\shared\PiDF.Annotations\PiDF.Annotations.csproj" />
     <ProjectReference Include="..\..\shared\PiDF.Labels\PiDF.Labels.csproj" />
+    <ProjectReference Include="..\..\shared\PiDF.Pdf\PiDF.Pdf.csproj" />
   </ItemGroup>
 
   <ItemGroup>
@@ -37,3 +39,4 @@
   </ItemGroup>
 
 </Project>
+

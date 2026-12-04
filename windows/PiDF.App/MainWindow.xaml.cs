@@ -238,6 +238,27 @@ public partial class MainWindow : Window
         }
     }
 
+    private async void OnPageAnnotationRequested(object? sender, PageSelectionEventArgs e)
+    {
+        var tipo = ViewModel.CurrentAnnotationKind;
+        var alto = ViewModel.GetPageHeightPoints(e.PageIndex);
+
+        if (tipo is null || alto <= 0)
+        {
+            return;
+        }
+
+        // La vista mide desde arriba y el PDF desde abajo: hay que darle la vuelta.
+        var rect = PiDF.Annotations.AnnotationRect.FromPoints(
+            e.X,
+            alto - (e.Y + e.Height),
+            e.X + e.Width,
+            alto - e.Y);
+
+        ViewModel.ClearAnnotationTool();
+        await ViewModel.AddAnnotationAsync(e.PageIndex, tipo.Value, rect, null);
+    }
+
     private void OnWindowSizeChanged(object sender, SizeChangedEventArgs e)
     {
         ViewModel.ViewportWidth = Viewport.ViewportWidth;

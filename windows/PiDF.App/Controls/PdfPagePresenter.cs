@@ -45,6 +45,16 @@ public sealed class PdfPagePresenter : FrameworkElement
         typeof(PdfPagePresenter),
         new FrameworkPropertyMetadata(false, OnSelectionEnabledChanged));
 
+    /// <summary>
+    /// Herramienta de anotación activa (vacío: ninguna). Con una activa, arrastrar sobre
+    /// la página crea la anotación en vez de seleccionar texto.
+    /// </summary>
+    public static readonly DependencyProperty AnnotationToolProperty = DependencyProperty.Register(
+        nameof(AnnotationTool),
+        typeof(string),
+        typeof(PdfPagePresenter),
+        new FrameworkPropertyMetadata(string.Empty));
+
     public static readonly DependencyProperty TextSelectionProperty = DependencyProperty.Register(
         nameof(TextSelection),
         typeof(PdfTextSelection),
@@ -69,6 +79,7 @@ public sealed class PdfPagePresenter : FrameworkElement
     private Point? _dragOrigin;
     private Rect _selection;
     private bool _dragging;
+    private bool _annotating;
     private PdfTextLayout? _layout;
     private Task<PdfTextLayout>? _layoutTask;
     private int _layoutPageIndex = -1;
@@ -100,6 +111,15 @@ public sealed class PdfPagePresenter : FrameworkElement
         get => (bool)GetValue(IsSelectionEnabledProperty);
         set => SetValue(IsSelectionEnabledProperty, value);
     }
+
+    public string AnnotationTool
+    {
+        get => (string)GetValue(AnnotationToolProperty);
+        set => SetValue(AnnotationToolProperty, value);
+    }
+
+    /// <summary>El usuario ha arrastrado con una herramienta de anotación activa.</summary>
+    public event EventHandler<PageSelectionEventArgs>? AnnotationRequested;
 
     /// <summary>Texto seleccionado que debe resaltarse (de cualquier página).</summary>
     public PdfTextSelection? TextSelection
@@ -387,12 +407,13 @@ public sealed class PdfPagePresenter : FrameworkElement
             return;
         }
 
-        if (!IsSelectionEnabled)
+        if (!IsSelectionEnabled && string.IsNullOrEmpty(AnnotationTool))
         {
             SelectText(e);
             return;
         }
 
+        _annotating = !string.IsNullOrEmpty(AnnotationTool);
         _dragOrigin = e.GetPosition(this);
         _selection = new Rect(_dragOrigin.Value, _dragOrigin.Value);
         _dragging = true;
@@ -518,14 +539,23 @@ public sealed class PdfPagePresenter : FrameworkElement
         InvalidateVisual();
 
         var zoom = Zoom <= 0 ? 1 : Zoom;
-        SelectionCompleted?.Invoke(
-            this,
-            new PageSelectionEventArgs(
-                PageIndex,
-                _selection.X / zoom,
-                _selection.Y / zoom,
-                _selection.Width / zoom,
-                _selection.Height / zoom));
+        var seleccion = new PageSelectionEventArgs(
+            PageIndex,
+            _selection.X / zoom,
+            _selection.Y / zoom,
+            _selection.Width / zoom,
+            _selection.Height / zoom);
+
+        if (_annotating)
+        {
+            _annotating = false;
+            _selection = Rect.Empty;
+            InvalidateVisual();
+            AnnotationRequested?.Invoke(this, seleccion);
+            return;
+        }
+
+        SelectionCompleted?.Invoke(this, seleccion);
     }
 
     /// <summary>Quita la zona marcada.</summary>

@@ -183,6 +183,29 @@
                   Background="{DynamicResource CardStrokeColorDefaultBrush}" />
 
           <ToggleButton Padding="10,4"
+                        IsChecked="{Binding IsAnnotationHighlight}"
+                        ToolTip="Arrastra sobre el texto para resaltarlo">
+            <TextBlock Text="Resaltar" />
+          </ToggleButton>
+          <ToggleButton Margin="6,0,0,0"
+                        Padding="10,4"
+                        IsChecked="{Binding IsAnnotationBox}"
+                        ToolTip="Arrastra para dibujar un recuadro">
+            <TextBlock Text="Recuadro" />
+          </ToggleButton>
+          <ToggleButton Margin="6,0,0,0"
+                        Padding="10,4"
+                        IsChecked="{Binding IsAnnotationNote}"
+                        ToolTip="Haz clic para dejar una nota en ese punto">
+            <TextBlock Text="Nota" />
+          </ToggleButton>
+
+          <Border Width="1"
+                  Height="22"
+                  Margin="14,0"
+                  Background="{DynamicResource CardStrokeColorDefaultBrush}" />
+
+          <ToggleButton Padding="10,4"
                         IsChecked="{Binding IsSelectionMode}"
                         ToolTip="Arrastra sobre la hoja para marcar una zona">
             <TextBlock Text="Recortar zona" />
@@ -307,6 +330,8 @@
             <DataTemplate>
               <controls:PdfPagePresenter Margin="0,0,0,16"
                                          HorizontalAlignment="Center"
+                                         AnnotationRequested="OnPageAnnotationRequested"
+                                         AnnotationTool="{Binding DataContext.AnnotationTool, RelativeSource={RelativeSource AncestorType={x:Type Window}}}"
                                          IsSelectionEnabled="{Binding DataContext.IsSelectionMode, RelativeSource={RelativeSource AncestorType={x:Type Window}}}"
                                          PageIndex="{Binding Index}"
                                          SearchHighlights="{Binding DataContext.SearchHighlights, RelativeSource={RelativeSource AncestorType={x:Type Window}}}"

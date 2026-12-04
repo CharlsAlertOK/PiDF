@@ -49,7 +49,7 @@ interfaz, archivos, notificaciones y el binario de PDFium.
 
 | FunciÃ³n | DÃ³nde | Windows | Android | iOS |
 |---|---|---|---|---|
-| Resaltar, subrayar, tachar | `PiDF.Annotations` | **Modelo hecho**, interfaz pendiente | Planificado | Planificado |
+| Resaltar, subrayar, tachar | `PiDF.Annotations` | **Hecho** (arrastrar sobre la página) | Planificado | Planificado |
 | Notas y comentarios con autor y fecha | igual | Planificado | Planificado | Planificado |
 | LÃ¡piz, rectÃ¡ngulo, flecha, texto, sello | igual | Planificado | Planificado | Planificado |
 | Guardar como anotaciones reales del PDF | `FPDFPage_CreateAnnot` | **Hecho** (probado) | Planificado | Planificado |
@@ -239,6 +239,7 @@ Esta es la tabla que hay que mirar al aÃ±adir un sistema operativo nuevo.
 8. Si el sistema lo permite: servidor de impresiÃ³n (solo Windows y Linux lo permiten
    de forma razonable; Android necesitarÃ­a un servicio en primer plano y un plugin de
    impresiÃ³n del fabricante, e iOS no lo permite).
+
 
 
 

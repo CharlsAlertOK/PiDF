@@ -10,7 +10,9 @@ using PiDF.App.Labels;
 using PiDF.App.Rendering;
 using PiDF.App.Settings;
 using PiDF.App.Views;
+using PiDF.Annotations;
 using PiDF.Labels;
+using PiDF.Pdf;
 using PiDF.Pdfium;
 using PiDF.Printing;
 
@@ -377,6 +379,121 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     private Task RotateLeft() => ApplyEditAsync(
         content => PdfPageOperations.Rotate(content, CurrentPage - 1, -1, _password),
         "Página girada a la izquierda.");
+
+    /// <summary>Alto de una página en puntos PDF (para pasar de pantalla a coordenadas del PDF).</summary>
+    public double GetPageHeightPoints(int pageIndex)
+        => Session is not null && pageIndex >= 0 && pageIndex < Session.PageCount
+            ? Session.Pages[pageIndex].Height
+            : 0;
+
+    // --- Herramientas de anotación --------------------------------------------
+
+    [ObservableProperty]
+    private bool _isAnnotationHighlight;
+
+    [ObservableProperty]
+    private bool _isAnnotationBox;
+
+    [ObservableProperty]
+    private bool _isAnnotationNote;
+
+    /// <summary>Herramienta activa para la vista: vacío, <c>Highlight</c>, <c>Square</c> o <c>Note</c>.</summary>
+    public string AnnotationTool => IsAnnotationHighlight
+        ? "Highlight"
+        : IsAnnotationBox
+            ? "Square"
+            : IsAnnotationNote
+                ? "Note"
+                : string.Empty;
+
+    /// <summary>Tipo de anotación activo, o <c>null</c> si no hay ninguno.</summary>
+    public AnnotationKind? CurrentAnnotationKind => IsAnnotationHighlight
+        ? AnnotationKind.Highlight
+        : IsAnnotationBox
+            ? AnnotationKind.Square
+            : IsAnnotationNote
+                ? AnnotationKind.Note
+                : null;
+
+    /// <summary>Apaga todas las herramientas (después de dibujar una anotación).</summary>
+    public void ClearAnnotationTool()
+    {
+        IsAnnotationHighlight = false;
+        IsAnnotationBox = false;
+        IsAnnotationNote = false;
+    }
+
+    partial void OnIsAnnotationHighlightChanged(bool value)
+    {
+        if (value)
+        {
+            IsAnnotationBox = false;
+            IsAnnotationNote = false;
+        }
+
+        NotifyAnnotationTool();
+    }
+
+    partial void OnIsAnnotationBoxChanged(bool value)
+    {
+        if (value)
+        {
+            IsAnnotationHighlight = false;
+            IsAnnotationNote = false;
+        }
+
+        NotifyAnnotationTool();
+    }
+
+    partial void OnIsAnnotationNoteChanged(bool value)
+    {
+        if (value)
+        {
+            IsAnnotationHighlight = false;
+            IsAnnotationBox = false;
+        }
+
+        NotifyAnnotationTool();
+    }
+
+    private void NotifyAnnotationTool()
+    {
+        OnPropertyChanged(nameof(AnnotationTool));
+        OnPropertyChanged(nameof(CurrentAnnotationKind));
+    }
+
+    /// <summary>Añade una anotación a la página indicada (0-based) y marca el documento.</summary>
+    public Task AddAnnotationAsync(int pageIndex, AnnotationKind kind, AnnotationRect rect, string? contents)
+        => ApplyEditAsync(
+            content =>
+            {
+                using var documento = PdfiumDocument.Load(content, _password);
+                AnnotationBridge.Apply(
+                    documento,
+                    [
+                        new Annotation
+                        {
+                            Page = pageIndex,
+                            Kind = kind,
+                            Rect = rect,
+                            Contents = contents,
+                            Color = ColorFor(kind),
+                        },
+                    ]);
+
+                return documento.SaveBytes();
+            },
+            $"{(kind == AnnotationKind.Note ? "Nota" : "Anotación")} añadida en la página {pageIndex + 1}. Guarda para conservarla.",
+            keepPage: pageIndex + 1);
+
+    private static string ColorFor(AnnotationKind kind) => kind switch
+    {
+        AnnotationKind.Highlight => "#FFD400",
+        AnnotationKind.Underline => "#1976D2",
+        AnnotationKind.StrikeOut => "#E53935",
+        AnnotationKind.Note => "#FFB300",
+        _ => "#E53935",
+    };
 
     [RelayCommand]
     private Task RotateRight() => ApplyEditAsync(
