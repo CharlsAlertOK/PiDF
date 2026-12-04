@@ -26,6 +26,7 @@ public sealed class MainPage : ContentPage
     private readonly Button _salir = new() { Text = "Salir", IsVisible = false, BackgroundColor = Color.FromArgb("#1B2128"), TextColor = Colors.White };
     private readonly Button _actualizar = new() { Text = "Actualizar historial", IsVisible = false, BackgroundColor = Color.FromArgb("#1B2128"), TextColor = Colors.White };
     private readonly VerticalStackLayout _historial = new() { Spacing = 8 };
+    private readonly Label _resumenHistorial = new() { FontSize = 12, TextColor = Color.FromArgb("#A7B0BC") };
 
     private SupabaseClient? _cliente;
     private CloudPrintService? _servicio;
@@ -80,6 +81,7 @@ public sealed class MainPage : ContentPage
                     _salir,
                     new Label { Text = "Historial", FontSize = 18, TextColor = Colors.White },
                     _actualizar,
+                    _resumenHistorial,
                     _historial,
                 },
             },
@@ -206,6 +208,21 @@ public sealed class MainPage : ContentPage
         try
         {
             var trabajos = await _servicio.GetHistoryAsync(30, CancellationToken.None);
+
+            var pendientes = 0;
+            foreach (var trabajo in trabajos)
+            {
+                if (trabajo.Status == PrintJobStatus.Pending || trabajo.Status == PrintJobStatus.Claimed || trabajo.Status == PrintJobStatus.Printing)
+                {
+                    pendientes++;
+                }
+            }
+
+            _resumenHistorial.Text = pendientes == 0
+                ? string.Create(CultureInfo.CurrentCulture, $"{trabajos.Count} trabajo(s), ninguno pendiente.")
+                : string.Create(
+                    CultureInfo.CurrentCulture,
+                    $"{pendientes} pendiente(s) de {trabajos.Count}: se imprimirán en cuanto el PC esté encendido con el servidor activo.");
 
             _historial.Clear();
             if (trabajos.Count == 0)
