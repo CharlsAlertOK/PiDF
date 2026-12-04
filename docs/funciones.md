@@ -41,7 +41,7 @@ interfaz, archivos, notificaciones y el binario de PDFium.
 | Zoom, ajuste de ancho, rotación de vista | igual | Hecho | En curso (paginación; falta zoom) | Planificado |
 | Miniaturas de páginas | `PiDF.App` + `PdfiumPage` | Hecho | Planificado | Planificado |
 | Selección de texto, copiar | `PdfTextPage`, `PdfTextLayout` | Hecho | Planificado | Planificado |
-| Buscar en todo el documento | `PdfTextMatch` | Hecho | Planificado | Planificado |
+| Buscar en todo el documento | `PdfTextMatch` | Hecho | Hecho | Planificado |
 | Diseños de página y panel de propiedades | `PiDF.App` | En curso | — | — |
 | Navegación por teclado y lector de pantalla | `PiDF.App` | Planificado (E10) | Planificado | Planificado |
 

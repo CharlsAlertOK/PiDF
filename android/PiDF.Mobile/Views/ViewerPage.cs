@@ -20,6 +20,8 @@ public sealed class ViewerPage : ContentPage
     private int _totalPaginas;
 
     private readonly VerticalStackLayout _paginas = new() { Spacing = 10 };
+    private readonly List<Image> _imagenes = [];
+    private ScrollView? _lienzo;
     private readonly Label _estado = new() { TextColor = Color.FromArgb("#A7B0BC") };
     private readonly Label _posicion = new() { TextColor = Colors.White, VerticalTextAlignment = TextAlignment.Center };
 
@@ -31,7 +33,7 @@ public sealed class ViewerPage : ContentPage
         Title = nombre;
         BackgroundColor = Color.FromArgb("#10141A");
 
-        Content = new ScrollView
+        _lienzo = new ScrollView
         {
             Content = new VerticalStackLayout
             {
@@ -40,6 +42,60 @@ public sealed class ViewerPage : ContentPage
                 Children = { BuildToolbar(), BuildPager(), _estado, _paginas },
             },
         };
+
+        Content = _lienzo;
+    }
+
+    /// <summary>Busca texto en todo el documento y salta a la primera coincidencia.</summary>
+    private async Task SearchAsync()
+    {
+        var consulta = await DisplayPromptAsync("Buscar", "Texto a buscar", "Buscar", "Cancelar", "por ejemplo: devolución");
+        if (string.IsNullOrWhiteSpace(consulta))
+        {
+            return;
+        }
+
+        try
+        {
+            _estado.Text = $"Buscando «{consulta}»…";
+            await Task.Yield();
+
+            IReadOnlyList<PdfSearchHit> coincidencias;
+            using (var documento = PdfiumDocument.Load(_contenido))
+            {
+                coincidencias = documento.Search(consulta);
+            }
+
+            if (coincidencias.Count == 0)
+            {
+                _estado.Text = string.Create(CultureInfo.CurrentCulture, $"Sin resultados para «{consulta}».");
+                return;
+            }
+
+            var paginas = coincidencias.Select(hit => hit.PageIndex).Distinct().OrderBy(i => i).ToList();
+            _estado.Text = string.Create(
+                CultureInfo.CurrentCulture,
+                $"{coincidencias.Count} coincidencia(s) de «{consulta}» en {paginas.Count} página(s).");
+
+            await JumpToPageAsync(paginas[0]);
+        }
+        catch (Exception exception)
+        {
+            _estado.Text = $"No se pudo buscar: {exception.Message}";
+        }
+    }
+
+    /// <summary>Desplaza la vista hasta la página indicada.</summary>
+    private async Task JumpToPageAsync(int pageIndex)
+    {
+        if (_lienzo is null || pageIndex < 0 || pageIndex >= _imagenes.Count)
+        {
+            return;
+        }
+
+        _paginaActual = pageIndex;
+        UpdatePosition();
+        await _lienzo.ScrollToAsync(_imagenes[pageIndex], ScrollToPosition.Start, true);
     }
 
     private static Button ToolButton(string text, EventHandler clicked)
@@ -65,6 +121,7 @@ public sealed class ViewerPage : ContentPage
         barra.Add(ToolButton("Dividir", async (_, _) => await SplitAsync()));
         barra.Add(ToolButton("Borrar", async (_, _) => await DeleteAsync()));
         barra.Add(ToolButton("Unir", async (_, _) => await MergeAsync()));
+        barra.Add(ToolButton("Buscar", async (_, _) => await SearchAsync()));
         barra.Add(ToolButton("Compartir", async (_, _) => await ShareAsync(_contenido, _nombre)));
 
         return new ScrollView
@@ -261,6 +318,7 @@ public sealed class ViewerPage : ContentPage
     private async Task RenderAsync()
     {
         _paginas.Clear();
+        _imagenes.Clear();
         _estado.Text = "Abriendo…";
         await Task.Yield();
 
@@ -297,6 +355,8 @@ public sealed class ViewerPage : ContentPage
                 HorizontalOptions = LayoutOptions.Fill,
                 HeightRequest = alto,
             });
+
+            _imagenes.Add((Image)_paginas.Children[^1]);
 
             // Deja respirar a la interfaz entre página y página.
             await Task.Yield();
