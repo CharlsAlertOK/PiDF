@@ -45,3 +45,7 @@ inicializar licencia), MuPDF/PyMuPDF (AGPL), MuPDF.NET (licencia Artifex
 iText (AGPL), QuestPDF (gratuito solo bajo 1 M USD de ingresos y nunca para el
 sector pÃºblico), Syncfusion/Aspose/IronPDF (de pago o con topes) e ImageSharp 3.x
 (licencia dividida).
+
+## PDFium para Android
+
+Se usa la misma compilación de PDFium (Chromium 8193, licencia BSD-3-Clause) con binarios por arquitectura (libpdfium.so para x86_64 y rm64-v8a), descargados de bblanchon/pdfium-binaries con `build/fetch-pdfium-android.ps1`. Los binarios no se versionan.
