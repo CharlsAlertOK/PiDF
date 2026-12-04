@@ -199,3 +199,6 @@ Get-AuthenticodeSignature windows/PiDF.App/bin/Release/net10.0-windows/PiDF.exe 
 
 > **Solicitud enviada** a SignPath Foundation el 4 de diciembre de 2026 (formulario /apply, proyecto PiDF). Pendiente de respuesta; no hay que hacer nada más hasta que llegue el correo de aprobación.
 
+
+> **Acuse de recibo** de SignPath Foundation el 4 de diciembre de 2026: revisan la solicitud en dias habiles y responden por correo. Mientras llega, las versiones se publican sin firmar.
+

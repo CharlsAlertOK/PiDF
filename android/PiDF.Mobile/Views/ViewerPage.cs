@@ -22,6 +22,7 @@ public sealed class ViewerPage : ContentPage
     private readonly VerticalStackLayout _paginas = new() { Spacing = 10 };
     private readonly List<Image> _imagenes = [];
     private ScrollView? _lienzo;
+    private string? _clave;
     private readonly Label _estado = new() { TextColor = Color.FromArgb("#A7B0BC") };
     private readonly Label _posicion = new() { TextColor = Colors.White, VerticalTextAlignment = TextAlignment.Center };
 
@@ -309,6 +310,31 @@ public sealed class ViewerPage : ContentPage
         {
             await RenderAsync();
         }
+        catch (PdfiumException) when (_clave is null)
+        {
+            var clave = await DisplayPromptAsync(
+                "Documento protegido",
+                "Escribe la contraseña del PDF",
+                "Abrir",
+                "Cancelar",
+                "contraseña");
+
+            if (string.IsNullOrEmpty(clave))
+            {
+                _estado.Text = "Hace falta la contraseña para abrir este documento.";
+                return;
+            }
+
+            _clave = clave;
+            try
+            {
+                await RenderAsync();
+            }
+            catch (Exception exception)
+            {
+                _estado.Text = $"No se pudo abrir «{_nombre}»: {exception.Message}";
+            }
+        }
         catch (Exception exception)
         {
             _estado.Text = $"No se pudo abrir «{_nombre}»: {exception.Message}";
@@ -322,7 +348,7 @@ public sealed class ViewerPage : ContentPage
         _estado.Text = "Abriendo…";
         await Task.Yield();
 
-        using var documento = PdfiumDocument.Load(_contenido);
+        using var documento = PdfiumDocument.Load(_contenido, _clave);
 
         var info = DeviceDisplay.MainDisplayInfo;
         var ancho = (int)Math.Min(AnchoMaximo, info.Width / Math.Max(1, info.Density));
