@@ -32,6 +32,7 @@ internal static class Program
                 "text" => Text(args),
                 "crop" => Crop(args),
                 "merge" => Merge(args),
+                "rotate" => Rotate(args),
                 "split" => Split(args),
                 "extract" => Extract(args),
                 "print" => Print(args),
@@ -439,9 +440,49 @@ internal static class Program
         return 0;
     }
 
-    private static int Merge(string[] args)
+    /// <summary>Gira una página o todas. <c>--degrees 90|180|270</c>; <c>--all</c> para todas.</summary>
+    private static int Rotate(string[] args)
     {
         var positional = CommandLine.Positional(args);
+        if (positional.Count < 2)
+        {
+            return Fail("Uso: pidf rotate <entrada.pdf> <salida.pdf> --degrees 90 [--page N | --all]");
+        }
+
+        var degrees = CommandLine.Integer(args, "--degrees", 90);
+        if (degrees is not (90 or 180 or 270) && degrees is not (-90 or -180 or -270))
+        {
+            return Fail("Los grados tienen que ser 90, 180 o 270.");
+        }
+
+        var turns = degrees / 90;
+        var password = CommandLine.Value(args, "--password");
+        var source = File.ReadAllBytes(positional[0]);
+
+        byte[] result;
+        if (CommandLine.HasFlag(args, "--all"))
+        {
+            result = PdfPageOperations.RotateAll(source, turns, password);
+        }
+        else
+        {
+            var pageNumber = CommandLine.Integer(args, "--page", 1);
+            var total = DocumentTools.CountPages(source, password);
+            if (pageNumber < 1 || pageNumber > total)
+            {
+                return Fail($"La página {pageNumber} no existe; el documento tiene {total}.");
+            }
+
+            result = PdfPageOperations.Rotate(source, pageNumber - 1, turns, password);
+        }
+
+        File.WriteAllBytes(positional[1], result);
+        Console.WriteLine($"Girado {degrees}° y guardado en {positional[1]}.");
+        return 0;
+    }
+
+    private static int Merge(string[] args)
+    {        var positional = CommandLine.Positional(args);
         if (positional.Count < 3)
         {
             return Fail("Uso: pidf merge <salida.pdf> <entrada1.pdf> <entrada2.pdf> ...");
@@ -656,8 +697,9 @@ internal static class Program
         Console.WriteLine();
         Console.WriteLine("  pidf crop <archivo.pdf> <salida.pdf> --rect x,y,ancho,alto [--page N] [--size 4x6]");
         Console.WriteLine();
-        Console.WriteLine("  pidf merge <salida.pdf> <entrada1.pdf> <entrada2.pdf> ...");
-        Console.WriteLine("      Une varios PDF en uno, en el orden indicado.");
+        Console.WriteLine("  pidf rotate <entrada.pdf> <salida.pdf> --degrees 90 [--page N | --all]");
+        Console.WriteLine("      Gira una página (o todas con --all) sin tocar el resto.");
+        Console.WriteLine("  pidf merge <salida.pdf> <entrada1.pdf> <entrada2.pdf> ...");        Console.WriteLine("      Une varios PDF en uno, en el orden indicado.");
         Console.WriteLine("  pidf extract <entrada.pdf> <salida.pdf> --pages 2-4 [--password clave]");
         Console.WriteLine("      Saca un documento nuevo con esas páginas (numeración desde 1).");
         Console.WriteLine("  pidf split <entrada.pdf> --out <carpeta> [--every N] [--password clave]");
