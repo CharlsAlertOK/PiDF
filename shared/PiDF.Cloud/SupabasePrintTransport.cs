@@ -34,6 +34,43 @@ public static class CloudAccounts
 
         return new CloudAccount(accountId, "owner");
     }
+
+    /// <summary>
+    /// Todas las cuentas del usuario: la suya y las que le hayan compartido. La suya va
+    /// primero y con <c>IsMine</c> a true.
+    /// </summary>
+    public static async Task<IReadOnlyList<CloudAccountInfo>> ListAsync(
+        SupabaseClient client,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(client);
+
+        var rows = await client.RpcAsync("list_accounts", null, cancellationToken).ConfigureAwait(false);
+        if (rows.ValueKind != JsonValueKind.Array)
+        {
+            return [];
+        }
+
+        var cuentas = new List<CloudAccountInfo>(rows.GetArrayLength());
+        foreach (var row in rows.EnumerateArray())
+        {
+            if (!row.TryGetProperty("account_id", out var id)
+                || id.ValueKind != JsonValueKind.String
+                || !Guid.TryParse(id.GetString(), out var cuentaId))
+            {
+                continue;
+            }
+
+            cuentas.Add(new CloudAccountInfo(
+                cuentaId,
+                row.TryGetProperty("name", out var nombre) ? nombre.GetString() ?? "Mi cuenta" : "Mi cuenta",
+                row.TryGetProperty("role", out var rol) ? rol.GetString() ?? "member" : "member",
+                row.TryGetProperty("is_mine", out var mia) && mia.ValueKind == JsonValueKind.True,
+                row.TryGetProperty("printer_count", out var cuantas) && cuantas.TryGetInt32(out var numero) ? numero : 0));
+        }
+
+        return cuentas;
+    }
 }
 
 /// <summary>Impresora que este equipo ofrece a la cuenta.</summary>

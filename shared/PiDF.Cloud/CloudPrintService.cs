@@ -22,6 +22,22 @@ public sealed record CloudPrinter(
     bool IsLabelPrinter,
     string? LabelSize);
 
+/// <summary>Persona que forma parte de la cuenta.</summary>
+public sealed record CloudMember(Guid UserId, string Email, string Role, bool IsMe)
+{
+    public bool IsOwner => string.Equals(Role, "owner", StringComparison.Ordinal);
+
+    public string RoleText => Role switch
+    {
+        "owner" => "dueño",
+        "admin" => "administrador",
+        _ => "miembro",
+    };
+}
+
+/// <summary>Cuenta a la que pertenece el usuario: la suya o una que le han compartido.</summary>
+public sealed record CloudAccountInfo(Guid Id, string Name, string Role, bool IsMine, int PrinterCount);
+
 /// <summary>Opciones de un envío a imprimir.</summary>
 public sealed class SendToPrinterOptions
 {
@@ -62,6 +78,82 @@ public sealed class CloudPrintService
     }
 
     public Guid AccountId { get; }
+
+    // --- Personas -------------------------------------------------------------
+
+    /// <summary>Miembros de la cuenta con su correo y su rol.</summary>
+    public async Task<IReadOnlyList<CloudMember>> GetMembersAsync(CancellationToken cancellationToken)
+    {
+        var rows = await _client.RpcAsync("list_members", null, cancellationToken).ConfigureAwait(false);
+        if (rows.ValueKind != JsonValueKind.Array)
+        {
+            return [];
+        }
+
+        var miembros = new List<CloudMember>(rows.GetArrayLength());
+        foreach (var row in rows.EnumerateArray())
+        {
+            miembros.Add(new CloudMember(
+                ReadGuid(row, "user_id"),
+                ReadString(row, "email") ?? "desconocido",
+                ReadString(row, "role") ?? "member",
+                row.TryGetProperty("is_me", out var yo) && yo.ValueKind == JsonValueKind.True));
+        }
+
+        return miembros;
+    }
+
+    /// <summary>
+    /// Invita por correo. Devuelve <c>member</c> si la persona ya tiene cuenta y entra
+    /// al momento, o <c>pending</c> si tendrá que registrarse con ese correo.
+    /// </summary>
+    public async Task<string> InviteAsync(string email, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(email);
+
+        var resultado = await _client
+            .RpcAsync("invite_member", new { p_email = email.Trim(), p_role = "member" }, cancellationToken)
+            .ConfigureAwait(false);
+
+        return resultado.ValueKind == JsonValueKind.String ? resultado.GetString() ?? "pending" : "pending";
+    }
+
+    /// <summary>Saca a una persona de la cuenta (el dueño no se puede quitar).</summary>
+    public Task RemoveMemberAsync(Guid userId, CancellationToken cancellationToken)
+        => _client.RpcAsync("revoke_member", new { p_user = userId }, cancellationToken);
+
+    /// <summary>Personas con las que está compartida una impresora.</summary>
+    public async Task<IReadOnlyList<Guid>> GetPrinterSharesAsync(Guid printerId, CancellationToken cancellationToken)
+    {
+        var query = string.Create(
+            CultureInfo.InvariantCulture,
+            $"select=user_id&printer_id=eq.{printerId}");
+
+        var rows = await _client.SelectAsync("printer_shares", query, cancellationToken).ConfigureAwait(false);
+        if (rows.ValueKind != JsonValueKind.Array)
+        {
+            return [];
+        }
+
+        var usuarios = new List<Guid>(rows.GetArrayLength());
+        foreach (var row in rows.EnumerateArray())
+        {
+            var id = ReadGuid(row, "user_id");
+            if (id != Guid.Empty)
+            {
+                usuarios.Add(id);
+            }
+        }
+
+        return usuarios;
+    }
+
+    /// <summary>Comparte o deja de compartir una impresora con una persona.</summary>
+    public Task SetPrinterShareAsync(Guid printerId, Guid userId, bool shared, CancellationToken cancellationToken)
+        => _client.RpcAsync(
+            "set_printer_share",
+            new { p_printer = printerId, p_user = userId, p_shared = shared },
+            cancellationToken);
 
     /// <summary>
     /// Sube el documento y crea el trabajo. El archivo se queda en la nube hasta que se

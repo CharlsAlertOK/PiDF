@@ -62,6 +62,69 @@
                   IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBool}}" />
         </StackPanel>
 
+        <StackPanel Margin="0,12,0,0" Visibility="{Binding HasMultipleAccounts, Converter={StaticResource BoolToVisibility}}">
+          <TextBlock Margin="0,0,0,4" Opacity="0.75" Text="Cuenta con la que trabajas" />
+          <ComboBox Height="30"
+                    DisplayMemberPath="Name"
+                    ItemsSource="{Binding Accounts}"
+                    SelectedItem="{Binding SelectedAccount}" />
+        </StackPanel>
+
+        <Separator Margin="0,16" />
+
+        <TextBlock FontSize="16" FontWeight="SemiBold" Text="Personas" />
+        <TextBlock Margin="0,4,0,0"
+                   FontSize="11"
+                   Opacity="0.7"
+                   Text="Con quién compartes tus impresoras. Solo el dueño de la cuenta puede invitar."
+                   TextWrapping="Wrap" />
+        <ItemsControl Margin="0,8,0,0" ItemsSource="{Binding Members}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate>
+              <Grid Margin="0,2">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*" />
+                  <ColumnDefinition Width="Auto" />
+                  <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock VerticalAlignment="Center" Text="{Binding Email}" />
+                <TextBlock Grid.Column="1"
+                           Margin="8,0"
+                           VerticalAlignment="Center"
+                           FontSize="11"
+                           Opacity="0.7"
+                           Text="{Binding RoleText}" />
+                <Button Grid.Column="2"
+                        Padding="10,2"
+                        Command="{Binding DataContext.RemoveMemberCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                        CommandParameter="{Binding}"
+                        Content="Quitar"
+                        Visibility="{Binding CanRemove, Converter={StaticResource BoolToVisibility}}" />
+              </Grid>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <Grid Margin="0,8,0,0">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="Auto" />
+          </Grid.ColumnDefinitions>
+          <TextBox Height="30"
+                   VerticalContentAlignment="Center"
+                   Text="{Binding InviteEmail, UpdateSourceTrigger=PropertyChanged}"
+                   ToolTip="Correo de la persona a invitar" />
+          <Button Grid.Column="1"
+                  Margin="6,0,0,0"
+                  Padding="14,6"
+                  Command="{Binding InviteCommand}"
+                  Content="Invitar" />
+        </Grid>
+        <TextBlock Margin="0,6,0,0"
+                   FontSize="11"
+                   Opacity="0.8"
+                   Text="{Binding MemberStatus}"
+                   TextWrapping="Wrap" />
+
         <Border Margin="0,12,0,0"
                 Padding="10"
                 Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
@@ -116,6 +179,21 @@
               <StackPanel Margin="0,4">
                 <TextBlock Text="{Binding Name}" />
                 <TextBlock FontSize="11" Opacity="0.7" Text="{Binding Detail}" />
+                <ItemsControl Margin="12,2,0,0" ItemsSource="{Binding Shares}">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                      <WrapPanel />
+                    </ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                      <CheckBox Margin="0,0,12,0"
+                                Content="{Binding Email}"
+                                IsChecked="{Binding IsShared}"
+                                ToolTip="Compartir esta impresora con esta persona" />
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
               </StackPanel>
             </DataTemplate>
           </ItemsControl.ItemTemplate>

@@ -30,7 +30,7 @@ public sealed record CloudJobItem(PrintJob Job)
 }
 
 /// <summary>Impresora publicada en la cuenta.</summary>
-public sealed class CloudPrinterItem(CloudPrinter printer)
+public sealed partial class CloudPrinterItem(CloudPrinter printer) : ObservableObject
 {
     public CloudPrinter Printer { get; } = printer;
 
@@ -39,6 +39,59 @@ public sealed class CloudPrinterItem(CloudPrinter printer)
     public string Detail => Printer.IsLabelPrinter
         ? $"Etiquetas{(Printer.LabelSize is { Length: > 0 } size ? $" · {size}" : string.Empty)}"
         : "Documentos";
+
+    /// <summary>Personas con las que se puede compartir (todas menos yo).</summary>
+    public ObservableCollection<PrinterShareItem> Shares { get; } = [];
+
+    /// <summary>Solo el dueño puede repartir sus impresoras.</summary>
+    [ObservableProperty]
+    private bool _canShare;
+}
+
+/// <summary>Casilla de una persona para una impresora concreta.</summary>
+public sealed partial class PrinterShareItem : ObservableObject
+{
+    private bool _cargando;
+
+    public required Guid PrinterId { get; init; }
+
+    public required Guid UserId { get; init; }
+
+    public required string Email { get; init; }
+
+    [ObservableProperty]
+    private bool _isShared;
+
+    /// <summary>Se llama cuando el usuario cambia la casilla (no al cargar).</summary>
+    public Func<PrinterShareItem, bool, Task>? Changed { get; set; }
+
+    partial void OnIsSharedChanged(bool value)
+    {
+        if (_cargando)
+        {
+            return;
+        }
+
+        _ = Changed?.Invoke(this, value);
+    }
+
+    /// <summary>Marca la casilla sin disparar la llamada al servidor.</summary>
+    public void SetSilently(bool value)
+    {
+        _cargando = true;
+        IsShared = value;
+        _cargando = false;
+    }
+}
+
+/// <summary>Persona de la cuenta, lista para mostrar.</summary>
+public sealed record CloudMemberItem(CloudMember Member)
+{
+    public string Email => Member.IsMe ? $"{Member.Email} (tú)" : Member.Email;
+
+    public string RoleText => Member.RoleText;
+
+    public bool CanRemove => !Member.IsMe && !Member.IsOwner;
 }
 
 /// <summary>
@@ -55,6 +108,7 @@ public sealed partial class CloudViewModel : ObservableObject, IDisposable
     private CancellationTokenSource? _serverLoop;
     private string? _resetEmail;
     private bool _resuming;
+    private bool _cargandoCuentas;
 
     public CloudViewModel(AppSettings settings)
     {
@@ -70,6 +124,24 @@ public sealed partial class CloudViewModel : ObservableObject, IDisposable
     public ObservableCollection<CloudJobItem> Jobs { get; } = [];
 
     public ObservableCollection<CloudPrinterItem> Printers { get; } = [];
+
+    /// <summary>Personas de la cuenta.</summary>
+    public ObservableCollection<CloudMemberItem> Members { get; } = [];
+
+    /// <summary>Cuentas a las que puedo enviar: la mía y las que me comparten.</summary>
+    public ObservableCollection<CloudAccountInfo> Accounts { get; } = [];
+
+    [ObservableProperty]
+    private CloudAccountInfo? _selectedAccount;
+
+    [ObservableProperty]
+    private bool _hasMultipleAccounts;
+
+    [ObservableProperty]
+    private string _inviteEmail = string.Empty;
+
+    [ObservableProperty]
+    private string _memberStatus = string.Empty;
 
     /// <summary>
     /// Arrancar πDF con Windows (arranca en la bandeja). Se consulta el registro para que
@@ -228,9 +300,21 @@ public sealed partial class CloudViewModel : ObservableObject, IDisposable
     /// <summary>Enciende el servidor si no lo está (bandeja, arranque automático).</summary>
     public void StartServerIfNeeded()
     {
-        if (!IsServerRunning)
+        if (IsServerRunning)
+        {
+            return;
+        }
+
+        try
         {
             StartServer();
+        }
+        catch (Exception exception)
+        {
+            // Sin la librería de impresión no hay servidor, pero la app sigue viva.
+            ServerText = $"No se pudo arrancar el servidor: {exception.Message}";
+            Status = ServerText;
+            HasProblem = true;
         }
     }
 
@@ -247,9 +331,26 @@ public sealed partial class CloudViewModel : ObservableObject, IDisposable
     {
         var account = await CloudAccounts.EnsureAsync(_client!, cancellationToken);
         var deviceId = await RegisterDeviceAsync(cancellationToken);
+        var cuentas = await CloudAccounts.ListAsync(_client!, cancellationToken);
 
         _transport = new SupabasePrintTransport(_client!, deviceId);
-        _service = new CloudPrintService(_client!, account.Id);
+
+        Accounts.Clear();
+        foreach (var cuenta in cuentas)
+        {
+            Accounts.Add(cuenta);
+        }
+
+        HasMultipleAccounts = Accounts.Count > 1;
+
+        // Se empieza siempre por la cuenta propia; las compartidas se eligen a mano.
+        var propia = Accounts.FirstOrDefault(cuenta => cuenta.IsMine) ?? Accounts.FirstOrDefault();
+
+        _cargandoCuentas = true;
+        SelectedAccount = propia;
+        _cargandoCuentas = false;
+
+        _service = new CloudPrintService(_client!, propia?.Id ?? account.Id);
 
         IsSignedIn = true;
         AccountText = session.Email;
@@ -261,8 +362,24 @@ public sealed partial class CloudViewModel : ObservableObject, IDisposable
         _settings.CloudRefreshToken = session.RefreshToken;
         _settings.Save();
 
-        await PublishPrintersAsync(account.Id, cancellationToken);
+        await PublishPrintersSafelyAsync(propia?.Id ?? account.Id, cancellationToken);
         await RefreshAsync();
+    }
+
+    /// <summary>
+    /// Publica las impresoras del equipo, pero sin que un fallo de la librería de
+    /// impresión (por ejemplo, si el sistema la bloquea) impida usar la nube.
+    /// </summary>
+    private async Task PublishPrintersSafelyAsync(Guid accountId, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await PublishPrintersAsync(accountId, cancellationToken);
+        }
+        catch (Exception exception)
+        {
+            Status = $"Nube lista, pero no se pudieron leer las impresoras: {exception.Message}";
+        }
     }
 
     private void ForgetSession()
@@ -274,6 +391,12 @@ public sealed partial class CloudViewModel : ObservableObject, IDisposable
         AccountText = string.Empty;
         Jobs.Clear();
         Printers.Clear();
+        Members.Clear();
+        Accounts.Clear();
+        HasMultipleAccounts = false;
+        _cargandoCuentas = true;
+        SelectedAccount = null;
+        _cargandoCuentas = false;
         _settings.CloudRefreshToken = null;
         _settings.Save();
     }
@@ -408,11 +531,40 @@ public sealed partial class CloudViewModel : ObservableObject, IDisposable
                 Jobs.Add(new CloudJobItem(job));
             }
 
+            var miembros = await _service.GetMembersAsync(CancellationToken.None);
+            Members.Clear();
+            foreach (var miembro in miembros)
+            {
+                Members.Add(new CloudMemberItem(miembro));
+            }
+
             var printers = await _service.GetPrintersAsync(CancellationToken.None);
             Printers.Clear();
+            var invitados = miembros.Where(m => !m.IsMe).ToList();
+
             foreach (var printer in printers)
             {
-                Printers.Add(new CloudPrinterItem(printer));
+                var item = new CloudPrinterItem(printer) { CanShare = invitados.Count > 0 };
+
+                var compartidas = invitados.Count > 0
+                    ? await _service.GetPrinterSharesAsync(printer.Id, CancellationToken.None)
+                    : [];
+
+                foreach (var invitado in invitados)
+                {
+                    var casilla = new PrinterShareItem
+                    {
+                        PrinterId = printer.Id,
+                        UserId = invitado.UserId,
+                        Email = invitado.Email,
+                    };
+
+                    casilla.SetSilently(compartidas.Contains(invitado.UserId));
+                    casilla.Changed = CambiarComparticionAsync;
+                    item.Shares.Add(casilla);
+                }
+
+                Printers.Add(item);
             }
 
             Status = $"{Jobs.Count} trabajo(s) en el historial.";
@@ -425,6 +577,92 @@ public sealed partial class CloudViewModel : ObservableObject, IDisposable
         {
             IsBusy = false;
         }
+    }
+
+    private async Task CambiarComparticionAsync(PrinterShareItem casilla, bool compartida)
+    {
+        if (_service is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await _service
+                .SetPrinterShareAsync(casilla.PrinterId, casilla.UserId, compartida, CancellationToken.None);
+
+            Status = compartida
+                ? $"Impresora compartida con {casilla.Email}."
+                : $"Ya no se comparte con {casilla.Email}.";
+        }
+        catch (CloudException exception)
+        {
+            casilla.SetSilently(!compartida);
+            Status = $"No se pudo cambiar: {exception.Message}";
+        }
+    }
+
+    [RelayCommand]
+    private async Task InviteAsync()
+    {
+        if (_service is null)
+        {
+            MemberStatus = "Inicia sesión primero.";
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(InviteEmail))
+        {
+            MemberStatus = "Escribe el correo de la persona.";
+            return;
+        }
+
+        try
+        {
+            var resultado = await _service.InviteAsync(InviteEmail, CancellationToken.None);
+            MemberStatus = resultado == "member"
+                ? "Persona añadida a la cuenta."
+                : "Invitación guardada: entrará cuando cree la cuenta con ese correo.";
+
+            InviteEmail = string.Empty;
+            await RefreshAsync();
+        }
+        catch (CloudException exception)
+        {
+            MemberStatus = exception.Message;
+        }
+    }
+
+    [RelayCommand]
+    private async Task RemoveMemberAsync(CloudMemberItem? item)
+    {
+        if (item is null || _service is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await _service.RemoveMemberAsync(item.Member.UserId, CancellationToken.None);
+            MemberStatus = "Persona quitada de la cuenta.";
+            await RefreshAsync();
+        }
+        catch (CloudException exception)
+        {
+            MemberStatus = exception.Message;
+        }
+    }
+
+    partial void OnSelectedAccountChanged(CloudAccountInfo? value)
+    {
+        if (_cargandoCuentas || value is null || _client is null)
+        {
+            return;
+        }
+
+        // Al cambiar de cuenta cambian las impresoras y el historial.
+        _service = new CloudPrintService(_client, value.Id);
+        _ = RefreshAsync();
     }
 
     [RelayCommand]
@@ -505,7 +743,7 @@ public sealed partial class CloudViewModel : ObservableObject, IDisposable
             return;
         }
 
-        StartServer();
+        StartServerIfNeeded();
     }
 
     private void StartServer()

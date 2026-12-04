@@ -127,6 +127,28 @@ Lista de comprobación para Windows, Android, iOS y macOS:
 - [x] `PiDF.Labels`: detección y recorte de etiquetas.
 - [x] `PiDF.Pdfium`: render y texto (PDFium nativo por plataforma).
 
+### Compartir impresoras con otras personas (Fase 2)
+
+| Pieza | Cómo funciona |
+|---|---|
+| Cuenta propia | `ensure_account()` devuelve la cuenta que el usuario **posee**, no la primera en la que esté metido |
+| Invitación | `invite_member(correo)`: si ya tiene cuenta entra al momento; si no, queda pendiente y se aplica sola al registrarse |
+| Personas | `list_members()` con correo y rol; el dueño puede quitar a cualquiera menos a sí mismo |
+| Cuentas | `list_accounts()`: la propia y las que te comparten, con su número de impresoras |
+| Impresoras | **No se comparten solas**: el dueño marca a quién se las da (`set_printer_share`). Quien no está en la lista no la ve |
+| Trabajos | Cada miembro ve solo los suyos; el dueño ve todos |
+| Interfaz | Sección *Personas* en la ventana de nube (invitar, quitar, rol) y una casilla por persona en cada impresora |
+
+Probado con las dos cuentas: **13 comprobaciones correctas** (miembros, roles, cuentas
+compartidas, visibilidad de impresoras antes/después de compartir, prohibición de que el
+invitado cambie permisos y privacidad del historial). Además se comprobó desde la
+interfaz: marcar la casilla de una persona crea la fila en `printer_shares`.
+
+> Ojo con las políticas RLS: una política `for all` **incluye el SELECT**, así que anulaba
+> la restricción de visibilidad. Ahora cada operación (select/insert/update/delete) va
+> por separado, y la comprobación de visibilidad vive en una función `SECURITY DEFINER`
+> para no provocar recursión entre `printers` y `printer_shares`.
+
 ### Windows (hecho)
 
 - [x] Ventana de nube: sesión (se **restaura** al abrir, sin repetir la contraseña),
