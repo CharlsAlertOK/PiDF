@@ -231,6 +231,12 @@
                         ToolTip="Arrastra sobre el texto para tacharlo">
             <TextBlock Text="Tachar" />
           </ToggleButton>
+          <ToggleButton Margin="6,0,0,0"
+                        Padding="10,4"
+                        IsChecked="{Binding IsAnnotationArrow}"
+                        ToolTip="Arrastra desde el inicio hasta el final de la flecha">
+            <TextBlock Text="Flecha" />
+          </ToggleButton>
           <Button Margin="6,0,0,0"
                   Padding="10,4"
                   Command="{Binding StampSignatureCommand}"
