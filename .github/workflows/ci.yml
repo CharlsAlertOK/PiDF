@@ -51,7 +51,7 @@ jobs:
       - name: Publicar (x64)
         run: >
           dotnet publish windows/PiDF.App -c Release -r win-x64 --self-contained true
-          -o artifacts/win-x64 --no-build
+          -o artifacts/win-x64
 
       - name: Publicar (ARM64)
         run: >
