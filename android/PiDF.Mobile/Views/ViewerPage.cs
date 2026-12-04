@@ -123,6 +123,8 @@ public sealed class ViewerPage : ContentPage
         barra.Add(ToolButton("Borrar", async (_, _) => await DeleteAsync()));
         barra.Add(ToolButton("Unir", async (_, _) => await MergeAsync()));
         barra.Add(ToolButton("Buscar", async (_, _) => await SearchAsync()));
+        barra.Add(ToolButton("PNG", async (_, _) => await SharePagePngAsync()));
+        barra.Add(ToolButton("Texto", async (_, _) => await SharePageTextAsync()));
         barra.Add(ToolButton("Compartir", async (_, _) => await ShareAsync(_contenido, _nombre)));
 
         return new ScrollView
@@ -287,6 +289,84 @@ public sealed class ViewerPage : ContentPage
         catch (Exception exception)
         {
             _estado.Text = $"No se pudo unir: {exception.Message}";
+        }
+    }
+
+    /// <summary>Comparte la página actual como imagen PNG a 150 ppp.</summary>
+    private async Task SharePagePngAsync()
+    {
+        try
+        {
+            _estado.Text = "Preparando la imagen…";
+            await Task.Yield();
+
+            const int dpi = 150;
+
+            using var documento = PdfiumDocument.Load(_contenido, _clave);
+            using var pagina = documento.LoadPage(_paginaActual);
+
+            var ancho = Math.Max(1, (int)Math.Round(pagina.Width * dpi / 72.0));
+            var alto = Math.Max(1, (int)Math.Round(pagina.Height * dpi / 72.0));
+
+            var buffer = new byte[ancho * alto * 4];
+            pagina.RenderPage(buffer, ancho, alto, ancho * 4);
+
+            using var memoria = new MemoryStream();
+            PngWriter.WriteFromBgra(memoria, buffer, ancho, alto, ancho * 4);
+
+            var nombre = $"{Path.GetFileNameWithoutExtension(_nombre)}-pagina{_paginaActual + 1:000}.png";
+            var destino = Path.Combine(FileSystem.CacheDirectory, nombre);
+            await File.WriteAllBytesAsync(destino, memoria.ToArray());
+
+            await Share.Default.RequestAsync(new ShareFileRequest
+            {
+                Title = nombre,
+                File = new ShareFile(destino),
+            });
+
+            _estado.Text = $"Página {_paginaActual + 1} lista como imagen ({ancho}×{alto} px).";
+        }
+        catch (Exception exception)
+        {
+            _estado.Text = $"No se pudo crear la imagen: {exception.Message}";
+        }
+    }
+
+    /// <summary>Comparte el texto de la página actual como archivo .txt.</summary>
+    private async Task SharePageTextAsync()
+    {
+        try
+        {
+            _estado.Text = "Extrayendo el texto…";
+            await Task.Yield();
+
+            string texto;
+            using (var documento = PdfiumDocument.Load(_contenido, _clave))
+            {
+                texto = documento.GetTextLayout(_paginaActual).Text;
+            }
+
+            if (string.IsNullOrWhiteSpace(texto))
+            {
+                _estado.Text = $"La página {_paginaActual + 1} no tiene texto (puede ser un escaneo).";
+                return;
+            }
+
+            var nombre = $"{Path.GetFileNameWithoutExtension(_nombre)}-pagina{_paginaActual + 1:000}.txt";
+            var destino = Path.Combine(FileSystem.CacheDirectory, nombre);
+            await File.WriteAllTextAsync(destino, texto);
+
+            await Share.Default.RequestAsync(new ShareFileRequest
+            {
+                Title = nombre,
+                File = new ShareFile(destino),
+            });
+
+            _estado.Text = $"Texto de la página {_paginaActual + 1} listo para compartir.";
+        }
+        catch (Exception exception)
+        {
+            _estado.Text = $"No se pudo extraer el texto: {exception.Message}";
         }
     }
 
