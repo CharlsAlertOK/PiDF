@@ -1,0 +1,241 @@
+# Catálogo de funciones de πDF
+
+Este documento es **la lista completa de lo que hace πDF**, dónde vive cada cosa y qué
+necesita cada plataforma para hacerlo igual. Sirve para dos cosas:
+
+1. Saber de un vistazo qué está hecho y qué falta.
+2. Poder sacar la versión de iPhone, iPad o Mac sin tener que reconstruir el
+   conocimiento: aquí está **qué hace falta en cada sistema operativo**.
+
+Estados: **Hecho** (funciona y está probado) · **En curso** · **Planificado**.
+
+---
+
+## 1. Cómo está organizado el código
+
+| Proyecto | Qué contiene | ¿Compartido? |
+|---|---|---|
+| `shared/PiDF.Pdfium` | Interoperabilidad con PDFium: abrir, renderizar, texto, operaciones de página | Sí, salvo el binario nativo |
+| `shared/PiDF.Pdf` | Capa documental propia (xref, objetos, escritura) — **aún vacía**, llega en E3 | Sí |
+| `shared/PiDF.Labels` | Detección y recorte de etiquetas 4×6 | Sí, sin cambios |
+| `shared/PiDF.Core` | Utilidades: PNG, CRC32 | Sí |
+| `shared/PiDF.Cloud` | Sesión, cola de impresión remota, historial, reintentos | Sí, sin cambios |
+| `windows/PiDF.Printing` | Impresión real con la cola de Windows | **Solo Windows** |
+| `windows/PiDF.App` | Interfaz WPF | **Solo Windows** |
+| `windows/PiDF.Cli` | Línea de comandos y automatización | **Solo Windows** |
+| `android/PiDF.Mobile` | Interfaz MAUI (Android primero, iOS después) | **Android / iOS** |
+
+Regla de oro: **toda la lógica va en `shared/`**. Una plataforma nueva solo aporta
+interfaz, archivos, notificaciones y el binario de PDFium.
+
+---
+
+## 2. Módulos y funciones
+
+### Módulo 1 · Visor y lectura
+
+| Función | Dónde | Windows | Android | iOS |
+|---|---|---|---|---|
+| Abrir PDF (incluidos protegidos con contraseña) | `PiDF.Pdfium` | Hecho | Planificado | Planificado |
+| Render por teselas con caché | `PiDF.App` (WPF) / MAUI | Hecho | Planificado | Planificado |
+| Zoom, ajuste de ancho, rotación de vista | igual | Hecho | Planificado | Planificado |
+| Miniaturas de páginas | `PiDF.App` + `PdfiumPage` | Hecho | Planificado | Planificado |
+| Selección de texto, copiar | `PdfTextPage`, `PdfTextLayout` | Hecho | Planificado | Planificado |
+| Buscar en todo el documento | `PdfTextMatch` | Hecho | Planificado | Planificado |
+| Diseños de página y panel de propiedades | `PiDF.App` | En curso | — | — |
+| Navegación por teclado y lector de pantalla | `PiDF.App` | Planificado (E10) | Planificado | Planificado |
+
+### Módulo 2 · Anotar y comentar (E2)
+
+| Función | Dónde | Windows | Android | iOS |
+|---|---|---|---|---|
+| Resaltar, subrayar, tachar | `PiDF.Annotations` (nuevo) | Planificado | Planificado | Planificado |
+| Notas y comentarios con autor y fecha | igual | Planificado | Planificado | Planificado |
+| Lápiz, rectángulo, flecha, texto, sello | igual | Planificado | Planificado | Planificado |
+| Guardar como anotaciones reales del PDF | `FPDFPage_CreateAnnot` | Planificado | Planificado | Planificado |
+| Importar / exportar XFDF | `PiDF.Annotations` | Planificado | Planificado | Planificado |
+
+### Módulo 3 · Firmar (E5)
+
+| Función | Dónde | Windows | Android | iOS |
+|---|---|---|---|---|
+| Firma dibujada con ratón o dedo | `PiDF.Annotations` | Planificado | Planificado | Planificado |
+| Sellos de firma reutilizables | igual | Planificado | Planificado | Planificado |
+| Firma con certificado PKCS#12 (`.pfx`) | `PiDF.Signing` (nuevo) | Planificado | Planificado | Planificado |
+| Certificado del almacén del sistema | `PiDF.Signing` | Planificado | vía Keystore | vía Keychain |
+| PAdES B-B / B-T con sello de tiempo RFC 3161 | igual | Planificado | Planificado | Planificado |
+| Validación honesta del resultado | igual | Planificado | Planificado | Planificado |
+
+### Módulo 4 · Editar texto e imágenes (E4)
+
+| Función | Dónde | Windows | Android | iOS |
+|---|---|---|---|---|
+| Mover y editar líneas de texto existentes | `PiDF.Pdf` + PDFium | Planificado | Planificado | Planificado |
+| Mover, escalar y sustituir imágenes | igual | Planificado | Planificado | Planificado |
+| Editar enlaces | igual | Planificado | Planificado | Planificado |
+
+### Módulo 5 · Formularios (E6)
+
+| Función | Dónde | Windows | Android | iOS |
+|---|---|---|---|---|
+| Rellenar campos (texto, casilla, lista, fecha) | `PiDF.Forms` (nuevo) | Planificado | Planificado | Planificado |
+| Crear campos nuevos | igual | Planificado | — | — |
+| Aplanar el formulario | igual | Planificado | Planificado | Planificado |
+| Importar / exportar FDF y XFDF | igual | Planificado | Planificado | Planificado |
+
+### Módulo 6 · Organizar páginas (E3)
+
+| Función | Dónde | Windows | Android | iOS |
+|---|---|---|---|---|
+| Mover, duplicar y eliminar páginas | `PiDF.Pdf` | Hecho (eliminar, extraer, girar) | Planificado | Planificado |
+| Insertar páginas desde otro PDF | `PiDF.Pdf` | Planificado | Planificado | Planificado |
+| Unir, dividir y extraer rangos | `PiDF.Pdf` | Planificado | Planificado | Planificado |
+| Marcas de agua y numeración | `PiDF.Pdf` | Planificado | Planificado | Planificado |
+| Guardado seguro con copia `.bak` | `PiDF.App` | Hecho | Planificado | Planificado |
+
+### Módulo 7 · OCR (E8)
+
+| Función | Dónde | Windows | Android | iOS |
+|---|---|---|---|---|
+| Reconocer texto en un PDF escaneado | `PiDF.Ocr` (nuevo) | Planificado | Planificado | Planificado |
+| Añadir capa de texto invisible y buscable | igual | Planificado | Planificado | Planificado |
+| Detectar el idioma | igual | Planificado | Planificado | Planificado |
+
+### Módulo 8 · Seguridad (E7)
+
+| Función | Dónde | Windows | Android | iOS |
+|---|---|---|---|---|
+| Cifrado AES-256 al guardar | `PiDF.Pdf` | Planificado | Planificado | Planificado |
+| Contraseña de apertura | `PiDF.Pdf` | Planificado | Planificado | Planificado |
+| Permisos (imprimir, copiar, modificar) | `PiDF.Pdf` | Planificado | Planificado | Planificado |
+
+### Módulo 9 · Redacción real (E7)
+
+| Función | Dónde | Windows | Android | iOS |
+|---|---|---|---|---|
+| Marcar zonas y eliminar el contenido de verdad | `PiDF.Pdf` | Planificado | Planificado | Planificado |
+| Comprobar que no queda recuperable | `PiDF.Pdf` | Planificado | Planificado | Planificado |
+
+### Módulo 10 · Comprimir y optimizar (E8)
+
+| Función | Dónde | Windows | Android | iOS |
+|---|---|---|---|---|
+| Recomprimir imágenes | `PiDF.Pdf` | Planificado | Planificado | Planificado |
+| Subconjuntos de fuentes y limpieza de objetos | igual | Planificado | Planificado | Planificado |
+
+### Módulo 11 · Comparar (E9)
+
+| Función | Dónde | Windows | Android | iOS |
+|---|---|---|---|---|
+| Comparar dos versiones lado a lado | `PiDF.Compare` (nuevo) | Planificado | — | — |
+
+### Módulo 12 · Convertir (E9)
+
+| Función | Dónde | Windows | Android | iOS |
+|---|---|---|---|---|
+| PDF a imagen (PNG, JPEG, TIFF) | `PiDF.Pdfium` | Hecho (`render`) | Planificado | Planificado |
+| PDF a texto | `PiDF.Pdfium` | Hecho (`text`) | Planificado | Planificado |
+| Imagen a PDF | `PiDF.Pdf` | Planificado | Planificado | Planificado |
+
+---
+
+## 3. Impresión de etiquetas 4×6 (lo que nos hace distintos)
+
+| Función | Dónde | Windows | Android | iOS |
+|---|---|---|---|---|
+| Detectar etiquetas 4×6 dentro de una hoja | `PiDF.Labels` | Hecho | Planificado | Planificado |
+| Detección por bloques con umbral de estructura | `LabelDetector` | Hecho | Planificado | Planificado |
+| Recorte vectorial sin perder calidad | `LabelExtractor` | Hecho | Planificado | Planificado |
+| Girar para que salga vertical (288×432) | `LabelExportOptions` | Hecho | Planificado | Planificado |
+| Recorte manual arrastrando sobre la hoja | `PiDF.App` | Hecho | Planificado | Planificado |
+| Lote: todas las etiquetas del documento | `LabelAssistantWindow` | Hecho | Planificado | Planificado |
+| Imprimir a tamaño exacto sin escalar | `PiDF.Printing` | Hecho | — | — |
+| Elegir impresora e imprimir | `PiDF.Printing` | Hecho | — | — |
+
+**Importante para portar:** el móvil **no imprime**. Detecta, recorta y **envía** el PDF
+ya recortado. La impresión la hace el PC. Por eso `PiDF.Labels` y `PiDF.Cloud` tienen que
+ser idénticos en todas las plataformas.
+
+---
+
+## 4. Nube e impresión remota
+
+| Función | Dónde | Windows | Android | iOS |
+|---|---|---|---|---|
+| Entrar con correo y contraseña | `SupabaseClient` | Hecho | Planificado | Planificado |
+| Crear cuenta | igual | Hecho | Planificado | Planificado |
+| Restablecer contraseña con código | igual | Hecho (falta SMTP) | Planificado | Planificado |
+| Restaurar la sesión sin escribir la contraseña | `ResumeAsync` | Hecho | Planificado | Planificado |
+| Registrar el dispositivo | `register_device` | Hecho | Planificado | Planificado |
+| Publicar las impresoras del equipo | `PublishPrintersAsync` | Hecho | — | — |
+| Enviar un documento a imprimir | `CloudPrintService.SendAsync` | Hecho | Planificado | Planificado |
+| Cola con reintentos que nunca falla | `PrintQueueAgent` | Hecho | — | — |
+| Servidor en segundo plano con bandeja | `PiDF.App` | En curso (Fase 1) | — | — |
+| Historial de 30 días: ver, descargar, borrar | `CloudPrintService` | Hecho | Planificado | Planificado |
+| Compartir impresoras con otras personas | `printer_shares` | Planificado (Fase 2) | Planificado | Planificado |
+| Auditoría de cada cambio de estado | `job_events` | Planificado (Fase 1) | — | — |
+
+### Contrato para cualquier cliente nuevo
+
+Para enviar algo a imprimir desde una plataforma nueva hacen falta exactamente seis pasos:
+
+1. `POST /auth/v1/token?grant_type=password` → `access_token` y `refresh_token`.
+2. `rpc/ensure_account` → identificador de cuenta.
+3. `POST /storage/v1/object/print-jobs/{cuenta}/{trabajo}/{archivo}.pdf` → subir el PDF.
+4. `POST /rest/v1/print_jobs` con `status: "pending"`, `is_label`, `paper_size`, `sha256`.
+5. `GET /rest/v1/print_jobs?select=*` → historial.
+6. `DELETE /rest/v1/storage/v1/object/…` y `DELETE /rest/v1/print_jobs?id=eq.…` → borrar.
+
+El estado **se escribe como texto** (`"pending"`, `"claimed"`, `"printing"`, `"printed"`,
+`"cancelled"`), porque en la base de datos es un `enum` de PostgreSQL.
+
+---
+
+## 5. Servicios del sistema: qué usa cada plataforma
+
+Esta es la tabla que hay que mirar al añadir un sistema operativo nuevo.
+
+| Necesidad | Windows | Android | iOS / iPadOS |
+|---|---|---|---|
+| Motor PDF | `pdfium.dll` (x64/ARM64) | `libpdfium.so` (arm64-v8a, x86_64) | `Pdfium.framework` (xcframework) |
+| Imprimir | Cola de impresión (`System.Printing`) | No imprime: envía a la nube | No imprime: envía a la nube |
+| Abrir archivos | `OpenFileDialog` | `FilePicker` de MAUI | `UIDocumentPicker` |
+| Guardar archivos | `SaveFileDialog` | `MediaStore` / carpeta Descargas | `UIDocumentPicker` |
+| Ajustes | `%LOCALAPPDATA%\PiDF\settings.json` | `Preferences` de MAUI | `NSUserDefaults` |
+| Sesión guardada | Ajustes (token de refresco) | `SecureStorage` (Keystore) | `SecureStorage` (Keychain) |
+| Segundo plano | `NotifyIcon` en la bandeja | Servicio en primer plano + notificación | No permitido para esto |
+| Avisos | Globo de la bandeja | `NotificationCompat` | `UNUserNotificationCenter` |
+| Criptografía | CNG / `X509Store` | Keystore + BouncyCastle | Keychain / Secure Enclave |
+| OCR | `Windows.Media.Ocr` | ML Kit o Tesseract | Vision (`VNRecognizeTextRequest`) |
+| Fuentes | Las del sistema | Las del sistema + `assets/fonts` | Las del sistema |
+| Interfaz | WPF + WPF-UI | MAUI | MAUI |
+| Textos (i18n) | `.resx` | `.resx` | `.resx` |
+
+---
+
+## 6. Estado por plataforma
+
+| | Windows | Android | iOS |
+|---|---|---|---|
+| Visor | Hecho | Planificado | Planificado |
+| Etiquetas 4×6 | Hecho | Planificado | Planificado |
+| Impresión local | Hecho | — | — |
+| Nube | Hecho | Planificado | Planificado |
+| Servidor de impresión | En curso | — | — |
+| Editor completo | Planificado (E2–E10) | Después | Después |
+
+---
+
+## 7. Lista de comprobación para añadir una plataforma
+
+1. Copiar el binario de PDFium para sus arquitecturas y comprobar que `PiDF.Pdfium`
+   lo carga con el mismo código.
+2. Referenciar `shared/PiDF.Cloud`, `shared/PiDF.Labels` y `shared/PiDF.Core`.
+3. Interfaz: visor con paginación, miniaturas, búsqueda y selección.
+4. Archivos: abrir y guardar con el selector del sistema.
+5. Sesión: guardar el token de refresco en el almacén seguro del sistema.
+6. Nube: entrar, enviar, historial, descargar, borrar (los seis pasos del apartado 4).
+7. Etiquetas: detectar y recortar **antes** de enviar.
+8. Si el sistema lo permite: servidor de impresión (solo Windows y Linux lo permiten
+   de forma razonable; Android necesitaría un servicio en primer plano y un plugin de
+   impresión del fabricante, e iOS no lo permite).

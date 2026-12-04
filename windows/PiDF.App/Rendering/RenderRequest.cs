@@ -1,11 +1,11 @@
-﻿using PiDF.Pdfium;
+using PiDF.Pdfium;
 
 namespace PiDF.App.Rendering;
 
-/// <summary>Identifica una tesela concreta en la cachÃ©.</summary>
+/// <summary>Identifica una tesela concreta en la caché.</summary>
 public readonly record struct PdfTileKey(int SessionId, int PageIndex, int ScaleMilli, int TileX, int TileY);
 
-/// <summary>PeticiÃ³n de renderizado de una tesela.</summary>
+/// <summary>Petición de renderizado de una tesela.</summary>
 public sealed class RenderRequest
 {
     public required PdfTileKey Key { get; init; }

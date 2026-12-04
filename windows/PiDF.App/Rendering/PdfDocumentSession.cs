@@ -4,11 +4,11 @@ using PiDF.Pdfium;
 
 namespace PiDF.App.Rendering;
 
-/// <summary>TamaÃ±o de una pÃ¡gina en puntos PDF (1/72 de pulgada).</summary>
+/// <summary>Tamaño de una página en puntos PDF (1/72 de pulgada).</summary>
 public readonly record struct PdfPageGeometry(double Width, double Height);
 
 /// <summary>
-/// Documento abierto: geometrÃ­a de pÃ¡ginas, cachÃ© de teselas y el hilo de renderizado asociado.
+/// Documento abierto: geometría de páginas, caché de teselas y el hilo de renderizado asociado.
 /// </summary>
 public sealed class PdfDocumentSession : IDisposable
 {
@@ -53,7 +53,7 @@ public sealed class PdfDocumentSession : IDisposable
 
     public int PageCount => Pages.Count;
 
-    public string DisplayName => FilePath is null ? "Sin tÃ­tulo" : Path.GetFileName(FilePath);
+    public string DisplayName => FilePath is null ? "Sin título" : Path.GetFileName(FilePath);
 
     /// <summary>Se invoca en el hilo de interfaz.</summary>
     public event EventHandler<RenderResult>? TileRendered;
