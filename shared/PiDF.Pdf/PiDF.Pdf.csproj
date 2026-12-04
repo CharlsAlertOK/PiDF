@@ -6,4 +6,9 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
 
+  <ItemGroup>
+    <ProjectReference Include="..\PiDF.Annotations\PiDF.Annotations.csproj" />
+    <ProjectReference Include="..\PiDF.Pdfium\PiDF.Pdfium.csproj" />
+  </ItemGroup>
 </Project>
+

@@ -241,3 +241,4 @@ Esta es la tabla que hay que mirar al aÃ±adir un sistema operativo nuevo.
    impresiÃ³n del fabricante, e iOS no lo permite).
 
 
+
