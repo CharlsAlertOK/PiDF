@@ -35,6 +35,12 @@ public sealed class PrintQueueAgent
     /// <summary>Se dispara cuando un intento falla y el trabajo queda pendiente.</summary>
     public event EventHandler<PrintAttemptResult>? JobRetried;
 
+    /// <summary>
+    /// Se dispara cuando el servidor no puede trabajar: sesión caducada, sin red, sin
+    /// permiso… El bucle sigue vivo y lo reintenta, pero conviene avisar al usuario.
+    /// </summary>
+    public event EventHandler<string>? Problem;
+
     /// <summary>Borrar el archivo de la nube en cuanto se imprima.</summary>
     public bool DeleteAfterPrinting { get; set; }
 
@@ -43,6 +49,17 @@ public sealed class PrintQueueAgent
     /// </summary>
     public async Task<PrintAttemptResult> ProcessNextAsync(CancellationToken cancellationToken)
     {
+        // Antes de nada: credenciales al día. Si el token ronda la hora de vida, se
+        // renueva aquí; si no hay sesión o no hay red, esta vuelta se salta.
+        try
+        {
+            await _transport.EnsureReadyAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (CloudException exception)
+        {
+            return new PrintAttemptResult(PrintOutcome.Idle, Error: exception.Message);
+        }
+
         PrintJob? job;
 
         try
@@ -137,7 +154,16 @@ public sealed class PrintQueueAgent
 
                 if (result.Outcome == PrintOutcome.Idle)
                 {
-                    await Task.Delay(_pollInterval, cancellationToken).ConfigureAwait(false);
+                    if (result.Error is null)
+                    {
+                        await Task.Delay(_pollInterval, cancellationToken).ConfigureAwait(false);
+                    }
+                    else
+                    {
+                        // Sin sesión o sin red: se avisa y se espera más, sin martillear.
+                        Problem?.Invoke(this, result.Error);
+                        await Task.Delay(TimeSpan.FromSeconds(30), cancellationToken).ConfigureAwait(false);
+                    }
                 }
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)

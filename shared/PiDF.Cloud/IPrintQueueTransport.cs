@@ -6,6 +6,12 @@ namespace PiDF.Cloud;
 /// </summary>
 public interface IPrintQueueTransport
 {
+    /// <summary>
+    /// Se llama antes de cada vuelta. Sirve para renovar credenciales o comprobar que la
+    /// conexión sigue viva; si falla, la vuelta se salta sin perder ningún trabajo.
+    /// </summary>
+    Task EnsureReadyAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+
     /// <summary>Reclama el siguiente trabajo listo para este equipo, o <c>null</c> si no hay.</summary>
     Task<PrintJob?> ClaimNextAsync(CancellationToken cancellationToken);
 

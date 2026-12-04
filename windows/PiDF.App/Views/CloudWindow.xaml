@@ -101,6 +101,10 @@
                   Content="Borrar el archivo de la nube al imprimir"
                   IsChecked="{Binding DeleteAfterPrinting}"
                   ToolTip="Si se desmarca, el documento sigue disponible en el historial durante 30 días" />
+        <CheckBox Margin="0,8,0,0"
+                  Content="Iniciar πDF con Windows (en la bandeja)"
+                  IsChecked="{Binding StartWithWindows}"
+                  ToolTip="Arranca con el sistema y enciende el servidor si estaba activo" />
 
         <TextBlock Margin="0,16,0,4"
                    FontSize="16"

@@ -31,6 +31,13 @@ public sealed class SupabaseClient : IDisposable
     private readonly CloudOptions _options;
     private readonly HttpClient _http;
     private readonly bool _ownsHttpClient;
+
+    /// <summary>
+    /// Una sola renovación a la vez: Supabase rota el token de refresco y dos
+    /// renovaciones en paralelo se invalidarían entre sí.
+    /// </summary>
+    private readonly SemaphoreSlim _refreshLock = new(1, 1);
+
     private CloudSession? _session;
 
     public SupabaseClient(CloudOptions options, HttpClient? httpClient = null)
@@ -45,6 +52,12 @@ public sealed class SupabaseClient : IDisposable
     public CloudSession? Session => _session;
 
     public bool IsSignedIn => _session is not null;
+
+    /// <summary>
+    /// Se dispara cada vez que se renueva el token. Como Supabase rota el token de
+    /// refresco, quien lo guarde tiene que quedarse con el nuevo.
+    /// </summary>
+    public event EventHandler<CloudSession>? SessionRefreshed;
 
     // --- Sesión ---------------------------------------------------------------
 
@@ -114,18 +127,72 @@ public sealed class SupabaseClient : IDisposable
     }
 
     /// <summary>Renueva el token de acceso con el de renovación.</summary>
-    public async Task<CloudSession> RefreshAsync(CancellationToken cancellationToken)
+    public Task<CloudSession> RefreshAsync(CancellationToken cancellationToken)
+        => RenewSessionAsync(cancellationToken);
+
+    /// <summary>
+    /// Renueva la sesión si está a punto de caducar. El servidor de impresión llama a
+    /// esto antes de cada vuelta: así puede estar días encendido sin dejar de imprimir.
+    /// </summary>
+    public async Task EnsureFreshSessionAsync(CancellationToken cancellationToken)
     {
         var current = _session
-            ?? throw new CloudException("No hay ninguna sesión iniciada.", 401);
+            ?? throw new CloudException("No hay ninguna sesión iniciada. Vuelve a entrar.", 401);
 
-        var body = new { refresh_token = current.RefreshToken };
-        var response = await SendAsync(
-            HttpMethod.Post,
-            "auth/v1/token?grant_type=refresh_token",
-            body,
-            authenticated: false,
-            cancellationToken).ConfigureAwait(false);
+        if (!current.IsExpired(DateTimeOffset.UtcNow))
+        {
+            return;
+        }
+
+        await RenewSessionAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<CloudSession> RenewSessionAsync(CancellationToken cancellationToken)
+    {
+        if (_session is null)
+        {
+            throw new CloudException("No hay ninguna sesión iniciada. Vuelve a entrar.", 401);
+        }
+
+        await _refreshLock.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            // Mientras se esperaba el turno, otro hilo puede haber renovado ya.
+            if (_session is null)
+            {
+                throw new CloudException("No hay ninguna sesión iniciada. Vuelve a entrar.", 401);
+            }
+
+            var current = _session;
+            var refreshed = await RefreshCoreAsync(current, cancellationToken).ConfigureAwait(false);
+
+            SessionRefreshed?.Invoke(this, refreshed);
+            return refreshed;
+        }
+        finally
+        {
+            _refreshLock.Release();
+        }
+    }
+
+    private async Task<CloudSession> RefreshCoreAsync(CloudSession current, CancellationToken cancellationToken)
+    {
+        JsonElement response;
+        try
+        {
+            response = await SendAsync(
+                HttpMethod.Post,
+                "auth/v1/token?grant_type=refresh_token",
+                new { refresh_token = current.RefreshToken },
+                authenticated: false,
+                cancellationToken).ConfigureAwait(false);
+        }
+        catch (CloudException exception)
+        {
+            // El token de refresco ya no vale: la sesión está muerta y hay que volver a entrar.
+            _session = null;
+            throw new CloudException("La sesión ha caducado. Vuelve a iniciar sesión.", 401, exception);
+        }
 
         var refreshed = CloudSession.FromJson(response, DateTimeOffset.UtcNow);
         _session = refreshed with { AccountId = current.AccountId, Role = current.Role };
@@ -267,18 +334,23 @@ public sealed class SupabaseClient : IDisposable
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
         ArgumentNullException.ThrowIfNull(content);
 
-        using var request = new HttpRequestMessage(
-            HttpMethod.Post,
-            new Uri(_options.Url, $"storage/v1/object/{bucket}/{path}"));
+        await ExecuteAsync(
+            () =>
+            {
+                var request = new HttpRequestMessage(
+                    HttpMethod.Post,
+                    new Uri(_options.Url, $"storage/v1/object/{bucket}/{path}"));
 
-        ApplyHeaders(request, authenticated: true);
-        request.Headers.TryAddWithoutValidation("x-upsert", "false");
+                ApplyHeaders(request, authenticated: true);
+                request.Headers.TryAddWithoutValidation("x-upsert", "false");
 
-        var body = new ByteArrayContent(content);
-        body.Headers.ContentType = new MediaTypeHeaderValue(contentType);
-        request.Content = body;
+                var cuerpo = new ByteArrayContent(content);
+                cuerpo.Headers.ContentType = new MediaTypeHeaderValue(contentType);
+                request.Content = cuerpo;
 
-        await ExecuteAsync(request, cancellationToken).ConfigureAwait(false);
+                return request;
+            },
+            cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>Descarga un archivo del bucket privado.</summary>
@@ -287,13 +359,19 @@ public sealed class SupabaseClient : IDisposable
         ArgumentException.ThrowIfNullOrWhiteSpace(bucket);
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
 
-        using var request = new HttpRequestMessage(
-            HttpMethod.Get,
-            new Uri(_options.Url, $"storage/v1/object/{bucket}/{path}"));
+        using var response = await SendRawAsync(
+            () =>
+            {
+                var request = new HttpRequestMessage(
+                    HttpMethod.Get,
+                    new Uri(_options.Url, $"storage/v1/object/{bucket}/{path}"));
 
-        ApplyHeaders(request, authenticated: true);
+                ApplyHeaders(request, authenticated: true);
+                return request;
+            },
+            authenticated: true,
+            cancellationToken).ConfigureAwait(false);
 
-        using var response = await _http.SendAsync(request, cancellationToken).ConfigureAwait(false);
         if (!response.IsSuccessStatusCode)
         {
             throw await CreateExceptionAsync(response, cancellationToken).ConfigureAwait(false);
@@ -308,12 +386,17 @@ public sealed class SupabaseClient : IDisposable
         ArgumentException.ThrowIfNullOrWhiteSpace(bucket);
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
 
-        using var request = new HttpRequestMessage(
-            HttpMethod.Delete,
-            new Uri(_options.Url, $"storage/v1/object/{bucket}/{path}"));
+        await ExecuteAsync(
+            () =>
+            {
+                var request = new HttpRequestMessage(
+                    HttpMethod.Delete,
+                    new Uri(_options.Url, $"storage/v1/object/{bucket}/{path}"));
 
-        ApplyHeaders(request, authenticated: true);
-        await ExecuteAsync(request, cancellationToken).ConfigureAwait(false);
+                ApplyHeaders(request, authenticated: true);
+                return request;
+            },
+            cancellationToken).ConfigureAwait(false);
     }
 
     // --- Interior -------------------------------------------------------------
@@ -326,6 +409,41 @@ public sealed class SupabaseClient : IDisposable
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
     }
 
+    /// <summary>
+    /// Envía la petición y, si el token ha caducado, lo renueva y la repite una sola vez.
+    /// Supabase contesta 401 cuando el token venció entre dos llamadas (o mientras el
+    /// servidor de impresión estaba parado).
+    /// </summary>
+    private async Task<HttpResponseMessage> SendRawAsync(
+        Func<HttpRequestMessage> crear,
+        bool authenticated,
+        CancellationToken cancellationToken)
+    {
+        using (var primera = crear())
+        {
+            var respuesta = await _http.SendAsync(primera, cancellationToken).ConfigureAwait(false);
+
+            if (respuesta.StatusCode != HttpStatusCode.Unauthorized || !authenticated || _session is null)
+            {
+                return respuesta;
+            }
+
+            respuesta.Dispose();
+        }
+
+        await RenewSessionAsync(cancellationToken).ConfigureAwait(false);
+
+        var segunda = crear();
+        try
+        {
+            return await _http.SendAsync(segunda, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            segunda.Dispose();
+        }
+    }
+
     private async Task<JsonElement> SendAsync(
         HttpMethod method,
         string path,
@@ -335,21 +453,28 @@ public sealed class SupabaseClient : IDisposable
         string? prefer = null,
         bool writeNulls = false)
     {
-        using var request = new HttpRequestMessage(method, new Uri(_options.Url, path));
-        ApplyHeaders(request, authenticated);
+        using var response = await SendRawAsync(
+            () =>
+            {
+                var request = new HttpRequestMessage(method, new Uri(_options.Url, path));
+                ApplyHeaders(request, authenticated);
 
-        if (prefer is not null)
-        {
-            request.Headers.TryAddWithoutValidation("Prefer", prefer);
-        }
+                if (prefer is not null)
+                {
+                    request.Headers.TryAddWithoutValidation("Prefer", prefer);
+                }
 
-        if (body is not null)
-        {
-            var json = JsonSerializer.Serialize(body, writeNulls ? PatchJsonOptions : JsonOptions);
-            request.Content = new StringContent(json, Encoding.UTF8, "application/json");
-        }
+                if (body is not null)
+                {
+                    var json = JsonSerializer.Serialize(body, writeNulls ? PatchJsonOptions : JsonOptions);
+                    request.Content = new StringContent(json, Encoding.UTF8, "application/json");
+                }
 
-        using var response = await _http.SendAsync(request, cancellationToken).ConfigureAwait(false);
+                return request;
+            },
+            authenticated,
+            cancellationToken).ConfigureAwait(false);
+
         if (!response.IsSuccessStatusCode)
         {
             throw await CreateExceptionAsync(response, cancellationToken).ConfigureAwait(false);
@@ -365,9 +490,9 @@ public sealed class SupabaseClient : IDisposable
         return document.RootElement.Clone();
     }
 
-    private async Task ExecuteAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    private async Task ExecuteAsync(Func<HttpRequestMessage> crear, CancellationToken cancellationToken)
     {
-        using var response = await _http.SendAsync(request, cancellationToken).ConfigureAwait(false);
+        using var response = await SendRawAsync(crear, authenticated: true, cancellationToken).ConfigureAwait(false);
         if (!response.IsSuccessStatusCode)
         {
             throw await CreateExceptionAsync(response, cancellationToken).ConfigureAwait(false);

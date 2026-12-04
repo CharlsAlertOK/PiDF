@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows;
@@ -5,7 +6,9 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Threading;
+using PiDF.App.Cloud;
 using PiDF.App.Settings;
+using PiDF.App.Shell;
 using PiDF.App.ViewModels;
 using PiDF.App.Views;
 using PiDF.App.Controls;
@@ -13,16 +16,28 @@ using PiDF.Printing;
 
 namespace PiDF.App;
 
+[System.Diagnostics.CodeAnalysis.SuppressMessage(
+    "Design",
+    "CA1001:Types that own disposable fields should be disposable",
+    Justification = "Los recursos se liberan en el evento Closed de la ventana de WPF.")]
 public partial class MainWindow : Window
 {
     private const int DwmwaUseImmersiveDarkMode = 20;
     private const double PageSpacing = 16;
     private bool _updatingFromScroll;
-    private PiDF.App.Cloud.CloudViewModel? _cloud;
+    private readonly CloudViewModel _cloud;
+    private TrayIcon? _tray;
+    private CloudWindow? _cloudWindow;
+    private bool _exiting;
+    private bool _avisoBandejaMostrado;
+    private WindowState _windowStateBeforeHiding = WindowState.Normal;
 
     public MainWindow()
     {
         InitializeComponent();
+
+        // La cuenta y el servidor viven con la ventana, aunque esté oculta en la bandeja.
+        _cloud = new CloudViewModel(AppSettings.Load());
 
         var viewModel = new MainViewModel(Dispatcher);
         viewModel.ScrollToPageRequested += ScrollToPage;
@@ -35,15 +50,124 @@ public partial class MainWindow : Window
 
         this.ClampToWorkArea();
 
+        CreateTray();
+
         Loaded += OnLoaded;
+        Closing += OnClosing;
         Closed += (_, _) =>
         {
-            _cloud?.Dispose();
+            _cloud.Dispose();
             viewModel.Dispose();
+            _tray?.Dispose();
+            _tray = null;
         };
     }
 
     private MainViewModel ViewModel => (MainViewModel)DataContext;
+
+    // --- Bandeja del sistema --------------------------------------------------
+
+    private void CreateTray()
+    {
+        try
+        {
+            _tray = new TrayIcon("πDF — impresión remota");
+            _tray.OpenRequested += (_, _) => MostrarVentana();
+            _tray.ToggleServerRequested += (_, _) => ToggleCloudServer();
+            _tray.ExitRequested += (_, _) => SalirDeVerdad();
+
+            _cloud.PropertyChanged += (_, args) =>
+            {
+                if (args.PropertyName is nameof(CloudViewModel.IsServerRunning)
+                    or nameof(CloudViewModel.HasProblem)
+                    or nameof(CloudViewModel.ServerText))
+                {
+                    UpdateTray();
+                }
+            };
+
+            UpdateTray();
+        }
+        catch (Exception exception)
+        {
+            // Sin bandeja la app sigue funcionando; solo se pierde el segundo plano.
+            _tray = null;
+            ViewModel.StatusText = $"Bandeja no disponible: {exception.Message}";
+        }
+    }
+
+    private void UpdateTray()
+    {
+        if (_tray is null)
+        {
+            return;
+        }
+
+        var estado = _cloud switch
+        {
+            { HasProblem: true } => TrayState.Problem,
+            { IsServerRunning: true } => TrayState.Running,
+            _ => TrayState.Stopped,
+        };
+
+        _tray.SetState(estado, _cloud.ServerText);
+    }
+
+    private void ToggleCloudServer()
+    {
+        if (!_cloud.IsSignedIn)
+        {
+            MostrarVentana();
+            _cloud.Status = "Inicia sesión para usar el servidor de impresión.";
+            return;
+        }
+
+        if (_cloud.IsServerRunning)
+        {
+            _cloud.StopServerIfRunning();
+        }
+        else
+        {
+            _cloud.StartServerIfNeeded();
+        }
+    }
+
+    private void MostrarVentana()
+    {
+        Show();
+        WindowState = _windowStateBeforeHiding == WindowState.Minimized ? WindowState.Normal : _windowStateBeforeHiding;
+        Activate();
+    }
+
+    private void SalirDeVerdad()
+    {
+        _exiting = true;
+        _tray?.Dispose();
+        _tray = null;
+        Application.Current.Shutdown();
+    }
+
+    private void OnClosing(object? sender, CancelEventArgs e)
+    {
+        if (_exiting || _tray is null || !_cloud.IsServerRunning)
+        {
+            _exiting = true;
+            return;
+        }
+
+        // El servidor está imprimiendo: se oculta en la bandeja en vez de cerrarse.
+        e.Cancel = true;
+        _windowStateBeforeHiding = WindowState;
+        Hide();
+
+        if (!_avisoBandejaMostrado)
+        {
+            _avisoBandejaMostrado = true;
+            _tray.Notify(
+                "πDF sigue en marcha",
+                "El servidor de impresión continúa activo. Se cierra del todo con «Salir» en el icono de la bandeja.");
+        }
+    }
 
     protected override void OnSourceInitialized(EventArgs e)
     {
@@ -63,10 +187,11 @@ public partial class MainWindow : Window
         ViewModel.ViewportWidth = Viewport.ViewportWidth;
         ViewModel.StatusText = "Arrastra un PDF a la ventana o pulsa Abrir.";
 
-        if (App.StartupFiles.Count == 0)
-        {
-            return;
-        }
+        // Arranque automático del servidor de impresión (si estaba activado).
+        await _cloud.StartAutomaticallyAsync();
+        UpdateTray();
+
+        var enBandeja = App.StartupFiles.Any(argument => string.Equals(argument, "--tray", StringComparison.OrdinalIgnoreCase));
 
         try
         {
@@ -77,6 +202,12 @@ public partial class MainWindow : Window
             // Un fallo al abrir la ventana inicial no debe dejar la app muda: se avisa.
             ViewModel.StatusText = $"No se pudo completar el arranque: {exception.Message}";
             throw;
+        }
+
+        if (enBandeja)
+        {
+            Hide();
+            _tray?.Notify("πDF en la bandeja", "El servidor de impresión está listo. Abre πDF desde el icono.");
         }
     }
 
@@ -233,8 +364,17 @@ public partial class MainWindow : Window
     /// </summary>
     private void OpenCloud()
     {
-        _cloud ??= new PiDF.App.Cloud.CloudViewModel(AppSettings.Load());
-        new CloudWindow(_cloud) { Owner = this }.Show();
+        if (_cloudWindow is not null)
+        {
+            _cloudWindow.Show();
+            _cloudWindow.Activate();
+            ViewModel.StatusText = "Ventana de la nube abierta.";
+            return;
+        }
+
+        _cloudWindow = new CloudWindow(_cloud) { Owner = this };
+        _cloudWindow.Closed += (_, _) => _cloudWindow = null;
+        _cloudWindow.Show();
         ViewModel.StatusText = "Ventana de la nube abierta.";
     }
 

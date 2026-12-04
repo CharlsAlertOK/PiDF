@@ -54,6 +54,7 @@ public sealed partial class CloudViewModel : ObservableObject, IDisposable
     private PrintQueueAgent? _agent;
     private CancellationTokenSource? _serverLoop;
     private string? _resetEmail;
+    private bool _resuming;
 
     public CloudViewModel(AppSettings settings)
     {
@@ -69,6 +70,25 @@ public sealed partial class CloudViewModel : ObservableObject, IDisposable
     public ObservableCollection<CloudJobItem> Jobs { get; } = [];
 
     public ObservableCollection<CloudPrinterItem> Printers { get; } = [];
+
+    /// <summary>
+    /// Arrancar πDF con Windows (arranca en la bandeja). Se consulta el registro para que
+    /// el estado mostrado sea siempre el real, aunque se cambie desde fuera.
+    /// </summary>
+    public bool StartWithWindows
+    {
+        get => Shell.StartupRegistration.IsEnabled();
+        set
+        {
+            if (value == Shell.StartupRegistration.IsEnabled())
+            {
+                return;
+            }
+
+            Shell.StartupRegistration.Set(value);
+            OnPropertyChanged();
+        }
+    }
 
     [ObservableProperty]
     private string _cloudUrl;
@@ -99,6 +119,9 @@ public sealed partial class CloudViewModel : ObservableObject, IDisposable
 
     [ObservableProperty]
     private bool _isServerRunning;
+
+    [ObservableProperty]
+    private bool _hasProblem;
 
     [ObservableProperty]
     private bool _deleteAfterPrinting;
@@ -149,7 +172,8 @@ public sealed partial class CloudViewModel : ObservableObject, IDisposable
     /// </summary>
     public async Task ResumeSessionAsync()
     {
-        if (IsSignedIn
+        if (_resuming
+            || IsSignedIn
             || string.IsNullOrWhiteSpace(Email)
             || string.IsNullOrWhiteSpace(_settings.CloudRefreshToken)
             || !TryCreateClient(out _))
@@ -157,11 +181,13 @@ public sealed partial class CloudViewModel : ObservableObject, IDisposable
             return;
         }
 
+        _resuming = true;
         IsBusy = true;
         try
         {
             var session = await _client!.ResumeAsync(_settings.CloudRefreshToken, CancellationToken.None);
             await CompleteSignInAsync(session, CancellationToken.None);
+            HasProblem = false;
             Status = $"Sesión restaurada · {Jobs.Count} trabajo(s) en el historial.";
         }
         catch (CloudException)
@@ -175,7 +201,45 @@ public sealed partial class CloudViewModel : ObservableObject, IDisposable
         }
         finally
         {
+            _resuming = false;
             IsBusy = false;
+        }
+    }
+
+    /// <summary>
+    /// Arranque automático: si el usuario dejó el servidor encendido, se restaura la
+    /// sesión y se vuelve a encender solo. Lo llama la ventana principal al abrirse.
+    /// </summary>
+    public async Task StartAutomaticallyAsync()
+    {
+        if (!_settings.CloudServerEnabled)
+        {
+            return;
+        }
+
+        await ResumeSessionAsync();
+
+        if (IsSignedIn)
+        {
+            StartServerIfNeeded();
+        }
+    }
+
+    /// <summary>Enciende el servidor si no lo está (bandeja, arranque automático).</summary>
+    public void StartServerIfNeeded()
+    {
+        if (!IsServerRunning)
+        {
+            StartServer();
+        }
+    }
+
+    /// <summary>Apaga el servidor si está encendido.</summary>
+    public void StopServerIfRunning()
+    {
+        if (IsServerRunning)
+        {
+            StopServer();
         }
     }
 
@@ -466,8 +530,11 @@ public sealed partial class CloudViewModel : ObservableObject, IDisposable
             $"Pendiente: {result.Job?.FileName}",
             $"No se pudo imprimir {result.Job?.FileName}: {result.Error}. Queda pendiente.");
 
+        _agent.Problem += OnServerProblem;
+
         _ = _agent.RunAsync(_serverLoop.Token);
         IsServerRunning = true;
+        HasProblem = false;
         ServerText = "Servidor de impresión activo: los trabajos se imprimen en cuanto llegan.";
         _settings.CloudServerEnabled = true;
         _settings.Save();
@@ -519,7 +586,37 @@ public sealed partial class CloudViewModel : ObservableObject, IDisposable
             Platform = "windows",
         });
 
+        // Supabase rota el token de refresco en cada renovación: hay que guardar el nuevo
+        // o la próxima vez la sesión ya no valdría.
+        _client.SessionRefreshed += OnSessionRefreshed;
+
         return true;
+    }
+
+    private void OnSessionRefreshed(object? sender, CloudSession session)
+    {
+        _settings.CloudEmail = session.Email;
+        _settings.CloudRefreshToken = session.RefreshToken;
+        _settings.Save();
+    }
+
+    private void OnServerProblem(object? sender, string texto)
+    {
+        Application.Current?.Dispatcher.BeginInvoke(() =>
+        {
+            if (_client is { IsSignedIn: false })
+            {
+                StopServer();
+                ForgetSession();
+                Status = "La sesión ha caducado. Vuelve a iniciar sesión.";
+                ServerText = "Servidor detenido: sin sesión.";
+                return;
+            }
+
+            Status = $"Atención: {texto}";
+            ServerText = $"Problema: {texto}";
+            HasProblem = true;
+        });
     }
 
     private async Task<Guid> RegisterDeviceAsync(CancellationToken cancellationToken)

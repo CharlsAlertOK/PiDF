@@ -127,14 +127,21 @@ Lista de comprobación para Windows, Android, iOS y macOS:
 - [x] `PiDF.Labels`: detección y recorte de etiquetas.
 - [x] `PiDF.Pdfium`: render y texto (PDFium nativo por plataforma).
 
-### Windows (hecho en su mayor parte)
+### Windows (hecho)
 
 - [x] Ventana de nube: sesión (se **restaura** al abrir, sin repetir la contraseña),
       servidor de impresión, impresoras publicadas e historial con descargar y borrar.
 - [x] Enviar a imprimir desde el visor.
 - [x] Servidor que imprime en cuanto hay trabajo y reintenta sin marcar nada como fallido.
-- [ ] Bandeja del sistema y arranque automático del servidor: hoy el servidor vive
-      mientras la ventana principal esté abierta.
+- [x] **Bandeja del sistema**: cerrar la ventana no detiene las impresiones; el icono
+      muestra el estado (verde activo, rojo con problema) y permite abrir, encender o
+      apagar el servidor y salir.
+- [x] **Arranque automático** del servidor al abrir si estaba activado, y opción
+      «Iniciar πDF con Windows» (arranca en la bandeja con `--tray`).
+- [x] **Renovación de sesión**: el token se renueva solo antes de caducar y, si una
+      petición recibe 401, se reintenta una vez tras renovar. Verificado con el
+      servidor oculto en la bandeja: un trabajo enviado en ese momento se imprimió.
+- [x] **Auditoría** de cada cambio de estado en `job_events` (`003_audit.sql`).
 - [ ] Compartir impresoras con usuarios concretos (las tablas y políticas ya existen,
       falta la interfaz).
 
@@ -223,6 +230,18 @@ cola, impresión, reintentos, historial, borrado y aislamiento entre cuentas.
 | Cancelar y borrar | Cancelar deja el trabajo cancelado; borrar quita la fila **y** el archivo; un trabajo ya impreso no se puede cancelar |
 | Aislamiento | Otra cuenta no ve el historial, no puede reclamar trabajos, no puede leer filas ajenas ni descargar archivos ajenos |
 
+### Servidor de segundo plano (probado con la ventana cerrada)
+
+| Prueba | Resultado |
+|---|---|
+| Cerrar la ventana principal con el servidor activo | El proceso sigue vivo, oculto en la bandeja |
+| Enviar un trabajo en ese momento | Reclamado, descargado e **impreso en la CX418** |
+| Latido del equipo (`last_seen_at`) con la app oculta | Avanza cada 45 s |
+| Arrancar con `--tray` | Proceso vivo y **cero ventanas visibles**; el servidor arranca solo |
+| Token caducado a media petición | Se renueva y la petición se repite una vez (probado con el cliente HTTP falso) |
+| Token de refresco rechazado | La sesión se cierra con el mensaje «vuelve a iniciar sesión», sin bucle infinito |
+| Cambios de estado del trabajo | Quedan en `job_events`: encolado, printing, printed |
+
 Además, en la app de Windows (por automatización de interfaz): entrar, publicar las
 impresoras reales del equipo (detecta la CX418 como «Etiquetas · 4×6»), ver el historial
 con *Descargar* y *Borrar*, y **restaurar la sesión al abrir la ventana sin escribir la
@@ -278,6 +297,3 @@ Se pueden borrar desde *Authentication → Users* cuando ya no hagan falta.
 3. **Migrar a claves nuevas**: las claves JWT heredadas se retiran a principios de
    2027. La app acepta ambas (`apikey`), así que solo hay que cambiar el valor en los
    ajustes cuando toque.
-4. **Auditoría completa**: `job_events` hoy solo guarda el momento en que un equipo toma
-   el trabajo. Falta registrar el resto de cambios de estado (un disparador en
-   `print_jobs` lo resolvería sin tocar los clientes).

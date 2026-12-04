@@ -61,6 +61,10 @@ public sealed class SupabasePrintTransport : IPrintQueueTransport
 
     public Guid DeviceId { get; }
 
+    /// <summary>Renueva el token si hace falta antes de reclamar trabajo.</summary>
+    public Task EnsureReadyAsync(CancellationToken cancellationToken)
+        => _client.EnsureFreshSessionAsync(cancellationToken);
+
     public async Task<PrintJob?> ClaimNextAsync(CancellationToken cancellationToken)
     {
         var result = await _client

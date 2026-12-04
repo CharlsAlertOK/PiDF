@@ -4,10 +4,19 @@
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
+    <!-- El icono de la bandeja usa NotifyIcon de WinForms: es parte de Windows, sin paquetes nuevos. -->
+    <UseWindowsForms>true</UseWindowsForms>
     <AssemblyName>PiDF</AssemblyName>
     <RootNamespace>PiDF.App</RootNamespace>
     <ApplicationIcon>Assets\pidf.ico</ApplicationIcon>
   </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Se quitan del ámbito global para que no choquen con los tipos de WPF
+         (Application, MessageBox, Color…). Solo Shell/TrayIcon.cs los importa. -->
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
+  </ItemGroup>
 
   <ItemGroup>
     <Resource Include="Assets\pidf.ico" />
