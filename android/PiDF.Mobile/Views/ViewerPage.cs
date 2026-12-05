@@ -135,7 +135,8 @@ public sealed class ViewerPage : ContentPage
             "Guardar como PNG",
             "Guardar texto",
             "Compartir el PDF",
-            "Anotar");
+            "Anotar",
+            "Firmar");
 
         switch (opcion)
         {
@@ -159,6 +160,9 @@ public sealed class ViewerPage : ContentPage
                 break;
             case "Anotar":
                 await ChooseAnnotationAsync();
+                break;
+            case "Firmar":
+                await StampSignatureAsync();
                 break;
         }
     }
@@ -486,6 +490,60 @@ public sealed class ViewerPage : ContentPage
         catch (Exception exception)
         {
             _estado.Text = $"No se pudo anotar: {exception.Message}";
+        }
+    }
+
+    /// <summary>Estampa una firma visible con el usuario y la fecha en el centro de la página.</summary>
+    private async Task StampSignatureAsync()
+    {
+        try
+        {
+            _estado.Text = "Firmando…";
+            await Task.Yield();
+
+            var paginaActual = _paginaActual;
+            var texto = $"Firmado por {Environment.UserName} el {DateTime.Now:d}";
+
+            byte[] actualizado;
+            AnnotationRect rectGuardado;
+            const string colorFirma = "#1565C0";
+
+            using (var documento = PdfiumDocument.Load(_contenido, _clave))
+            {
+                using var pagina = documento.LoadPage(paginaActual);
+
+                var ancho = Math.Min(pagina.Width * 0.7, 260);
+                var alto = Math.Max(20, ancho * 0.18);
+                var izquierda = (pagina.Width - ancho) / 2;
+                var abajo = (pagina.Height - alto) / 2;
+
+                var anotacion = new Annotation
+                {
+                    Page = paginaActual,
+                    Kind = AnnotationKind.FreeText,
+                    Rect = new AnnotationRect(izquierda, abajo, izquierda + ancho, abajo + alto),
+                    Color = colorFirma,
+                    Contents = texto,
+                };
+
+                rectGuardado = anotacion.Rect;
+
+                if (AnnotationBridge.Apply(documento, [anotacion]) == 0)
+                {
+                    throw new InvalidOperationException("el motor no aceptó la firma.");
+                }
+
+                actualizado = documento.SaveBytes();
+            }
+
+            _contenido = actualizado;
+            _pintadas.Add((paginaActual, rectGuardado, colorFirma));
+            await RenderAsync();
+            _estado.Text = $"Firmado en la página {paginaActual + 1}: «{texto}».";
+        }
+        catch (Exception exception)
+        {
+            _estado.Text = $"No se pudo firmar: {exception.Message}";
         }
     }
 
