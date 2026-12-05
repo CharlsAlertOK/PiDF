@@ -89,6 +89,14 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     private bool _isImageMoveMode;
 
+    /// <summary>Modo de selección de la zona donde se pone un enlace.</summary>
+    [ObservableProperty]
+    private bool _isLinkMode;
+
+    /// <summary>Dirección web que se va a poner en el enlace pendiente.</summary>
+    [ObservableProperty]
+    private string _pendingLinkUri = string.Empty;
+
     /// <summary>Sección abierta en la ventana.</summary>
     [ObservableProperty]
     private AppSection _activeSection = AppSection.View;
@@ -579,6 +587,65 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         => Session is not null && pageIndex >= 0 && pageIndex < Session.PageCount
             ? Session.Pages[pageIndex].Height
             : 0;
+
+    /// <summary>Pide la dirección y deja marcado el modo para arrastrar la zona del enlace.</summary>
+    [RelayCommand]
+    private void StartLink()
+    {
+        var dialog = new TextPromptDialog(
+            "Poner un enlace",
+            "Dirección que se abrirá al pulsar esa zona (por ejemplo https://pidf.app)")
+        {
+            Owner = Application.Current?.MainWindow,
+        };
+
+        if (dialog.ShowDialog() != true || string.IsNullOrWhiteSpace(dialog.Text))
+        {
+            return;
+        }
+
+        PendingLinkUri = dialog.Text;
+        IsLinkMode = true;
+    }
+
+    private async Task AddLinkAsync(int pageIndex, PdfRect area)
+    {
+        var content = _content;
+        var uri = PendingLinkUri;
+        PendingLinkUri = string.Empty;
+
+        if (content is null || string.IsNullOrWhiteSpace(uri))
+        {
+            return;
+        }
+
+        var alto = GetPageHeightPoints(pageIndex);
+        if (alto <= 0)
+        {
+            return;
+        }
+
+        try
+        {
+            // El arrastre se mide desde arriba; el enlace va en coordenadas del PDF.
+            await ApplyEditAsync(
+                actual => PdfLinkBuilder.AddUriLink(
+                    actual,
+                    pageIndex,
+                    area.X,
+                    alto - area.Bottom,
+                    area.Right,
+                    alto - area.Y,
+                    uri,
+                    _password),
+                $"Enlace añadido: {uri}",
+                keepPage: CurrentPage);
+        }
+        catch (Exception exception) when (exception is ArgumentException or InvalidOperationException or PdfiumException)
+        {
+            StatusText = $"No se pudo poner el enlace: {exception.Message}";
+        }
+    }
 
     // --- Herramientas de anotación --------------------------------------------
 
@@ -2453,7 +2520,18 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     /// <summary>Se puede arrastrar una zona cuando hay un modo de marcado activo.</summary>
     public bool CanSelectArea =>
-        IsSelectionMode || IsRedactionMode || IsFieldMode || IsSignatureMode || IsTextMode || IsCoverMode;
+        IsSelectionMode || IsRedactionMode || IsFieldMode || IsSignatureMode || IsTextMode || IsCoverMode || IsLinkMode;
+
+    partial void OnIsLinkModeChanged(bool value)
+    {
+        if (value)
+        {
+            ApagarModosExcepto(MarcadoMode.Enlace);
+            StatusText = "Arrastra sobre la página la zona que quieres que abra el enlace.";
+        }
+
+        OnPropertyChanged(nameof(CanSelectArea));
+    }
 
     partial void OnIsTextModeChanged(bool value)
     {
@@ -2569,6 +2647,11 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         {
             IsImageMoveMode = false;
         }
+
+        if (activo != MarcadoMode.Enlace)
+        {
+            IsLinkMode = false;
+        }
     }
 
     private enum MarcadoMode
@@ -2580,6 +2663,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         Texto,
         Tapar,
         Imagen,
+        Enlace,
     }
 
     /// <summary>Registra la zona que el usuario acaba de arrastrar sobre una página.</summary>
@@ -2588,6 +2672,19 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         var session = Session;
         if (session is null || pageIndex < 0 || pageIndex >= session.PageCount || rect.IsEmpty)
         {
+            return;
+        }
+
+        if (IsLinkMode)
+        {
+            var zona = new PdfRect(rect.X, rect.Y, rect.Width, rect.Height);
+            if (zona.Width < 8 || zona.Height < 8)
+            {
+                return;
+            }
+
+            IsLinkMode = false;
+            _ = AddLinkAsync(pageIndex, zona);
             return;
         }
 

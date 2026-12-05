@@ -23,6 +23,7 @@ public readonly record struct PdfAnnotData(
     public static string NameFromPdfium(int subtype) => subtype switch
     {
         1 => "Text",
+        2 => "Link",
         3 => "FreeText",
         4 => "Line",
         5 => "Square",

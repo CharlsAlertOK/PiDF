@@ -12,10 +12,10 @@ El desarrollo va por **E9 de E10**. Hoy hay **62 de 68 funciones hechas en Windo
 
 | | Windows | Android |
 |---|---|---|
-| Hechas | **63** | **24** |
+| Hechas | **64** | **24** |
 | En curso | 3 | 3 |
-| Pendientes | 8 | 32 (10 no aplican) |
-| Pruebas automáticas | **166**, en verde en cada push | — |
+| Pendientes | 7 | 32 (10 no aplican) |
+| Pruebas automáticas | **168**, en verde en cada push | — |
 
 ### Hoja de ruta por módulos
 
@@ -26,7 +26,7 @@ El desarrollo va por **E9 de E10**. Hoy hay **62 de 68 funciones hechas en Windo
 | Visor y lectura (8) | 8 ✅ | 3 ✅ · 1 🚧 · 3 ⬜ · 1 ➖ |
 | Anotar y comentar (5) | 5 ✅ | 3 ✅ · 1 🚧 · 1 ⬜ |
 | Firmar (6) | 5 ✅ · 1 ⬜ | 1 ✅ · 1 🚧 · 4 ⬜ |
-| Editar texto e imágenes (5) | 4 ✅ · 1 ⬜ | 2 ✅ · 3 ⬜ |
+| Editar texto e imágenes (5) | 5 ✅ | 2 ✅ · 3 ⬜ |
 | Formularios (4) | 4 ✅ | 3 ⬜ · 1 ➖ |
 | Organizar páginas (5) | 5 ✅ | 5 ✅ |
 | OCR (3) | 3 ✅ | 3 ⬜ |

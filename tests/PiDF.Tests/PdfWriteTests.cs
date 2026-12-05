@@ -176,4 +176,41 @@ public sealed class PdfWriteTests
         using var documento = PdfiumDocument.Load(result);
         Assert.Contains("Contrato", documento.GetTextLayout(0).Text, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void ANewLinkIsARealLinkAnnotation()
+    {
+        var result = PdfLinkBuilder.AddUriLink(
+            MinimalPdfFactory.BlankPage(),
+            0,
+            left: 100,
+            bottom: 600,
+            right: 320,
+            top: 624,
+            "https://pidf.app/precios");
+
+        using var documento = PdfiumDocument.Load(result);
+        using var pagina = documento.LoadPage(0);
+
+        // El subtipo 2 de PDFium es /Link.
+        Assert.Contains(2, pagina.GetAnnotationSubtypes());
+
+        // El diccionario no se comprime: la acción /URI tiene que estar legible.
+        var texto = System.Text.Encoding.Latin1.GetString(result);
+        Assert.Contains("/URI", texto, StringComparison.Ordinal);
+        Assert.Contains("https://pidf.app/precios", texto, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void LinksWithADangerousSchemeAreRejected()
+    {
+        Assert.Throws<ArgumentException>(() => PdfLinkBuilder.AddUriLink(
+            MinimalPdfFactory.BlankPage(),
+            0,
+            100,
+            600,
+            320,
+            624,
+            "javascript:alert(1)"));
+    }
 }

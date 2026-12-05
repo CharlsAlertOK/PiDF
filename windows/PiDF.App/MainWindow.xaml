@@ -533,6 +533,14 @@
                 <TextBlock Style="{StaticResource RibbonLabel}" Text="Traer FDF" />
               </StackPanel>
             </Button>
+            <Button Style="{StaticResource RibbonButton}"
+                    Command="{Binding StartLinkCommand}"
+                    AutomationProperties.Name="Poner un enlace" ToolTip="Poner un enlace web en una zona de la página">
+              <StackPanel>
+                <ui:SymbolIcon Symbol="Link24" FontSize="22" HorizontalAlignment="Center" />
+                <TextBlock Style="{StaticResource RibbonLabel}" Text="Enlace" />
+              </StackPanel>
+            </Button>
             <Border Style="{StaticResource RibbonSeparator}" />
             <Button Style="{StaticResource RibbonButton}"
                     Command="{Binding InsertPagesCommand}"
