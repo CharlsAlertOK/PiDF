@@ -32,7 +32,8 @@ public static class AnnotationBridge
             azul,
             (byte)Math.Clamp(Math.Round(annotation.Opacity * 255), 0, 255),
             annotation.Contents,
-            trazo);
+            trazo,
+            annotation.Author);
     }
 
     /// <summary>

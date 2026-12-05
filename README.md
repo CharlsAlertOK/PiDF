@@ -36,17 +36,18 @@ Los editores de PDF gratuitos suelen limitar lo importante: 3 páginas al conver
 | **OCR**: reconocer el texto de un escaneo con el motor de Windows y guardarlo | **Hecho** |
 | **Comprimir**: recomprimir las páginas a JPEG conservando el tamaño | **Hecho** |
 | **Formularios**: listar y rellenar los campos de un AcroForm | **Hecho** |
+| **Insertar**, **comparar** versiones e **imágenes a PDF** | **Hecho** |
 | CLI: `info`, `render`, `text`, `find`, `labels`, `diagnose`, `crop`, `print`, `printers` | **Hecho** |
 | **Nube**: sesión, cola de impresión remota, historial con retención de 30 días | **Núcleo hecho**, interfaz en curso (E-nube) |
 | Visor: diseños de página y panel de propiedades | En curso (E1) |
-| App Android (MAUI): nube + visor básico | Planificado |
-| Anotar y comentar + XFDF | Planificado (E2) |
-| Organizar páginas, unir, dividir, marcas de agua | Planificado (E3) |
+| App Android (MAUI): nube + visor básico | En curso |
+| Anotar y comentar + XFDF | Anotar **hecho**; XFDF pendiente (E2) |
+| Organizar páginas, unir, dividir, marcas de agua | Organizar **hecho**; marcas de agua pendientes (E3) |
 | Editar texto e imágenes | Planificado (E4) |
 | Firmar (dibujada y con certificado) | Planificado (E5) |
 | Formularios (rellenar y crear) | Rellenar **hecho** (E6); crear, pendiente |
 | Cifrado, permisos y redacción real | Planificado (E7) |
-| Conversión y comparación | Planificado (E9) |
+| Conversión y comparación | **Hecho** (E9) |
 | Lanzamiento 1.0 | Planificado (E10) |
 
 ## Requisitos

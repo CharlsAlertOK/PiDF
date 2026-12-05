@@ -32,6 +32,7 @@ internal static class Program
                 "text" => Text(args),
                 "crop" => Crop(args),
                 "merge" => Merge(args),
+                "insert" => Insert(args),
                 "rotate" => Rotate(args),
                 "compare" => Compare(args),
                 "image2pdf" => ImageToPdfCommand(args),
@@ -521,52 +522,36 @@ internal static class Program
         }
 
         var password = CommandLine.Value(args, "--password");
-        using var documentoA = PdfiumDocument.Load(File.ReadAllBytes(positional[0]), password);
-        using var documentoB = PdfiumDocument.Load(File.ReadAllBytes(positional[1]), password);
+        var diferencias = PdfComparer.Compare(
+            File.ReadAllBytes(positional[0]),
+            File.ReadAllBytes(positional[1]),
+            password);
 
-        var paginas = Math.Max(documentoA.PageCount, documentoB.PageCount);
-        var distintas = 0;
-
-        for (var index = 0; index < paginas; index++)
+        foreach (var pagina in diferencias)
         {
-            var textoA = index < documentoA.PageCount ? documentoA.GetTextLayout(index).Text : string.Empty;
-            var textoB = index < documentoB.PageCount ? documentoB.GetTextLayout(index).Text : string.Empty;
+            Console.WriteLine($"Página {pagina.PageNumber}: distinta");
 
-            if (string.Equals(textoA, textoB, StringComparison.Ordinal))
-            {
-                continue;
-            }
-
-            distintas++;
-            Console.WriteLine($"Página {index + 1}: distinta");
-
-            var lineasA = SepararLineas(textoA);
-            var lineasB = SepararLineas(textoB);
-
-            foreach (var linea in lineasA.Except(lineasB).Take(10))
+            foreach (var linea in pagina.Removed.Take(10))
             {
                 Console.WriteLine($"  - solo en el primero: {linea}");
             }
 
-            foreach (var linea in lineasB.Except(lineasA).Take(10))
+            foreach (var linea in pagina.Added.Take(10))
             {
                 Console.WriteLine($"  + solo en el segundo: {linea}");
             }
         }
 
-        Console.WriteLine(distintas == 0
+        using var documentoA = PdfiumDocument.Load(File.ReadAllBytes(positional[0]), password);
+        using var documentoB = PdfiumDocument.Load(File.ReadAllBytes(positional[1]), password);
+        var paginas = Math.Max(documentoA.PageCount, documentoB.PageCount);
+
+        Console.WriteLine(diferencias.Count == 0
             ? $"Los dos documentos tienen el mismo texto ({paginas} página(s))."
-            : $"{distintas} de {paginas} página(s) con diferencias.");
+            : $"{diferencias.Count} de {paginas} página(s) con diferencias.");
 
         return 0;
     }
-
-    private static List<string> SepararLineas(string texto)
-        => texto
-            .Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
-            .Select(linea => linea.Trim())
-            .Where(linea => linea.Length > 0)
-            .ToList();
 
     private static int Merge(string[] args)
     {        var positional = CommandLine.Positional(args);
@@ -586,6 +571,30 @@ internal static class Program
 
         Console.WriteLine(
             $"Unido: {positional[0]} ({DocumentTools.CountPages(merged)} páginas de {documents.Count} documento(s)).");
+        return 0;
+    }
+
+    private static int Insert(string[] args)
+    {
+        var positional = CommandLine.Positional(args);
+        if (positional.Count < 3)
+        {
+            return Fail("Uso: pidf insert <salida.pdf> <documento.pdf> <insertar.pdf> --after <página> [--password clave]");
+        }
+
+        var afterText = CommandLine.Value(args, "--after");
+        if (!int.TryParse(afterText, NumberStyles.Integer, CultureInfo.InvariantCulture, out var after) || after < 0)
+        {
+            return Fail("Indica después de qué página insertar con --after <número> (0 = al principio).");
+        }
+
+        var destino = File.ReadAllBytes(positional[1]);
+        var extra = File.ReadAllBytes(positional[2]);
+
+        var resultado = PdfPageOperations.Insert(destino, extra, after, CommandLine.Value(args, "--password"));
+        File.WriteAllBytes(positional[0], resultado);
+
+        Console.WriteLine($"Insertado: {positional[0]} ({DocumentTools.CountPages(resultado)} páginas).");
         return 0;
     }
 
@@ -787,6 +796,8 @@ internal static class Program
         Console.WriteLine("  pidf rotate <entrada.pdf> <salida.pdf> --degrees 90 [--page N | --all]");
         Console.WriteLine("      Gira una página (o todas con --all) sin tocar el resto.");
         Console.WriteLine("  pidf merge <salida.pdf> <entrada1.pdf> <entrada2.pdf> ...");        Console.WriteLine("      Une varios PDF en uno, en el orden indicado.");
+        Console.WriteLine("  pidf insert <salida.pdf> <documento.pdf> <insertar.pdf> --after <página>");
+        Console.WriteLine("      Mete todas las páginas del segundo PDF detrás de la página indicada (0 = al principio).");
         Console.WriteLine("  pidf extract <entrada.pdf> <salida.pdf> --pages 2-4 [--password clave]");
         Console.WriteLine("      Saca un documento nuevo con esas páginas (numeración desde 1).");
         Console.WriteLine("  pidf split <entrada.pdf> --out <carpeta> [--every N] [--password clave]");

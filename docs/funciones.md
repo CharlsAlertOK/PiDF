@@ -50,7 +50,7 @@ interfaz, archivos, notificaciones y el binario de PDFium.
 | Función | Dónde | Windows | Android | iOS |
 |---|---|---|---|---|
 | Resaltar, subrayar, tachar | `PiDF.Annotations` | **Hecho** (arrastrar sobre la página) | Hecho (resaltar) | Planificado |
-| Notas y comentarios con autor y fecha | igual | Planificado | En curso (nota simple, sin autor) | Planificado |
+| Notas y comentarios con autor y fecha | igual | **Hecho** (pide el texto y guarda autor y fecha) | En curso (nota simple, sin autor) | Planificado |
 | Lápiz, rectángulo, flecha, texto, sello | igual | **Hecho** (lápiz y flecha) | Hecho (lápiz, recuadro, flecha) | Planificado |
 | Guardar como anotaciones reales del PDF | `FPDFPage_CreateAnnot` | **Hecho** (probado) | Hecho | Planificado |
 | Importar / exportar XFDF | `PiDF.Annotations` | **Hecho** (7 pruebas) | Planificado | Planificado |
@@ -93,7 +93,7 @@ interfaz, archivos, notificaciones y el binario de PDFium.
 | Función | Dónde | Windows | Android | iOS |
 |---|---|---|---|---|
 | Mover, duplicar y eliminar páginas | `PiDF.Pdf` | Hecho (eliminar, extraer, girar) | Hecho (girar, extraer, borrar) | Planificado |
-| Insertar páginas desde otro PDF | `PiDF.Pdf` | Planificado | Hecho (unir con otro PDF) | Planificado |
+| Insertar páginas desde otro PDF | `PiDF.Pdf` | **Hecho** | Hecho (unir con otro PDF) | Planificado |
 | Unir, dividir y extraer rangos | `PiDF.Pdf` | Hecho (CLI: `merge`, `split`, `extract`) | Hecho (unir y extraer) | Planificado |
 | Marcas de agua y numeración | `PiDF.Pdf` | Planificado | Planificado | Planificado |
 | Guardado seguro con copia `.bak` | `PiDF.App` | Hecho | Planificado | Planificado |
@@ -146,7 +146,7 @@ interfaz, archivos, notificaciones y el binario de PDFium.
 
 | Función | Dónde | Windows | Android | iOS |
 |---|---|---|---|---|
-| Comparar dos versiones lado a lado | `PiDF.Compare` (nuevo) | Planificado | — | — |
+| Comparar dos versiones (informe de cambios) | `PiDF.Pdf` | **Hecho** (página a página, por texto) | — | — |
 
 ### Módulo 12 · Convertir (E9)
 
@@ -154,7 +154,7 @@ interfaz, archivos, notificaciones y el binario de PDFium.
 |---|---|---|---|---|
 | PDF a imagen (PNG, JPEG, TIFF) | `PiDF.Pdfium` | Hecho (`render`) | Hecho (compartir PNG) | Planificado |
 | PDF a texto | `PiDF.Pdfium` | Hecho (`text`) | Hecho (compartir texto) | Planificado |
-| Imagen a PDF | `PiDF.Pdf` | Planificado | Planificado | Planificado |
+| Imagen a PDF | `PiDF.Pdf` | **Hecho** | Planificado | Planificado |
 
 ---
 

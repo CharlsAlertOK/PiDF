@@ -269,6 +269,25 @@ public partial class MainWindow : Window
             return;
         }
 
+        string? contents = null;
+        if (tipo == PiDF.Annotations.AnnotationKind.Note)
+        {
+            var dialogo = new TextPromptDialog(
+                "Nueva nota",
+                "Escribe el comentario. Se guardará con tu usuario y la fecha, y lo verá quien abra el PDF.",
+                string.Empty)
+            {
+                Owner = this,
+            };
+
+            if (dialogo.ShowDialog() != true)
+            {
+                return;
+            }
+
+            contents = dialogo.Text;
+        }
+
         // La vista mide desde arriba y el PDF desde abajo: hay que darle la vuelta.
         var rect = PiDF.Annotations.AnnotationRect.FromPoints(
             e.X,
@@ -277,7 +296,7 @@ public partial class MainWindow : Window
             alto - e.Y);
 
         ViewModel.ClearAnnotationTool();
-        await ViewModel.AddAnnotationAsync(e.PageIndex, tipo.Value, rect, null);
+        await ViewModel.AddAnnotationAsync(e.PageIndex, tipo.Value, rect, contents);
     }
 
     private void OnWindowSizeChanged(object sender, SizeChangedEventArgs e)

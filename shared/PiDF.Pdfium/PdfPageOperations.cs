@@ -62,9 +62,56 @@ public static class PdfPageOperations
         return document.SaveBytes();
     }
 
+    /// <summary>
+    /// Inserta todas las páginas de <paramref name="source"/> dentro de
+    /// <paramref name="target"/> a partir de <paramref name="atIndex"/> (0-based). Si el
+    /// índice es el número de páginas del destino, se añaden al final.
+    /// </summary>
+    public static byte[] Insert(
+        byte[] target,
+        byte[] source,
+        int atIndex,
+        string? password = null,
+        string? sourcePassword = null)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+        ArgumentNullException.ThrowIfNull(source);
+
+        using var destination = PdfiumDocument.Load(target, password);
+        using var origin = PdfiumDocument.Load(source, sourcePassword);
+
+        if (origin.PageCount == 0)
+        {
+            throw new InvalidOperationException("El documento que se quiere insertar no tiene páginas.");
+        }
+
+        var insertAt = Math.Clamp(atIndex, 0, destination.PageCount);
+        var all = Enumerable.Range(0, origin.PageCount).ToList();
+
+        // Se construye un documento nuevo importando por tandas en orden. Importar dentro
+        // del documento ya cargado y con índice no aplica los cambios en este PDFium
+        // (comprobado: el documento se quedaba con las páginas de antes).
+        using var result = PdfiumDocument.CreateNew();
+
+        if (insertAt > 0)
+        {
+            result.ImportPages(destination, Enumerable.Range(0, insertAt).ToList());
+        }
+
+        result.ImportPages(origin, all);
+
+        if (insertAt < destination.PageCount)
+        {
+            result.ImportPages(
+                destination,
+                Enumerable.Range(insertAt, destination.PageCount - insertAt).ToList());
+        }
+
+        return result.SaveBytes();
+    }
+
     /// <summary>Extrae las páginas indicadas a un documento nuevo.</summary>
-    public static byte[] Extract(byte[] source, IReadOnlyList<int> pages, string? password = null)
-        => Build(source, pages, null, password);
+    public static byte[] Extract(byte[] source, IReadOnlyList<int> pages, string? password = null)        => Build(source, pages, null, password);
 
     /// <summary>Elimina las páginas indicadas.</summary>
     public static byte[] Delete(byte[] source, IReadOnlyList<int> pagesToDelete, string? password = null)

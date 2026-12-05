@@ -480,7 +480,15 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     /// <summary>Añade una anotación a la página indicada (0-based) y marca el documento.</summary>
     public Task AddAnnotationAsync(int pageIndex, AnnotationKind kind, AnnotationRect rect, string? contents)
-        => ApplyEditAsync(
+    {
+        // El autor va en /T y, en las notas, también en el texto: así se ve al abrir el
+        // comentario en cualquier lector, sin depender de que muestre el panel de anotaciones.
+        var author = Environment.UserName;
+        var text = kind == AnnotationKind.Note && !string.IsNullOrWhiteSpace(contents)
+            ? $"{author} · {DateTime.Now:g}{Environment.NewLine}{contents}"
+            : contents;
+
+        return ApplyEditAsync(
             content =>
             {
                 using var documento = PdfiumDocument.Load(content, _password);
@@ -492,7 +500,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                             Page = pageIndex,
                             Kind = kind,
                             Rect = rect,
-                            Contents = contents,
+                            Contents = text,
+                            Author = author,
                             Color = ColorFor(kind),
                         },
                     ]);
@@ -501,6 +510,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             },
             $"{(kind == AnnotationKind.Note ? "Nota" : "Anotación")} añadida en la página {pageIndex + 1}. Guarda para conservarla.",
             keepPage: pageIndex + 1);
+    }
 
     /// <summary>
     /// Añade un trazo (lápiz) o una flecha. Los puntos llegan en coordenadas del PDF
@@ -676,10 +686,52 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             $"{cuantos} documento(s) añadidos al final.");
     }
 
+    /// <summary>
+    /// Inserta las páginas de otro PDF justo después de la página actual, para poder
+    /// intercalar documentos sin tener que unirlos al final.
+    /// </summary>
+    [RelayCommand]
+    private Task InsertPages()
+    {
+        var content = _content;
+        if (content is null)
+        {
+            return Task.CompletedTask;
+        }
+
+        var dialog = new Microsoft.Win32.OpenFileDialog
+        {
+            Title = $"Insertar PDF después de la página {CurrentPage}",
+            Filter = "Documento PDF (*.pdf)|*.pdf",
+            Multiselect = false,
+        };
+
+        if (dialog.ShowDialog() != true)
+        {
+            return Task.CompletedTask;
+        }
+
+        byte[] extra;
+        try
+        {
+            extra = File.ReadAllBytes(dialog.FileName);
+        }
+        catch (IOException exception)
+        {
+            StatusText = $"No se pudo leer el PDF: {exception.Message}";
+            return Task.CompletedTask;
+        }
+
+        var despues = CurrentPage;
+        return ApplyEditAsync(
+            original => PdfPageOperations.Insert(original, extra, despues, _password),
+            $"{Path.GetFileName(dialog.FileName)} insertado después de la página {despues}.",
+            keepPage: despues + 1);
+    }
+
     /// <summary>Guarda cada página del documento como un PDF suelto.</summary>
     [RelayCommand]
-    private Task SplitDocument()
-    {
+    private Task SplitDocument()    {
         var content = _content;
         if (content is null)
         {
@@ -959,6 +1011,148 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             actual => PdfPageOperations.FillForm(actual, values, out _, _password),
             $"Formulario rellenado: {values.Count} campo(s). Guarda para conservarlo.",
             keepPage: CurrentPage);
+    }
+
+    /// <summary>
+    /// Compara el documento abierto con otro PDF y enseña, página a página, las líneas que
+    /// se han quitado y las que se han añadido.
+    /// </summary>
+    [RelayCommand]
+    private async Task CompareWith()
+    {
+        var content = _content;
+        if (content is null)
+        {
+            return;
+        }
+
+        var dialog = new Microsoft.Win32.OpenFileDialog
+        {
+            Title = "Comparar con otro PDF",
+            Filter = "Documento PDF (*.pdf)|*.pdf",
+            Multiselect = false,
+        };
+
+        if (dialog.ShowDialog() != true)
+        {
+            return;
+        }
+
+        byte[] other;
+        try
+        {
+            other = File.ReadAllBytes(dialog.FileName);
+        }
+        catch (IOException exception)
+        {
+            StatusText = $"No se pudo leer el PDF: {exception.Message}";
+            return;
+        }
+
+        IReadOnlyList<PageDifference> differences;
+        try
+        {
+            differences = await Task.Run(() => PdfComparer.Compare(content, other, _password));
+        }
+        catch (Exception exception) when (exception is InvalidOperationException or PdfiumException)
+        {
+            StatusText = $"No se pudieron comparar los documentos: {exception.Message}";
+            return;
+        }
+
+        var name = Path.GetFileName(dialog.FileName);
+        StatusText = differences.Count == 0
+            ? $"«{name}» tiene el mismo texto que el documento abierto."
+            : $"{differences.Count} página(s) con cambios respecto a «{name}».";
+
+        var window = new CompareWindow(differences, name)
+        {
+            Owner = Application.Current?.MainWindow,
+        };
+
+        window.ShowDialog();
+    }
+
+    /// <summary>
+    /// Crea un PDF a partir de imágenes (una página por imagen), conservando su proporción
+    /// a 96 ppp. Sirve para juntar fotos o capturas en un documento.
+    /// </summary>
+    [RelayCommand]
+    private async Task ImagesToPdf()
+    {
+        var dialog = new Microsoft.Win32.OpenFileDialog
+        {
+            Title = "Elige las imágenes del PDF",
+            Filter = "Imágenes (*.png;*.jpg;*.jpeg;*.bmp;*.tif;*.tiff)|*.png;*.jpg;*.jpeg;*.bmp;*.tif;*.tiff|Todos los archivos (*.*)|*.*",
+            Multiselect = true,
+        };
+
+        if (dialog.ShowDialog() != true || dialog.FileNames.Length == 0)
+        {
+            return;
+        }
+
+        var save = new Microsoft.Win32.SaveFileDialog
+        {
+            Title = "Guardar el PDF con las imágenes",
+            Filter = "Documento PDF (*.pdf)|*.pdf",
+            FileName = "imagenes.pdf",
+            AddExtension = true,
+            DefaultExt = ".pdf",
+        };
+
+        if (save.ShowDialog() != true)
+        {
+            return;
+        }
+
+        try
+        {
+            StatusText = "Creando el PDF con las imágenes…";
+
+            var paths = dialog.FileNames;
+            var pdf = await Task.Run(() => FromImages(paths));
+            await File.WriteAllBytesAsync(save.FileName, pdf);
+
+            StatusText = $"{paths.Length} imagen(es) en {Path.GetFileName(save.FileName)}.";
+            await LoadAsync(save.FileName);
+        }
+        catch (Exception exception) when (exception is IOException or NotSupportedException or InvalidOperationException)
+        {
+            StatusText = $"No se pudo crear el PDF: {exception.Message}";
+        }
+    }
+
+    private static byte[] FromImages(string[] paths)
+    {
+        var pages = new List<ImageToPdf.JpegPage>(paths.Length);
+
+        foreach (var path in paths)
+        {
+            using var stream = File.OpenRead(path);
+
+            var decoder = System.Windows.Media.Imaging.BitmapDecoder.Create(
+                stream,
+                System.Windows.Media.Imaging.BitmapCreateOptions.PreservePixelFormat,
+                System.Windows.Media.Imaging.BitmapCacheOption.OnLoad);
+
+            var frame = decoder.Frames[0];
+
+            // El PDF guarda JPEG, así que se recodifica: sirve para PNG, BMP y TIFF.
+            var encoder = new System.Windows.Media.Imaging.JpegBitmapEncoder { QualityLevel = 88 };
+            encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(frame));
+
+            using var memory = new MemoryStream();
+            encoder.Save(memory);
+
+            // 96 ppp de pantalla convertidos a puntos (72 por pulgada).
+            pages.Add(new ImageToPdf.JpegPage(
+                memory.ToArray(),
+                frame.PixelWidth * 72.0 / 96.0,
+                frame.PixelHeight * 72.0 / 96.0));
+        }
+
+        return ImageToPdf.FromJpegsWithSize(pages);
     }
 
     /// <summary>Guarda la página actual como imagen PNG a 150 ppp.</summary>

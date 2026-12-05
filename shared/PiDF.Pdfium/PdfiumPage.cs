@@ -545,6 +545,17 @@ public sealed unsafe class PdfiumPage : IDisposable
             }
         }
 
+        if (!string.IsNullOrWhiteSpace(spec.Author))
+        {
+            fixed (char* autor = spec.Author)
+            {
+                // /T es el campo estándar del autor de una anotación: los visores lo muestran
+                // en el panel de comentarios. Es la misma llamada que ya usa /V en los
+                // formularios, que está probada.
+                _ = PdfiumNative.FPDFAnnot_SetStringValue(annot, "T", (nint)autor);
+            }
+        }
+
         return true;
     }
 

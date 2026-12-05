@@ -1,6 +1,6 @@
-# OCR, comprimir y formularios
+# OCR, comprimir, formularios y otras herramientas
 
-Tres herramientas que trabajan sobre el documento abierto. Están en la barra del editor de
+Varias herramientas que trabajan sobre el documento abierto. Están en la barra del editor de
 Windows, junto a «Dividir…».
 
 ## Reconocer texto (OCR)
@@ -48,3 +48,45 @@ recorrido por el diccionario no necesita nada de eso y hace lo mismo para leer y
 
 Comprobado de punta a punta: se rellena un PDF de prueba, se guarda con `FPDF_SaveAsCopy` y, al
 volver a abrirlo, los valores siguen ahí (`nombre = 'Carlos prueba'`, `acepto = 'Yes'`).
+
+## Insertar páginas de otro PDF
+
+**Insertar…** mete todas las páginas de otro archivo justo detrás de la página en la que estás.
+Es distinto de **Unir…**, que siempre añade al final.
+
+- Sirve para intercalar un anexo en medio de un contrato, o para meter una hoja escaneada en su
+  sitio sin rehacer el documento.
+- El resultado se reconstruye importando las páginas por tandas en orden. Nota de
+  implementación: `ImportPages` dentro del documento ya cargado y con índice **no aplica los
+  cambios** en este PDFium (el documento se quedaba con las páginas de antes); construir un
+  documento nuevo e importar por tandas sí funciona, y es lo que hace `PdfPageOperations.Insert`.
+- En la línea de comandos: `pidf insert <salida.pdf> <documento.pdf> <insertar.pdf> --after 2`.
+
+## Comparar dos versiones
+
+**Comparar…** pide otro PDF y enseña un informe página a página con las líneas que solo están en
+el documento abierto (en rojo, con «−») y las que solo están en el otro (en verde, con «+»).
+
+- Compara **texto**, no aspecto: dos escaneos sin capa de texto saldrán siempre iguales. Para
+  esos casos, primero OCR.
+- También está en el CLI: `pidf compare a.pdf b.pdf`.
+
+## Imágenes a PDF
+
+**Imágenes a PDF…** pide una o varias imágenes (PNG, JPG, BMP, TIFF) y crea un PDF con una página
+por imagen, conservando la proporción a 96 ppp.
+
+- Las imágenes se recodifican a JPEG (calidad 88) porque el PDF las guarda así. Si vienen de un
+  PNG con transparencia, el fondo sale blanco.
+- Al terminar, el PDF se abre solo para que lo veas.
+
+## Notas con autor y fecha
+
+La herramienta **Nota** pide el comentario en un cuadro de texto y guarda:
+
+- el autor en `/T`, que es el campo estándar de la anotación (los visores lo enseñan en el panel
+  de comentarios), y
+- el texto como «usuario · fecha» seguido del comentario, para que se lea aunque el visor no
+  muestre el panel.
+
+El autor es el usuario de Windows de la sesión.

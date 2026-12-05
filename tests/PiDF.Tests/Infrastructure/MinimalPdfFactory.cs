@@ -146,8 +146,43 @@ internal static class MinimalPdfFactory
         return Assemble(objects);
     }
 
-    private static string Escape(string text)
-        => text.Replace("\\", "\\\\", StringComparison.Ordinal)
+    /// <summary>
+    /// Un documento con una página por texto, cada una con su propia frase. Sirve para
+    /// comprobar el orden de las páginas después de insertar, unir o dividir.
+    /// </summary>
+    public static byte[] TextPages(params string[] texts)
+    {
+        if (texts.Length == 0)
+        {
+            throw new ArgumentException("Hace falta al menos un texto.", nameof(texts));
+        }
+
+        // 1 catálogo, 2 árbol de páginas y, por cada página, la página, su flujo y la fuente
+        // compartida se repite para no complicar los índices.
+        var kids = new StringBuilder();
+        for (var i = 0; i < texts.Length; i++)
+        {
+            kids.Append(3 + (i * 3)).Append(" 0 R ");
+        }
+
+        var objects = new List<string>
+        {
+            "<< /Type /Catalog /Pages 2 0 R >>",
+            $"<< /Type /Pages /Kids [{kids.ToString().TrimEnd()}] /Count {texts.Length} >>",
+        };
+
+        for (var i = 0; i < texts.Length; i++)
+        {
+            var stream = $"BT /F1 14 Tf 72 700 Td ({Escape(texts[i])}) Tj ET";
+            objects.Add($"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents {4 + (i * 3)} 0 R /Resources << /Font << /F1 {5 + (i * 3)} 0 R >> >> >>");
+            objects.Add($"<< /Length {stream.Length} >>\nstream\n{stream}endstream");
+            objects.Add("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>");
+        }
+
+        return Assemble(objects);
+    }
+
+    private static string Escape(string text)        => text.Replace("\\", "\\\\", StringComparison.Ordinal)
             .Replace("(", "\\(", StringComparison.Ordinal)
             .Replace(")", "\\)", StringComparison.Ordinal);
 
