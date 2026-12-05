@@ -328,11 +328,32 @@ Se pueden borrar desde *Authentication → Users* cuando ya no hagan falta.
 ### Pendiente de configurar
 
 1. **Crear tu cuenta** desde la app (botón *Crear cuenta*) y confirmar el correo.
-2. **Plantilla del código de restablecimiento**: el servicio de correo integrado de
-   Supabase no permite editar plantillas ni enviar muchos correos (devuelve **429** a los
-   pocos envíos); para enviar un **código** de 6 dígitos hace falta un **SMTP propio**
-   (Resend, Brevo o similar tienen plan gratuito). Mientras tanto, el restablecimiento
-   funciona pegando el **enlace** del correo.
-3. **Migrar a claves nuevas**: las claves JWT heredadas se retiran a principios de
+2. **Migrar a claves nuevas**: las claves JWT heredadas se retiran a principios de
    2027. La app acepta ambas (`apikey`), así que solo hay que cambiar el valor en los
    ajustes cuando toque.
+
+### Correo propio (hecho)
+
+El SMTP integrado de Supabase solo deja unos pocos correos por hora y no permite tocar el
+remitente. Ya está conectado **Brevo**:
+
+| Dato | Valor |
+|---|---|
+| Servidor | `smtp-relay.brevo.com`, puerto `587` |
+| Usuario | el que da Brevo en *SMTP & API* (`…@smtp-brevo.com`) |
+| Remitente | `no-reply@pidf.app` con nombre `πDF` |
+| Límite | 30 correos/hora (se puede subir en *Authentication → Rate Limits*) |
+
+El dominio `pidf.app` está **autenticado** en Brevo con DKIM (`brevo1` y `brevo2`), DMARC y
+el registro `brevo-code`, todos en Cloudflare. La contraseña SMTP solo existe en el panel de
+Supabase; **no** se guarda en el repositorio.
+
+Para que el enlace de confirmación lleve al sitio correcto, en *Authentication → URL
+Configuration* el **Site URL** es `https://pidf.app` y las *Redirect URLs* son
+`https://pidf.app/**` y `https://www.pidf.app/**`.
+
+### Sitio web (hecho)
+
+`https://pidf.app` está publicado con un Worker de activos estáticos de Cloudflare
+(`pidf-web`) servido por dos Routes de la zona. El código del sitio vive en [`web/`](../web).
+Desde la portada se puede **crear cuenta, entrar y reenviar el correo de confirmación**.

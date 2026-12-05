@@ -78,6 +78,7 @@
       <input id="clave" type="password" autocomplete="current-password" required />
       <button type="submit">Entrar</button>
       <button type="button" class="secundario" id="crear">Crear cuenta</button>
+      <button type="button" class="secundario" id="reenviar" hidden>Reenviar el correo de confirmación</button>
       <div class="aviso" id="aviso"></div>
     </form>
   </section>
@@ -89,14 +90,22 @@
 <script src="config.js"></script>
 <script>
   const aviso = document.getElementById('aviso');
+  const reenviar = document.getElementById('reenviar');
   const cliente = window.supabase.createClient(window.PIDF_SUPABASE_URL, window.PIDF_SUPABASE_KEY);
+
+  const mostrar = (texto, faltaConfirmar) => {
+    aviso.textContent = texto;
+    reenviar.hidden = !faltaConfirmar;
+  };
 
   const explicar = (error) => {
     if (!error) return '';
     const mensaje = (error.message || '').toLowerCase();
     if (mensaje.includes('invalid login')) return 'Correo o contraseña incorrectos.';
+    if (mensaje.includes('email not confirmed')) return 'Falta confirmar el correo: busca el mensaje de πDF (mira también en spam) y pulsa el enlace.';
     if (mensaje.includes('already registered')) return 'Ese correo ya tiene cuenta. Prueba a entrar.';
     if (mensaje.includes('password')) return 'La contraseña debe tener al menos 6 caracteres.';
+    if (mensaje.includes('rate limit') || mensaje.includes('too many')) return 'Demasiados intentos seguidos. Espera un minuto y vuelve a probar.';
     return error.message;
   };
 
@@ -107,8 +116,16 @@
       email: document.getElementById('correo').value.trim(),
       password: document.getElementById('clave').value
     });
-    if (error) { aviso.textContent = explicar(error); return; }
+    if (error) { mostrar(explicar(error), (error.message || '').toLowerCase().includes('email not confirmed')); return; }
     location.href = 'panel.html';
+  });
+
+  reenviar.addEventListener('click', async () => {
+    const correo = document.getElementById('correo').value.trim();
+    if (!correo) { mostrar('Escribe primero tu correo.', false); return; }
+    mostrar('Enviando el correo…', false);
+    const { error } = await cliente.auth.resend({ type: 'signup', email: correo });
+    mostrar(error ? explicar(error) : 'Correo reenviado. Revisa tu bandeja (y el spam).', false);
   });
 
   document.getElementById('crear').addEventListener('click', async () => {
