@@ -15,7 +15,23 @@
   }
 
   // ----- aparición progresiva -----
-  var aRevelar = document.querySelectorAll('.revelar');
+  var aRevelar = Array.prototype.slice.call(document.querySelectorAll('.revelar'));
+  var pendientes = aRevelar.slice();
+
+  // Red de seguridad: si el observador no llega (salto de ancla, scroll muy rápido),
+  // cualquier bloque que ya esté en pantalla se muestra igualmente.
+  var revelarEnPantalla = function () {
+    if (!pendientes.length) return;
+    var alto = window.innerHeight;
+    for (var i = pendientes.length - 1; i >= 0; i--) {
+      var caja = pendientes[i].getBoundingClientRect();
+      if (caja.top < alto - 30 && caja.bottom > 0) {
+        pendientes[i].classList.add('visible');
+        pendientes.splice(i, 1);
+      }
+    }
+  };
+
   if ('IntersectionObserver' in window && aRevelar.length) {
     var observador = new IntersectionObserver(function (entradas) {
       entradas.forEach(function (entrada) {
@@ -23,7 +39,7 @@
         entrada.target.classList.add('visible');
         observador.unobserve(entrada.target);
       });
-    }, { rootMargin: '0px 0px -8% 0px', threshold: 0.08 });
+    }, { rootMargin: '0px 0px -6% 0px', threshold: 0.05 });
 
     aRevelar.forEach(function (elemento, indice) {
       elemento.style.transitionDelay = (indice % 3) * 70 + 'ms';
@@ -31,7 +47,22 @@
     });
   } else {
     aRevelar.forEach(function (elemento) { elemento.classList.add('visible'); });
+    pendientes = [];
   }
+
+  var turno = false;
+  var alDesplazar = function () {
+    if (turno || !pendientes.length) return;
+    turno = true;
+    window.requestAnimationFrame(function () {
+      revelarEnPantalla();
+      turno = false;
+    });
+  };
+
+  window.addEventListener('scroll', alDesplazar, { passive: true });
+  window.addEventListener('resize', alDesplazar);
+  window.setTimeout(revelarEnPantalla, 400);
 
   // ----- demostración: detectar la etiqueta y enviarla -----
   var marco = document.getElementById('marco');
