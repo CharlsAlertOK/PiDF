@@ -1301,6 +1301,37 @@ table.datos td:first-child { color: var(--texto); }
   padding: 8px 0;
 }
 
+.form-clave {
+  margin-top: 18px;
+  max-width: 420px;
+}
+
+.form-clave label {
+  display: block;
+  font-size: 13px;
+  color: var(--texto-2);
+  margin: 0 0 7px;
+}
+
+.form-clave input {
+  width: 100%;
+  padding: 12px 14px;
+  margin-bottom: 16px;
+  border-radius: 10px;
+  border: 1px solid var(--borde-fuerte);
+  background: rgba(255, 255, 255, .04);
+  color: var(--texto);
+  font: inherit;
+  font-size: 15px;
+  transition: border-color .18s ease, background .18s ease;
+}
+
+.form-clave input:focus {
+  outline: none;
+  border-color: rgba(139, 92, 246, .7);
+  background: rgba(255, 255, 255, .07);
+}
+
 /* ---------- adaptación a móvil ---------- */
 
 @media (max-width: 980px) {

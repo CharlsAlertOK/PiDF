@@ -80,6 +80,34 @@
     aviso.textContent = 'La compra estará disponible muy pronto. Mientras tanto, escríbenos a main.techsolutions.llc@gmail.com.';
   });
 
+  document.getElementById('clave-form').addEventListener('submit', async function (evento) {
+    evento.preventDefault();
+    var nueva = document.getElementById('clave-nueva').value;
+    var repetida = document.getElementById('clave-repetir').value;
+    var avisoClave = document.getElementById('aviso-clave');
+
+    if (nueva.length < 6) {
+      avisoClave.textContent = 'La contraseña debe tener 6 caracteres o más.';
+      return;
+    }
+
+    if (nueva !== repetida) {
+      avisoClave.textContent = 'Las dos contraseñas no coinciden.';
+      return;
+    }
+
+    avisoClave.textContent = 'Guardando…';
+    var resultado = await cliente.auth.updateUser({ password: nueva });
+    avisoClave.textContent = resultado.error
+      ? 'No se pudo cambiar: ' + resultado.error.message
+      : 'Contraseña cambiada. Ya puedes usarla en la web y en la app.';
+
+    if (!resultado.error) {
+      document.getElementById('clave-nueva').value = '';
+      document.getElementById('clave-repetir').value = '';
+    }
+  });
+
   document.getElementById('salir').addEventListener('click', async function () {
     await cliente.auth.signOut();
     location.href = 'index.html';

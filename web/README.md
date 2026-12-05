@@ -11,7 +11,7 @@ el mismo proyecto que usa la app.
 | Archivo | Qué es |
 |---|---|
 | `index.html` | Portada: portada, demos, descargas, precio, preguntas y formulario de cuenta |
-| `panel.html` | Panel del usuario: licencia, dispositivos y últimos envíos |
+| `panel.html` | Panel del usuario: licencia, dispositivos, últimos envíos y cambio de contraseña |
 | `estilos.css` | Todo el diseño (tema oscuro, rejillas, demos, adaptación a movil) |
 | `app.js` | Aparicion al hacer scroll, demos interactivos y formulario de cuenta |
 | `panel.js` | Carga la licencia, los dispositivos y el historial |
@@ -73,3 +73,4 @@ Dynadot  ->  nameservers  ->  Cloudflare (DNS + CDN + SSL)
   `pidf.app` no se completa (Livewire responde 200 pero no guarda).
 - Los enlaces de descarga apuntan a `releases/latest/download/<archivo>`, asi que siguen
   funcionando aunque cambie la version.
+
