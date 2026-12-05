@@ -69,7 +69,7 @@ try {
             Write-Warning 'No hay certificado de desarrollo. Ejecuta build/new-dev-cert.ps1 o usa -SkipSign.'
         }
         else {
-            $output = "windows\PiDF.App\bin\$Configuration\net10.0-windows"
+            $output = "windows\PiDF.App\bin\$Configuration\net10.0-windows10.0.19041.0"
             & (Join-Path $scriptRoot 'sign.ps1') -Path $output -Thumbprint $Thumbprint
             if ($LASTEXITCODE -ne 0) { throw 'La firma ha fallado.' }
 
@@ -83,7 +83,7 @@ try {
     Write-Host 'Listo.' -ForegroundColor Green
 
     if ($Run) {
-        $exe = "windows\PiDF.App\bin\$Configuration\net10.0-windows\PiDF.exe"
+        $exe = "windows\PiDF.App\bin\$Configuration\net10.0-windows10.0.19041.0\PiDF.exe"
         if ($Document) { Start-Process $exe -ArgumentList $Document } else { Start-Process $exe }
     }
 }

@@ -403,6 +403,12 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     private bool _isAnnotationStrike;
 
+    [ObservableProperty]
+    private bool _isAnnotationInk;
+
+    [ObservableProperty]
+    private bool _isAnnotationArrow;
+
     /// <summary>Herramienta activa para la vista, o vacío si no hay ninguna.</summary>
     public string AnnotationTool => CurrentAnnotationKind?.ToString() ?? string.Empty;
 
@@ -417,7 +423,11 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                     ? AnnotationKind.Underline
                     : IsAnnotationStrike
                         ? AnnotationKind.StrikeOut
-                        : null;
+                        : IsAnnotationInk
+                            ? AnnotationKind.Ink
+                            : IsAnnotationArrow
+                                ? AnnotationKind.Arrow
+                                : null;
 
     /// <summary>Apaga todas las herramientas (después de dibujar una anotación).</summary>
     public void ClearAnnotationTool()
@@ -427,68 +437,36 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         IsAnnotationNote = false;
         IsAnnotationUnderline = false;
         IsAnnotationStrike = false;
+        IsAnnotationInk = false;
+        IsAnnotationArrow = false;
     }
 
-    partial void OnIsAnnotationHighlightChanged(bool value)
+    partial void OnIsAnnotationHighlightChanged(bool value) => ActualizarHerramienta(AnnotationKind.Highlight, value);
+
+    partial void OnIsAnnotationBoxChanged(bool value) => ActualizarHerramienta(AnnotationKind.Square, value);
+
+    partial void OnIsAnnotationNoteChanged(bool value) => ActualizarHerramienta(AnnotationKind.Note, value);
+
+    partial void OnIsAnnotationUnderlineChanged(bool value) => ActualizarHerramienta(AnnotationKind.Underline, value);
+
+    partial void OnIsAnnotationStrikeChanged(bool value) => ActualizarHerramienta(AnnotationKind.StrikeOut, value);
+
+    partial void OnIsAnnotationInkChanged(bool value) => ActualizarHerramienta(AnnotationKind.Ink, value);
+
+    partial void OnIsAnnotationArrowChanged(bool value) => ActualizarHerramienta(AnnotationKind.Arrow, value);
+
+    /// <summary>Solo puede haber una herramienta activa a la vez.</summary>
+    private void ActualizarHerramienta(AnnotationKind activa, bool encendida)
     {
-        if (value)
+        if (encendida)
         {
-            IsAnnotationBox = false;
-            IsAnnotationNote = false;
-            IsAnnotationUnderline = false;
-            IsAnnotationStrike = false;
-        }
-
-        NotifyAnnotationTool();
-    }
-
-    partial void OnIsAnnotationBoxChanged(bool value)
-    {
-        if (value)
-        {
-            IsAnnotationHighlight = false;
-            IsAnnotationNote = false;
-            IsAnnotationUnderline = false;
-            IsAnnotationStrike = false;
-        }
-
-        NotifyAnnotationTool();
-    }
-
-    partial void OnIsAnnotationNoteChanged(bool value)
-    {
-        if (value)
-        {
-            IsAnnotationHighlight = false;
-            IsAnnotationBox = false;
-            IsAnnotationUnderline = false;
-            IsAnnotationStrike = false;
-        }
-
-        NotifyAnnotationTool();
-    }
-
-    partial void OnIsAnnotationUnderlineChanged(bool value)
-    {
-        if (value)
-        {
-            IsAnnotationHighlight = false;
-            IsAnnotationBox = false;
-            IsAnnotationNote = false;
-            IsAnnotationStrike = false;
-        }
-
-        NotifyAnnotationTool();
-    }
-
-    partial void OnIsAnnotationStrikeChanged(bool value)
-    {
-        if (value)
-        {
-            IsAnnotationHighlight = false;
-            IsAnnotationBox = false;
-            IsAnnotationNote = false;
-            IsAnnotationUnderline = false;
+            IsAnnotationHighlight = activa == AnnotationKind.Highlight;
+            IsAnnotationBox = activa == AnnotationKind.Square;
+            IsAnnotationNote = activa == AnnotationKind.Note;
+            IsAnnotationUnderline = activa == AnnotationKind.Underline;
+            IsAnnotationStrike = activa == AnnotationKind.StrikeOut;
+            IsAnnotationInk = activa == AnnotationKind.Ink;
+            IsAnnotationArrow = activa == AnnotationKind.Arrow;
         }
 
         NotifyAnnotationTool();
@@ -523,6 +501,53 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             },
             $"{(kind == AnnotationKind.Note ? "Nota" : "Anotación")} añadida en la página {pageIndex + 1}. Guarda para conservarla.",
             keepPage: pageIndex + 1);
+
+    /// <summary>
+    /// Añade un trazo (lápiz) o una flecha. Los puntos llegan en coordenadas del PDF
+    /// (origen abajo a la izquierda), como el resto de anotaciones.
+    /// </summary>
+    public Task AddStrokeAnnotationAsync(int pageIndex, AnnotationKind kind, IReadOnlyList<AnnotationPoint> points)
+    {
+        if (points.Count < 2 || kind is not (AnnotationKind.Ink or AnnotationKind.Arrow))
+        {
+            return Task.CompletedTask;
+        }
+
+        var izquierda = points.Min(p => p.X);
+        var derecha = points.Max(p => p.X);
+        var abajo = points.Min(p => p.Y);
+        var arriba = points.Max(p => p.Y);
+
+        // Un trazo recto tendría grosor cero y el visor no lo dibujaría: se le da
+        // un mínimo de un punto en cada eje.
+        var rect = new AnnotationRect(
+            izquierda,
+            abajo,
+            Math.Max(derecha, izquierda + 1),
+            Math.Max(arriba, abajo + 1));
+
+        return ApplyEditAsync(
+            content =>
+            {
+                using var documento = PdfiumDocument.Load(content, _password);
+                AnnotationBridge.Apply(
+                    documento,
+                    [
+                        new Annotation
+                        {
+                            Page = pageIndex,
+                            Kind = kind,
+                            Rect = rect,
+                            Points = points,
+                            Color = ColorFor(kind),
+                        },
+                    ]);
+
+                return documento.SaveBytes();
+            },
+            $"{(kind == AnnotationKind.Arrow ? "Flecha" : "Trazo")} añadida en la página {pageIndex + 1}. Guarda para conservarla.",
+            keepPage: pageIndex + 1);
+    }
 
     private static string ColorFor(AnnotationKind kind) => kind switch
     {
@@ -691,6 +716,195 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         }
 
         return Task.CompletedTask;
+    }
+
+    /// <summary>
+    /// Reduce el peso del PDF volviendo a dibujar cada página como JPEG. La página conserva
+    /// su tamaño, pero el texto deja de poder seleccionarse: sirve para escaneos o para
+    /// enviar el documento por correo sin que ocupe decenas de megas.
+    /// </summary>
+    [RelayCommand]
+    private async Task CompressDocument()
+    {
+        var content = _content;
+        if (content is null)
+        {
+            return;
+        }
+
+        var dialog = new Microsoft.Win32.SaveFileDialog
+        {
+            Title = "Guardar el PDF comprimido",
+            Filter = "Documento PDF (*.pdf)|*.pdf",
+            FileName = $"{Path.GetFileNameWithoutExtension(DocumentName)}-comprimido.pdf",
+            AddExtension = true,
+            DefaultExt = ".pdf",
+        };
+
+        if (dialog.ShowDialog() != true)
+        {
+            return;
+        }
+
+        StatusText = "Comprimiendo el documento…";
+
+        try
+        {
+            var resultado = await Task.Run(() =>
+            {
+                const int dpi = 110;
+                const int calidad = 55;
+
+                using var documento = PdfiumDocument.Load(content, _password);
+                var paginas = new List<ImageToPdf.JpegPage>(documento.PageCount);
+
+                for (var index = 0; index < documento.PageCount; index++)
+                {
+                    using var pagina = documento.LoadPage(index);
+
+                    var ancho = Math.Max(1, (int)Math.Round(pagina.Width * dpi / 72.0));
+                    var alto = Math.Max(1, (int)Math.Round(pagina.Height * dpi / 72.0));
+                    var buffer = new byte[ancho * alto * 4];
+
+                    pagina.RenderPage(buffer, ancho, alto, ancho * 4);
+                    paginas.Add(new ImageToPdf.JpegPage(
+                        EncodeJpeg(buffer, ancho, alto, calidad),
+                        pagina.Width,
+                        pagina.Height));
+                }
+
+                return ImageToPdf.FromJpegsWithSize(paginas);
+            });
+
+            await File.WriteAllBytesAsync(dialog.FileName, resultado);
+
+            var antes = content.Length / 1024.0;
+            var despues = resultado.Length / 1024.0;
+            var ahorro = antes > 0 ? (1 - (despues / antes)) * 100 : 0;
+
+            StatusText = ahorro > 0
+                ? $"Comprimido: {antes:0} KB → {despues:0} KB ({ahorro:0} % menos). El texto ya no se puede seleccionar."
+                : $"El resultado pesa {despues:0} KB, más que el original ({antes:0} KB): el documento ya estaba optimizado.";
+        }
+        catch (Exception exception) when (exception is IOException or InvalidOperationException or PdfiumException)
+        {
+            StatusText = $"No se pudo comprimir el documento: {exception.Message}";
+        }
+    }
+
+    private static byte[] EncodeJpeg(byte[] bgra, int ancho, int alto, int calidad)
+    {
+        var bitmap = System.Windows.Media.Imaging.BitmapSource.Create(
+            ancho, alto, 96, 96, System.Windows.Media.PixelFormats.Bgra32, null, bgra, ancho * 4);
+        bitmap.Freeze();
+
+        var encoder = new System.Windows.Media.Imaging.JpegBitmapEncoder { QualityLevel = calidad };
+        encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bitmap));
+
+        using var memoria = new MemoryStream();
+        encoder.Save(memoria);
+        return memoria.ToArray();
+    }
+
+    /// <summary>
+    /// Reconoce el texto de un PDF escaneado con el motor de OCR de Windows y lo guarda
+    /// en un archivo de texto. Pregunta antes si se reconoce solo la página actual.
+    /// </summary>
+    [RelayCommand]
+    private async Task RecognizeText()
+    {
+        var content = _content;
+        if (content is null)
+        {
+            return;
+        }
+
+        if (!Ocr.OcrService.IsAvailable)
+        {
+            StatusText = "Windows no tiene instalado ningún idioma de reconocimiento. Añádelo en Configuración → Hora e idioma → Idioma.";
+            return;
+        }
+
+        var eleccion = MessageBox.Show(
+            $"¿Reconocer solo la página {CurrentPage}?\n\nSí: esta página.\nNo: todo el documento ({Session?.PageCount ?? 1} páginas).",
+            "Reconocer texto (OCR)",
+            MessageBoxButton.YesNoCancel,
+            MessageBoxImage.Question);
+
+        if (eleccion is not (MessageBoxResult.Yes or MessageBoxResult.No))
+        {
+            return;
+        }
+
+        var soloPagina = eleccion == MessageBoxResult.Yes;
+        StatusText = "Reconociendo texto…";
+
+        try
+        {
+            var texto = await Task.Run(async () =>
+            {
+                const int dpi = 220;
+                var sb = new System.Text.StringBuilder();
+
+                using var documento = PdfiumDocument.Load(content, _password);
+
+                var desde = soloPagina ? CurrentPage - 1 : 0;
+                var hasta = soloPagina ? CurrentPage : documento.PageCount;
+
+                for (var index = desde; index < hasta; index++)
+                {
+                    using var pagina = documento.LoadPage(index);
+
+                    var ancho = Math.Max(1, (int)Math.Round(pagina.Width * dpi / 72.0));
+                    var alto = Math.Max(1, (int)Math.Round(pagina.Height * dpi / 72.0));
+                    var buffer = new byte[ancho * alto * 4];
+
+                    pagina.RenderPage(buffer, ancho, alto, ancho * 4);
+
+                    var lineas = await Ocr.OcrService.RecognizeAsync(buffer, ancho, alto);
+
+                    if (!soloPagina)
+                    {
+                        sb.AppendLine(CultureInfo.InvariantCulture, $"--- Página {index + 1} ---");
+                    }
+
+                    sb.AppendLine(lineas.Length > 0 ? lineas : "(sin texto reconocible)");
+                    sb.AppendLine();
+                }
+
+                return sb.ToString().TrimEnd();
+            });
+
+            var dialog = new Microsoft.Win32.SaveFileDialog
+            {
+                Title = "Guardar el texto reconocido",
+                Filter = "Texto (*.txt)|*.txt",
+                FileName = soloPagina
+                    ? $"{Path.GetFileNameWithoutExtension(DocumentName)}-pagina-{CurrentPage:000}.txt"
+                    : $"{Path.GetFileNameWithoutExtension(DocumentName)}-texto.txt",
+                AddExtension = true,
+                DefaultExt = ".txt",
+            };
+
+            var guardado = false;
+            if (dialog.ShowDialog() == true)
+            {
+                await File.WriteAllTextAsync(dialog.FileName, texto);
+                guardado = true;
+            }
+
+            var caracteres = texto.Count(c => !char.IsWhiteSpace(c));
+            StatusText = guardado
+                ? $"Texto reconocido: {caracteres} caracteres en {Path.GetFileName(dialog.FileName)}."
+                : $"Texto reconocido: {caracteres} caracteres (sin guardar).";
+
+            var vista = texto.Length > 1200 ? texto[..1200] + "\n…" : texto;
+            MessageBox.Show(vista, "Texto reconocido", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+        catch (Exception exception) when (exception is IOException or InvalidOperationException or PdfiumException)
+        {
+            StatusText = $"No se pudo reconocer el texto: {exception.Message}";
+        }
     }
 
     /// <summary>Guarda la página actual como imagen PNG a 150 ppp.</summary>

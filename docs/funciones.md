@@ -97,7 +97,7 @@ interfaz, archivos, notificaciones y el binario de PDFium.
 
 | Función | Dónde | Windows | Android | iOS |
 |---|---|---|---|---|
-| Reconocer texto en un PDF escaneado | `PiDF.Ocr` (nuevo) | Planificado | Planificado | Planificado |
+| Reconocer texto en un PDF escaneado | `PiDF.App/Ocr` | **Hecho** | Planificado | Planificado |
 | Añadir capa de texto invisible y buscable | igual | Planificado | Planificado | Planificado |
 | Detectar el idioma | igual | Planificado | Planificado | Planificado |
 
@@ -113,14 +113,21 @@ interfaz, archivos, notificaciones y el binario de PDFium.
 
 | Función | Dónde | Windows | Android | iOS |
 |---|---|---|---|---|
-| Marcar zonas y eliminar el contenido de verdad | `PiDF.Pdf` | Planificado | Planificado | Planificado |
-| Comprobar que no queda recuperable | `PiDF.Pdf` | Planificado | Planificado | Planificado |
+| Marcar zonas y eliminar el contenido de verdad | `PiDF.Pdfium` | Planificado | Planificado | Planificado |
+| Comprobar que no queda recuperable | `PiDF.Pdfium` | Planificado | Planificado | Planificado |
+
+> **Comprobado el 4 de diciembre de 2026.** `FPDFPage_RemoveObject` de PDFium 160 no
+> funciona: devuelve `false` con índices válidos, tanto en un PDF generado a mano como en
+> uno creado por el propio PDFium con `FPDF_PageObj_NewTextObj`. El objeto sigue en la
+> página y el texto se sigue extrayendo. Por eso la redacción no puede apoyarse en esa API:
+> hace falta un reescritor propio del *content stream*, que es la pieza que falta para
+> cerrar E7. No se publica un botón que prometa borrar y solo tape.
 
 ### Módulo 10 · Comprimir y optimizar (E8)
 
 | Función | Dónde | Windows | Android | iOS |
 |---|---|---|---|---|
-| Recomprimir imágenes | `PiDF.Pdf` | Planificado | Planificado | Planificado |
+| Recomprimir imágenes | `PiDF.Pdf` | **Hecho** | Planificado | Planificado |
 | Subconjuntos de fuentes y limpieza de objetos | igual | Planificado | Planificado | Planificado |
 
 ### Módulo 11 · Comparar (E9)

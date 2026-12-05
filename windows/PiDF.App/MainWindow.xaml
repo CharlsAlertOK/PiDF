@@ -183,6 +183,16 @@
                   ToolTip="Guardar cada página como un PDF suelto" />
           <Button Margin="6,0,0,0"
                   Padding="10,4"
+                  Command="{Binding CompressDocumentCommand}"
+                  Content="Comprimir…"
+                  ToolTip="Reducir el peso del PDF (el texto deja de poder seleccionarse)" />
+          <Button Margin="6,0,0,0"
+                  Padding="10,4"
+                  Command="{Binding RecognizeTextCommand}"
+                  Content="OCR…"
+                  ToolTip="Reconocer el texto de un documento escaneado y guardarlo como texto" />
+          <Button Margin="6,0,0,0"
+                  Padding="10,4"
                   Command="{Binding ExportPageToPngCommand}"
                   Content="PNG…"
                   ToolTip="Guardar la página actual como imagen PNG" />
@@ -382,6 +392,7 @@
                                          AnnotationRequested="OnPageAnnotationRequested"
                                          AnnotationTool="{Binding DataContext.AnnotationTool, RelativeSource={RelativeSource AncestorType={x:Type Window}}}"
                                          IsSelectionEnabled="{Binding DataContext.IsSelectionMode, RelativeSource={RelativeSource AncestorType={x:Type Window}}}"
+                                         InkRequested="OnPageInkRequested"
                                          PageIndex="{Binding Index}"
                                          SearchHighlights="{Binding DataContext.SearchHighlights, RelativeSource={RelativeSource AncestorType={x:Type Window}}}"
                                          SelectionCompleted="OnPageSelectionCompleted"

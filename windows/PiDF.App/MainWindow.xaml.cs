@@ -238,6 +238,27 @@ public partial class MainWindow : Window
         }
     }
 
+    private async void OnPageInkRequested(object? sender, PageInkEventArgs e)
+    {
+        var tipo = ViewModel.CurrentAnnotationKind;
+        var alto = ViewModel.GetPageHeightPoints(e.PageIndex);
+
+        if (tipo is not (PiDF.Annotations.AnnotationKind.Ink or PiDF.Annotations.AnnotationKind.Arrow)
+            || alto <= 0
+            || e.Points.Count < 2)
+        {
+            return;
+        }
+
+        // La vista mide desde arriba y el PDF desde abajo: se invierte la Y.
+        var puntos = e.Points
+            .Select(p => new PiDF.Annotations.AnnotationPoint(p.X, alto - p.Y))
+            .ToList();
+
+        ViewModel.ClearAnnotationTool();
+        await ViewModel.AddStrokeAnnotationAsync(e.PageIndex, tipo.Value, puntos);
+    }
+
     private async void OnPageAnnotationRequested(object? sender, PageSelectionEventArgs e)
     {
         var tipo = ViewModel.CurrentAnnotationKind;

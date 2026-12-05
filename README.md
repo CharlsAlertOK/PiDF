@@ -32,6 +32,9 @@ Los editores de PDF gratuitos suelen limitar lo importante: 3 páginas al conver
 | **Etiquetas 4×6**: detección automática, recorte vectorial, impresión directa | **Hecho** |
 | **Recorte manual**: arrastrar una zona sobre la hoja para imprimir o guardar | **Hecho** |
 | **Impresión**: selección de impresora, tamaño exacto, rotación automática | **Hecho** |
+| **Anotar**: resaltar, subrayar, tachar, recuadro, nota, fecha, lápiz y flecha | **Hecho** |
+| **OCR**: reconocer el texto de un escaneo con el motor de Windows y guardarlo | **Hecho** |
+| **Comprimir**: recomprimir las páginas a JPEG conservando el tamaño | **Hecho** |
 | CLI: `info`, `render`, `text`, `find`, `labels`, `diagnose`, `crop`, `print`, `printers` | **Hecho** |
 | **Nube**: sesión, cola de impresión remota, historial con retención de 30 días | **Núcleo hecho**, interfaz en curso (E-nube) |
 | Visor: diseños de página y panel de propiedades | En curso (E1) |
@@ -42,7 +45,6 @@ Los editores de PDF gratuitos suelen limitar lo importante: 3 páginas al conver
 | Firmar (dibujada y con certificado) | Planificado (E5) |
 | Formularios (rellenar y crear) | Planificado (E6) |
 | Cifrado, permisos y redacción real | Planificado (E7) |
-| OCR offline y compresión | Planificado (E8) |
 | Conversión y comparación | Planificado (E9) |
 | Lanzamiento 1.0 | Planificado (E10) |
 

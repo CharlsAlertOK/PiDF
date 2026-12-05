@@ -68,6 +68,63 @@ public static class ImageToPdf
     /// <summary>Un PDF de una sola página a partir de un JPEG.</summary>
     public static byte[] FromJpeg(byte[] image) => FromJpegs([image]);
 
+    /// <summary>Una página ya rasterizada: el JPEG y el tamaño que debe ocupar en puntos.</summary>
+    public sealed record JpegPage(byte[] Data, double WidthPt, double HeightPt);
+
+    /// <summary>
+    /// Un PDF con una página por imagen, pero con el tamaño de página indicado en puntos
+    /// (la imagen se escala para encajar). Es lo que usa la compresión: la página conserva
+    /// sus dimensiones y el contenido pesa menos al ir en JPEG.
+    /// </summary>
+    public static byte[] FromJpegsWithSize(IEnumerable<JpegPage> pages)
+    {
+        ArgumentNullException.ThrowIfNull(pages);
+
+        var lista = pages.ToList();
+        if (lista.Count == 0)
+        {
+            throw new ArgumentException("No hay ninguna página.", nameof(pages));
+        }
+
+        var objetos = new List<byte[]>
+        {
+            Encoding.ASCII.GetBytes("<< /Type /Catalog /Pages 2 0 R >>"),
+            Encoding.ASCII.GetBytes(string.Empty), // se rellena al final
+        };
+
+        var hijos = new StringBuilder();
+
+        for (var index = 0; index < lista.Count; index++)
+        {
+            var (anchoPx, altoPx) = ReadJpegSize(lista[index].Data);
+            var numeroPagina = 3 + (index * 3);
+
+            hijos.Append(numeroPagina.ToString(CultureInfo.InvariantCulture)).Append(" 0 R ");
+
+            var anchoPt = Math.Max(1, lista[index].WidthPt).ToString("0.####", CultureInfo.InvariantCulture);
+            var altoPt = Math.Max(1, lista[index].HeightPt).ToString("0.####", CultureInfo.InvariantCulture);
+
+            var pagina = $"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {anchoPt} {altoPt}] /Resources << /XObject << /Im0 {numeroPagina + 2} 0 R >> >> /Contents {numeroPagina + 1} 0 R >>";
+            var flujo = $"q {anchoPt} 0 0 {altoPt} 0 0 cm /Im0 Do Q";
+
+            objetos.Add(Encoding.ASCII.GetBytes(pagina));
+            objetos.Add(BuildStream(Encoding.ASCII.GetBytes(flujo)));
+
+            var imagen = new List<byte>();
+            imagen.AddRange(Encoding.ASCII.GetBytes(
+                $"<< /Type /XObject /Subtype /Image /Width {anchoPx} /Height {altoPx} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length {lista[index].Data.Length} >>\nstream\n"));
+            imagen.AddRange(lista[index].Data);
+            imagen.AddRange(Encoding.ASCII.GetBytes("\nendstream"));
+
+            objetos.Add(imagen.ToArray());
+        }
+
+        objetos[1] = Encoding.ASCII.GetBytes(
+            $"<< /Type /Pages /Kids [{hijos.ToString().TrimEnd()}] /Count {lista.Count} >>");
+
+        return Assemble(objetos);
+    }
+
     private static byte[] BuildStream(byte[] datos)
     {
         var cabecera = Encoding.ASCII.GetBytes(

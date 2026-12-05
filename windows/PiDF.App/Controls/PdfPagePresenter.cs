@@ -72,6 +72,7 @@ public sealed class PdfPagePresenter : FrameworkElement
     private static readonly Pen SelectionPen = CreateSelectionPen();
     private static readonly Brush HighlightFill = CreateBrush(0x70, 0xFF, 0xD5, 0x2F);
     private static readonly Brush CurrentHighlightFill = CreateBrush(0xC0, 0xFF, 0x9F, 0x1F);
+    private static readonly Pen InkPen = CreateInkPen();
 
     private readonly HashSet<PdfTileKey> _pending = [];
     private ScrollViewer? _scrollViewer;
@@ -86,6 +87,7 @@ public sealed class PdfPagePresenter : FrameworkElement
     private int _textAnchor = -1;
     private bool _selecting;
     private PdfSearchHighlight? _pendingFocus;
+    private List<Point>? _stroke;
 
     public PdfPagePresenter()
     {
@@ -120,6 +122,9 @@ public sealed class PdfPagePresenter : FrameworkElement
 
     /// <summary>El usuario ha arrastrado con una herramienta de anotación activa.</summary>
     public event EventHandler<PageSelectionEventArgs>? AnnotationRequested;
+
+    /// <summary>Trazo libre terminado (herramienta de lápiz).</summary>
+    public event EventHandler<PageInkEventArgs>? InkRequested;
 
     /// <summary>Texto seleccionado que debe resaltarse (de cualquier página).</summary>
     public PdfTextSelection? TextSelection
@@ -301,6 +306,19 @@ public sealed class PdfPagePresenter : FrameworkElement
         {
             drawingContext.DrawRectangle(SelectionFill, SelectionPen, _selection);
         }
+
+        if (_stroke is { Count: > 1 })
+        {
+            var figura = new StreamGeometry();
+            using (var contexto = figura.Open())
+            {
+                contexto.BeginFigure(_stroke[0], isFilled: false, isClosed: false);
+                contexto.PolyLineTo(_stroke.Skip(1).ToList(), isStroked: true, isSmoothJoin: true);
+            }
+
+            figura.Freeze();
+            drawingContext.DrawGeometry(null, InkPen, figura);
+        }
     }
 
     private static Rect ToDip(PdfTextBox box, double zoom)
@@ -417,9 +435,17 @@ public sealed class PdfPagePresenter : FrameworkElement
         _dragOrigin = e.GetPosition(this);
         _selection = new Rect(_dragOrigin.Value, _dragOrigin.Value);
         _dragging = true;
+
+        if (IsInkTool)
+        {
+            _stroke = [_dragOrigin.Value];
+        }
+
         CaptureMouse();
         e.Handled = true;
     }
+
+    private bool IsInkTool => AnnotationTool is "Ink" or "Arrow";
 
     /// <summary>Selección de texto: arrastrar para marcar, doble clic para una palabra.</summary>
     private void SelectText(System.Windows.Input.MouseButtonEventArgs e)
@@ -500,6 +526,23 @@ public sealed class PdfPagePresenter : FrameworkElement
 
         var current = e.GetPosition(this);
 
+        if (_stroke is not null)
+        {
+            if (e.LeftButton != System.Windows.Input.MouseButtonState.Pressed)
+            {
+                return;
+            }
+
+            var anterior = _stroke[^1];
+            if (Math.Abs(current.X - anterior.X) + Math.Abs(current.Y - anterior.Y) >= 1.5)
+            {
+                _stroke.Add(current);
+                InvalidateVisual();
+            }
+
+            return;
+        }
+
         var left = Math.Max(0, Math.Min(_dragOrigin.Value.X, current.X));
         var top = Math.Max(0, Math.Min(_dragOrigin.Value.Y, current.Y));
         var right = Math.Min(ActualWidth, Math.Max(_dragOrigin.Value.X, current.X));
@@ -526,6 +569,27 @@ public sealed class PdfPagePresenter : FrameworkElement
         _dragging = false;
         _dragOrigin = null;
         ReleaseMouseCapture();
+
+        if (_stroke is not null)
+        {
+            var trazo = _stroke;
+            _stroke = null;
+            _selection = Rect.Empty;
+            InvalidateVisual();
+
+            const double minimoDip = 3;
+            var anchoTrazo = trazo.Max(p => p.X) - trazo.Min(p => p.X);
+            var altoTrazo = trazo.Max(p => p.Y) - trazo.Min(p => p.Y);
+
+            if (trazo.Count >= 2 && (anchoTrazo >= minimoDip || altoTrazo >= minimoDip))
+            {
+                InkRequested?.Invoke(
+                    this,
+                    new PageInkEventArgs(PageIndex, trazo.Select(p => (p.X, p.Y)).ToList()));
+            }
+
+            return;
+        }
 
         const double minimumDip = 6;
         if (_selection.Width < minimumDip || _selection.Height < minimumDip)
@@ -721,6 +785,20 @@ public sealed class PdfPagePresenter : FrameworkElement
         var brush = new SolidColorBrush(Color.FromArgb(alpha, red, green, blue));
         brush.Freeze();
         return brush;
+    }
+
+    private static Pen CreateInkPen()
+    {
+        var brush = new SolidColorBrush(Color.FromRgb(0xC2, 0x18, 0x5B));
+        brush.Freeze();
+        var pen = new Pen(brush, 2.5)
+        {
+            StartLineCap = PenLineCap.Round,
+            EndLineCap = PenLineCap.Round,
+            LineJoin = PenLineJoin.Round,
+        };
+        pen.Freeze();
+        return pen;
     }
 
     private static Pen CreateSelectionPen()
