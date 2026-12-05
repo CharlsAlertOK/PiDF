@@ -31,7 +31,7 @@ create table if not exists public.orders (
   email text not null,
   concept text not null default 'Licencia de la nube',
   amount_cents integer not null default 0,
-  currency text not null default 'EUR',
+  currency text not null default 'USD',
   status text not null default 'pending' check (status in ('pending', 'paid', 'refunded', 'cancelled')),
   invoice_number text,
   invoice_date timestamptz,

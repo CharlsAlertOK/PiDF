@@ -1,0 +1,15 @@
+[project]
+id = "gyzzubmlwlgjmvzdbmvi"
+
+[functions.checkout]
+verify_jwt = true
+
+[functions.portal]
+verify_jwt = true
+
+[functions.session-revoke]
+verify_jwt = true
+
+# Stripe firma sus propios avisos; la comprobación se hace con el `whsec_`.
+[functions.stripe-webhook]
+verify_jwt = false

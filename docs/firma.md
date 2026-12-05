@@ -56,7 +56,7 @@ propia Microsoft. Se sube el paquete, ellos lo firman y lo distribuyen.
 
 | | |
 |---|---|
-| **Coste** | 0 € — la cuenta de desarrollador individual es gratuita (<https://storedeveloper.microsoft.com>) |
+| **Coste** | 0 $ — la cuenta de desarrollador individual es gratuita (<https://storedeveloper.microsoft.com>) |
 | **Quién firma** | Microsoft, con su certificado, después de certificar el paquete |
 | **SmartScreen** | Sin avisos: el paquete está firmado por Microsoft |
 | **Smart App Control** | Lo acepta (es lo que hoy bloquea `0x800711C7` en este equipo) |
@@ -285,7 +285,7 @@ Get-AuthenticodeSignature windows/PiDF.App/bin/Release/net10.0-windows/PiDF.exe 
 | Aviso de SmartScreen al instalar | Sí | No (tras algo de reputación) | No |
 | «Editor: desconocido» en Propiedades | Sí | No, aparece el nombre del proyecto | No, aparece Microsoft |
 | Sirve para distribuir | No | Sí | Sí |
-| Coste | 0 € | 150–300 €/año | 0 € |
+| Coste | 0 $ | 150–300 $/año | 0 $ |
 
 **Sobre este equipo de desarrollo:** el certificado de desarrollo no sirve para Smart App
 Control, y se comprobó: firmar con él y con sello de tiempo no evita el bloqueo. Para iterar

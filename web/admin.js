@@ -30,7 +30,7 @@
     return v ? new Date(v).toLocaleDateString('es-ES') : '—';
   };
   var euros = function (centimos) {
-    return ((Number(centimos) || 0) / 100).toLocaleString('es-ES', { style: 'currency', currency: 'EUR' });
+    return ((Number(centimos) || 0) / 100).toLocaleString('en-US', { style: 'currency', currency: 'USD' });
   };
   var chipEstado = function (estado) {
     var mapa = {

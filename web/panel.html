@@ -49,6 +49,30 @@
         cuenta en varios dispositivos.
       </p>
       <button class="boton principal" id="comprar" type="button" style="margin-top:16px">Comprar o renovar licencia</button>
+      <button class="boton" id="gestionar" type="button" style="margin-top:16px" hidden>Cambiar tarjeta o cancelar</button>
+
+      <div class="planes-compra" id="planes-compra" hidden>
+        <p class="vacio">Elige cómo quieres pagar. Los precios están en dólares; el impuesto
+          que corresponda se calcula en la página de Stripe.</p>
+        <div class="lista-planes">
+          <button class="plan-opcion" type="button" data-plan="puntos_100_mes">
+            <strong>Puntos</strong><span>1,99 $ al mes · 100 puntos</span>
+          </button>
+          <button class="plan-opcion" type="button" data-plan="puntos_100_ano">
+            <strong>Puntos (año)</strong><span>19,99 $ al año · 100 puntos al mes</span>
+          </button>
+          <button class="plan-opcion" type="button" data-plan="puntos_300_unico">
+            <strong>300 puntos sueltos</strong><span>4,99 $ una vez · valen un año</span>
+          </button>
+          <button class="plan-opcion" type="button" data-plan="ilimitado_mes">
+            <strong>Ilimitado</strong><span>3,99 $ al mes · hasta 2.000 páginas</span>
+          </button>
+          <button class="plan-opcion" type="button" data-plan="ilimitado_ano">
+            <strong>Ilimitado (año)</strong><span>29,99 $ al año · 2,50 $ al mes</span>
+          </button>
+        </div>
+      </div>
+
       <div class="aviso" id="aviso"></div>
     </section>
 
@@ -56,12 +80,15 @@
       <h2>Dispositivos</h2>
       <table class="datos">
         <thead>
-          <tr><th>Nombre</th><th>Plataforma</th><th>Última vez</th></tr>
+          <tr><th>Nombre</th><th>Plataforma</th><th>Última vez</th><th></th></tr>
         </thead>
         <tbody id="dispositivos">
-          <tr><td colspan="3" class="vacio">Sin dispositivos todavía.</td></tr>
+          <tr><td colspan="4" class="vacio">Sin dispositivos todavía.</td></tr>
         </tbody>
       </table>
+      <button class="boton pequeno" id="cerrar-otros" type="button" style="margin-top:12px" hidden>
+        Cerrar la sesión en los demás equipos
+      </button>
     </section>
 
     <section class="panel-tarjeta">

@@ -67,7 +67,7 @@ El detalle función a función, con la columna de iOS para cuando toque, está e
 - **Web oficial:** <https://pidf.app> — descarga de Windows (x64 y ARM64) y Android, cuenta, panel y consola de administración.
 - **Versiones:** <https://github.com/CharlsAlertOK/PiDF/releases>
 
-La app de escritorio es gratis y no necesita cuenta. La **nube** (imprimir desde el móvil en la impresora de tu PC) sí pide una cuenta: hay un plan de **puntos** desde 1,99 €/mes y un plan **ilimitado** por 3,99 €/mes. Todo el código es GPL-3.0.
+La app de escritorio es gratis y no necesita cuenta. La **nube** (imprimir desde el móvil en la impresora de tu PC) sí pide una cuenta: hay un plan de **puntos** desde 1,99 $/mes y un plan **ilimitado** por 3,99 $/mes. Todo el código es GPL-3.0.
 
 ## Precio
 
@@ -75,10 +75,10 @@ Editar, anotar, firmar, pasar OCR y recortar etiquetas 4×6 en tu propio equipo 
 
 | Plan | Precio | Para quién |
 |---|---|---|
-| **Gratis** | 0 € | Todo lo local, sin cuenta y sin límites |
-| **Puntos** | **1,99 €/mes** (19,99 €/año) | 100 puntos al mes; imprimir a distancia gasta 1 por trabajo |
-| **Puntos sueltos** | **4,99 € = 300 puntos** | Compra única para quien no quiere suscripción; valen 12 meses |
-| **Ilimitado** | **3,99 €/mes** (29,99 €/año) | Uso razonable hasta 2.000 páginas al mes |
+| **Gratis** | 0 $ | Todo lo local, sin cuenta y sin límites |
+| **Puntos** | **1,99 $/mes** (19,99 $/año) | 100 puntos al mes; imprimir a distancia gasta 1 por trabajo |
+| **Puntos sueltos** | **4,99 $ = 300 puntos** | Compra única para quien no quiere suscripción; valen 12 meses |
+| **Ilimitado** | **3,99 $/mes** (29,99 $/año) | Uso razonable hasta 2.000 páginas al mes |
 
 - Una cuenta vale para **todos los equipos que quieras**: Windows, Android y la web a la vez.
 - En el panel y en la app ves **qué dispositivos tienen la sesión abierta** y puedes cerrar los

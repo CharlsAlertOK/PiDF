@@ -30,6 +30,19 @@
 
     document.getElementById('quien').textContent = sesion.user.email;
 
+    var clave = localStorage.getItem('pidf_device');
+    if (!clave) {
+      clave = (crypto.randomUUID ? crypto.randomUUID() : 'web-' + Date.now() + '-' + Math.random().toString(16).slice(2));
+      localStorage.setItem('pidf_device', clave);
+    }
+    window.PIDF_DEVICE_KEY = clave;
+    await cliente.rpc('register_device', {
+      p_key: clave,
+      p_name: 'Navegador',
+      p_platform: navigator.userAgent.indexOf('Mobile') >= 0 ? 'Móvil' : 'Escritorio',
+      p_version: 'web'
+    });
+
     var permiso = await cliente.rpc('is_admin');
     if (!permiso.error && permiso.data === true) {
       document.getElementById('enlace-admin').hidden = false;
@@ -49,21 +62,39 @@
           ? 'Activa hasta el ' + new Date(fila.valid_until).toLocaleDateString('es-ES')
           : 'Activa sin caducidad')
         : 'La nube está desactivada. Actívala cuando quieras imprimir a distancia.';
-      if (esPro) document.getElementById('comprar').textContent = 'Ampliar o renovar la licencia';
+      if (esPro) {
+        document.getElementById('comprar').textContent = 'Ampliar o renovar la licencia';
+        document.getElementById('gestionar').hidden = false;
+      }
     }
 
-    var dispositivos = await cliente
-      .from('devices')
-      .select('name, platform, last_seen_at')
-      .order('last_seen_at', { ascending: false })
-      .limit(10);
+    var dispositivos = await cliente.rpc('my_devices', { p_key: null });
 
-    if (dispositivos.data && dispositivos.data.length) {
+    if (!dispositivos.error && dispositivos.data && dispositivos.data.length) {
       document.getElementById('dispositivos').innerHTML = dispositivos.data
         .map(function (d) {
-          return '<tr><td>' + texto(d.name) + '</td><td>' + texto(d.platform) + '</td><td>' + fecha(d.last_seen_at) + '</td></tr>';
+          var cerrar = d.revoked
+            ? '<span class="vacio">Cerrada</span>'
+            : '<button class="boton pequeno" type="button" data-cerrar="' + d.id + '">Cerrar</button>';
+          return '<tr><td>' + texto(d.name) + '</td><td>' + texto(d.platform) + '</td><td>' + fecha(d.last_seen_at) + '</td><td>' + cerrar + '</td></tr>';
         })
         .join('');
+
+      document.getElementById('cerrar-otros').hidden = !dispositivos.data.some(function (d) { return !d.revoked; });
+    } else {
+      var antiguo = await cliente
+        .from('devices')
+        .select('name, platform, last_seen_at')
+        .order('last_seen_at', { ascending: false })
+        .limit(10);
+
+      if (antiguo.data && antiguo.data.length) {
+        document.getElementById('dispositivos').innerHTML = antiguo.data
+          .map(function (d) {
+            return '<tr><td>' + texto(d.name) + '</td><td>' + texto(d.platform) + '</td><td>' + fecha(d.last_seen_at) + '</td><td></td></tr>';
+          })
+          .join('');
+      }
     }
 
     var trabajos = await cliente
@@ -96,7 +127,7 @@
     var estados = { paid: 'Pagada', pending: 'Pendiente', refunded: 'Devuelta', cancelled: 'Cancelada' };
     document.getElementById('facturas').innerHTML = res.data
       .map(function (p) {
-        var importe = (Number(p.amount_cents) / 100).toLocaleString('es-ES', { style: 'currency', currency: 'EUR' });
+        var importe = (Number(p.amount_cents) / 100).toLocaleString('en-US', { style: 'currency', currency: 'USD' });
         return '<tr><td>' + texto(p.invoice_number) + '</td><td>' + texto(p.concept) + '</td><td>' + importe +
           '</td><td>' + (estados[p.status] || texto(p.status)) + '</td></tr>';
       })
@@ -170,8 +201,84 @@
     await cargarTickets(sesion.user.email);
   });
 
+  // --- compra y dispositivos -------------------------------------------------
+
+  async function llamarFuncion(nombre, cuerpo) {
+    var sesion = (await cliente.auth.getSession()).data.session;
+    if (!sesion) throw new Error('Entra en tu cuenta otra vez.');
+
+    var respuesta = await fetch(window.PIDF_SUPABASE_URL + '/functions/v1/' + nombre, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        apikey: window.PIDF_SUPABASE_KEY,
+        Authorization: 'Bearer ' + sesion.access_token
+      },
+      body: JSON.stringify(cuerpo || {})
+    });
+
+    var datos = await respuesta.json().catch(function () { return {}; });
+    if (!respuesta.ok) throw new Error(datos.error || 'No se pudo completar la operación.');
+    return datos;
+  }
+
+  var planes = document.getElementById('planes-compra');
+
   document.getElementById('comprar').addEventListener('click', function () {
-    aviso.textContent = 'La compra estará disponible muy pronto. Mientras tanto, escríbenos a soporte@pidf.app.';
+    planes.hidden = !planes.hidden;
+    aviso.textContent = '';
+  });
+
+  planes.addEventListener('click', async function (evento) {
+    var boton = evento.target.closest('[data-plan]');
+    if (!boton) return;
+
+    boton.disabled = true;
+    aviso.textContent = 'Abriendo la página de pago…';
+
+    try {
+      var datos = await llamarFuncion('checkout', { plan: boton.getAttribute('data-plan'), origin: location.origin });
+      location.href = datos.url;
+    } catch (e) {
+      aviso.textContent = e.message;
+      boton.disabled = false;
+    }
+  });
+
+  document.getElementById('gestionar').addEventListener('click', async function () {
+    try {
+      var datos = await llamarFuncion('portal', { origin: location.origin });
+      location.href = datos.url;
+    } catch (e) {
+      aviso.textContent = e.message;
+    }
+  });
+
+  document.getElementById('dispositivos').addEventListener('click', async function (evento) {
+    var boton = evento.target.closest('[data-cerrar]');
+    if (!boton) return;
+
+    boton.disabled = true;
+    try {
+      await llamarFuncion('session-revoke', { action: 'device', id: boton.getAttribute('data-cerrar') });
+      boton.outerHTML = '<span class="vacio">Cerrada</span>';
+    } catch (e) {
+      aviso.textContent = e.message;
+      boton.disabled = false;
+    }
+  });
+
+  document.getElementById('cerrar-otros').addEventListener('click', async function () {
+    var boton = this;
+    boton.disabled = true;
+    try {
+      var datos = await llamarFuncion('session-revoke', { action: 'others', key: window.PIDF_DEVICE_KEY || null });
+      aviso.textContent = 'Se han cerrado ' + datos.revoked + ' sesiones.';
+      setTimeout(function () { location.reload(); }, 1200);
+    } catch (e) {
+      aviso.textContent = e.message;
+      boton.disabled = false;
+    }
   });
 
   document.getElementById('clave-form').addEventListener('submit', async function (evento) {

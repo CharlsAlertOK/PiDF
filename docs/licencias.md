@@ -62,11 +62,12 @@ Lo que hay que montar, en orden:
 1. **Registro, entrar, recuperar contraseña** → la propia API de Supabase Auth (gratis
    hasta 50.000 usuarios activos al mes).
 2. **Panel de cuenta**: plan actual, fecha de fin, dispositivos conectados e historial.
-3. **Pago**: Stripe. En la UE cobra **1,5 % + 0,25 €** por tarjeta estándar, más **0,7 %** de
-   Stripe Billing por ser suscripción y **0,5 %** de Stripe Tax para el IVA. Aquí es donde el
-   «todo gratis» se acaba: ningún cobro electrónico es gratis, pero solo se paga comisión cuando
-   alguien compra. (PayPal cobra 2,90 % + 0,35 €: más caro; Paddle y Lemon Squeezy, 5 % + 0,50 $
-   aunque se encargan del IVA.)
+3. **Pago**: Stripe. La cuenta que cobra es **Tech Solutions LLC (Florida, EE. UU.)**, así que las
+   tarifas son las de EE. UU.: **2,9 % + 0,30 $** por tarjeta, más **0,7 %** de Stripe Billing por
+   ser suscripción y **0,5 %** de Stripe Tax. Aquí es donde el «todo gratis» se acaba: ningún cobro
+   electrónico es gratis, pero solo se paga comisión cuando alguien compra. (PayPal cobra
+   2,99 % + 0,49 $: más caro; Paddle y Lemon Squeezy, 5 % + 0,50 $ aunque se encargan del
+   impuesto.)
 4. **Activación de la licencia**: un webhook de Stripe escribe en `licenses` y en `credit_ledger`
    con la clave de servicio (`service_role`), que **nunca** va en la app.
 
@@ -74,12 +75,12 @@ Lo que hay que montar, en orden:
 
 | Cosa | Para qué | Dónde se guarda |
 |---|---|---|
-| Cuenta de negocio activada | Cobrar de verdad (datos fiscales, IBAN, España como origen) | Stripe |
+| Cuenta de negocio activada | Cobrar de verdad (datos fiscales, cuenta bancaria, **Florida, EE. UU.** como origen) | Stripe |
 | 5 precios (`price_…`) | Los planes de la tabla de arriba | tabla `plans` |
 | `sk_live_…` · `sk_test_…` | Crear el pago desde el servidor | secretos de Supabase |
 | `whsec_…` | Comprobar que el aviso viene de Stripe | secretos de Supabase |
 | `pk_live_…` | Nada, si el pago se crea en el servidor | `web/config.js` (público) |
-| Stripe Tax | IVA de cada país de la UE | Stripe |
+| Stripe Tax | Sales tax de EE. UU. e IVA/OSS de la UE | Stripe |
 | Customer Portal (opcional) | Que el usuario cambie de plan o cancele solo | Stripe |
 
 Para probar sin cobrar: tarjeta **4242 4242 4242 4242**, cualquier fecha futura, cualquier CVC.
@@ -87,14 +88,29 @@ Para probar sin cobrar: tarjeta **4242 4242 4242 4242**, cualquier fecha futura,
 Los **eventos** que hay que escuchar en el webhook: `checkout.session.completed`,
 `customer.subscription.updated`, `customer.subscription.deleted` e `invoice.payment_failed`.
 
+### Estado real (5 de diciembre de 2026)
+
+El catálogo ya está creado en la cuenta **Pidf.app (Tech Solutions LLC)**, en dólares:
+
+| Plan | Precio | `price_…` |
+|---|---|---|
+| Puntos | 1,99 $/mes · 19,99 $/año | `price_1UjQzWItT0zQfkmZGgFefNgZ` · `price_1UjQzWItT0zQfkmZxN1dYn3e` |
+| Puntos sueltos | 4,99 $ (300 puntos) | `price_1UjR02ItT0zQfkmZqRtSvF3L` |
+| Ilimitado | 3,99 $/mes · 29,99 $/año | `price_1UjR0XItT0zQfkmZyYRZytrz` · `price_1UjR0XItT0zQfkmZC10IK7L3` |
+
+Los identificadores viven en la tabla `plans` (migración `007_plans.sql`), así que
+cambiar un precio es cambiar una fila, no recompilar. Los pasos que quedan (clave
+secreta, webhook, portal de cliente y despliegue de las funciones) están en
+[`supabase/README.md`](../supabase/README.md).
+
 ## Los tres planes
 
 | Plan | Precio | Qué incluye |
 |---|---|---|
-| **Gratis** | 0 € | Todo lo que pasa en tu equipo, sin límite y sin cuenta |
-| **Puntos** | **1,99 €/mes** (19,99 €/año) | 100 puntos al mes que se gastan al usar la nube |
-| **Puntos sueltos** | **4,99 € = 300 puntos** | Compra única, sin suscripción; valen 12 meses |
-| **Ilimitado** | **3,99 €/mes** (29,99 €/año) | Uso razonable: hasta 2.000 páginas al mes |
+| **Gratis** | 0 $ | Todo lo que pasa en tu equipo, sin límite y sin cuenta |
+| **Puntos** | **1,99 $/mes** (19,99 $/año) | 100 puntos al mes que se gastan al usar la nube |
+| **Puntos sueltos** | **4,99 $ = 300 puntos** | Compra única, sin suscripción; valen 12 meses |
+| **Ilimitado** | **3,99 $/mes** (29,99 $/año) | Uso razonable: hasta 2.000 páginas al mes |
 
 - Los puntos de la suscripción **no se acumulan** de un mes a otro; los comprados duran un año.
 - El **ilimitado** no es infinito: a partir de 2.000 páginas al mes se avisa y el exceso se cobra
@@ -108,33 +124,39 @@ Lo que cuesta de verdad el servicio:
 
 | Concepto | Coste |
 |---|---|
-| Supabase **gratis** (1 GB de archivos, 5 GB de salida, 50.000 usuarios) | **0 €** hasta unos 25.000 trabajos al mes |
-| Supabase **Pro**, cuando se llena | 25 $/mes ≈ 23 € (100 GB de archivos, 250 GB de salida) |
-| Cloudflare Workers y Pages | 0 € hasta 100.000 peticiones al día (5 $/mes cuando se pasa) |
-| Correo transaccional (Resend) | 0 € hasta 3.000 al mes |
-| Dominio | ~1 €/mes |
-| **Fijo al empezar** | **≈ 1 €/mes** (solo el dominio) |
-| **Fijo con Supabase Pro** | **≈ 24–29 €/mes** |
-| Un trabajo enviado a imprimir (200 KB, 30 días, salida) | **~0,00002 €** |
+| Supabase **gratis** (1 GB de archivos, 5 GB de salida, 50.000 usuarios) | **0 $** hasta unos 25.000 trabajos al mes |
+| Supabase **Pro**, cuando se llena | 25 $/mes (100 GB de archivos, 250 GB de salida) |
+| Cloudflare Workers y Pages | 0 $ hasta 100.000 peticiones al día (5 $/mes cuando se pasa) |
+| Correo transaccional (Resend) | 0 $ hasta 3.000 al mes |
+| Dominio | ~1 $/mes |
+| **Fijo al empezar** | **≈ 1 $/mes** (solo el dominio) |
+| **Fijo con Supabase Pro** | **≈ 25–30 $/mes** |
+| Un trabajo enviado a imprimir (200 KB, 30 días, salida) | **~0,00002 $** |
 
 Es decir: **el servicio puede arrancar sin coste fijo** y solo pasar a Supabase Pro cuando el uso
 lo pida. Cada trabajo cuesta veinte milésimas de céntimo, así que el precio no lo marca el consumo,
 lo marca el servidor encendido.
 
-Comisiones de cobrar y lo que se queda Hacienda (Stripe 1,5 % + 0,25 €, más Billing 0,7 % y Tax
-0,5 %, con el IVA español del 21 % incluido en el precio, como hace Adobe):
+Comisiones de cobrar (Stripe 2,9 % + 0,30 $ por tarjeta, más Billing 0,7 % y Tax 0,5 %; el sales
+tax de EE. UU. se suma al precio, así que no sale del margen):
 
-| | Puntos 1,99 € | Ilimitado 3,99 € |
+| | Puntos 1,99 $ | Ilimitado 3,99 $ |
 |---|---|---|
-| Precio con IVA | 1,99 € | 3,99 € |
-| IVA que no es tuyo | 0,35 € | 0,69 € |
-| Ingreso real | 1,64 € | 3,30 € |
-| Comisiones de Stripe | 0,30 € | 0,36 € |
-| **Queda** | **1,35 €** | **2,94 €** |
-| Para cubrir los 24–29 € de Supabase Pro | **18–22 suscriptores** | **8–10 suscriptores** |
+| Precio | 1,99 $ | 3,99 $ |
+| Comisión de Stripe (2,9 % + 0,30 $) | 0,36 $ | 0,42 $ |
+| Billing + Tax (1,2 %) | 0,02 $ | 0,05 $ |
+| **Queda** | **1,61 $** | **3,52 $** |
+| Para cubrir los 25 $ de Supabase Pro | **16 suscriptores** | **8 suscriptores** |
 
-Con 1.000 suscriptores a 2,99 € de media (IVA incluido) quedan unos **2.140 €/mes** después de IVA,
-comisiones (~270 €) e infraestructura (~29 €).
+Los 300 puntos sueltos (4,99 $, pago único) dejan **4,52 $**.
+
+Con 1.000 suscriptores a 2,99 $ de media quedan unos **2.540 $/mes** después de comisiones
+(~420 $, de los que **300 $ son el fijo de 0,30 $ por cobro**) e infraestructura (~29 $).
+
+> **Impuestos**: en EE. UU. el sales tax se suma al precio y solo se cobra donde la empresa tiene
+> presencia o supera el umbral del estado; Stripe Tax lo calcula y avisa de dónde hay que
+> registrarse. A la UE no se cobra IVA hasta pasar los 10.000 € al año de ventas y darse de alta en
+> el OSS.
 
 > **Truco de coste:** los PDFs se pueden mover a **Cloudflare R2** (0,015 $/GB al mes y **salida
 > gratis**) cuando el egreso de Supabase empiece a pesar. Ahí el coste por descarga desaparece.
@@ -153,9 +175,9 @@ Foxit los muestran en USD según el país desde el que se mire).
 | Sejda | 7,50 US$/mes · 63 US$/año | ~5–7,5 $ |
 | PDF‑XChange Editor | 62 US$ una vez | ~5 $ el primer año |
 | Stirling PDF (autoalojado) | 1 US$/usuario/mes | 1 $ + tu servidor |
-| PDF24 · PDFgear | gratis | 0 € |
-| **πDF, puntos** | 1,99 €/mes | **1,99 €** |
-| **πDF, ilimitado** | 29,99 €/año | **2,50 €** |
+| PDF24 · PDFgear | gratis | 0 $ |
+| **πDF, puntos** | 1,99 $/mes | **1,99 $** |
+| **πDF, ilimitado** | 29,99 $/año | **2,50 $** |
 
 **Y ojo con los «ilimitados» de los demás**, que sí tienen trampa escrita en la letra pequeña:
 
@@ -225,8 +247,9 @@ barato.
 
 - **Términos del servicio** y **política de privacidad** en la web (RGPD: datos de la
   cuenta y los PDF que pasan por la nube; los documentos se borran a los 30 días).
-- Si cobras desde España, necesitas **facturación** (Stripe la genera) y darte de alta
-  para el IVA de servicios digitales.
+- La empresa que cobra es **Tech Solutions LLC (Florida, EE. UU.)**: facturación con Stripe y
+  sales tax solo donde haya que registrarse. Si las ventas a la UE pasan de 10.000 € al año, toca
+  darse de alta en el **OSS** para el IVA europeo.
 - La GPL-3.0 obliga a publicar el código de la app, no el de la web ni el del servidor:
   el servicio puede ser privado.
 
@@ -236,12 +259,12 @@ Firmar es lo que hace que Windows (Smart App Control) deje de bloquear el progra
 
 | Opción | Coste | Qué piden | ¿Vale con cobrar el servicio? |
 |---|---|---|---|
-| **SignPath Foundation** | 0 € | Proyecto FLOSS con licencia OSI, repositorio público, CI | La app es GPL-3.0 y sigue siendo gratis: **se puede pedir**. La aprobación no está garantizada, porque el servicio de pago puede levantar dudas |
-| **Certum Open Source** | 0 € | Lo mismo + DNI/pasaporte y custodiar tú la clave | Igual que la anterior |
+| **SignPath Foundation** | 0 $ | Proyecto FLOSS con licencia OSI, repositorio público, CI | La app es GPL-3.0 y sigue siendo gratis: **se puede pedir**. La aprobación no está garantizada, porque el servicio de pago puede levantar dudas |
+| **Certum Open Source** | 0 $ | Lo mismo + DNI/pasaporte y custodiar tú la clave | Igual que la anterior |
 | **Microsoft Store** | 19 USD una vez (cuenta de desarrollador individual) | Subir el paquete; Microsoft lo firma y lo reparte | **Sí, y sin certificado**: la Store firma por ti y se salta SAC y SmartScreen. Comisión del 15 % si cobras dentro de la Store |
 | **Azure Trusted Signing** | ~10 USD/mes | Verificación de identidad | Sí, garantizado. El más barato que no depende de ser FLOSS |
-| **Certificado OV** (Sectigo, SSL.com…) | 200–400 €/año | Empresa o autónomo dado de alta | Sí |
-| **Autofirmado** (el que usa `build/`) | 0 € | — | **No sirve**: SAC bloquea igual |
+| **Certificado OV** (Sectigo, SSL.com…) | 200–400 $/año | Empresa o autónomo dado de alta | Sí |
+| **Autofirmado** (el que usa `build/`) | 0 $ | — | **No sirve**: SAC bloquea igual |
 
 **Recomendación:** pedir **SignPath Foundation** ahora (es gratis y ya está todo
 preparado en `.github/workflows/release.yml`). Si lo rechazan por el servicio de pago,
