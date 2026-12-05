@@ -158,7 +158,8 @@
     if (mensaje.indexOf('invalid login') >= 0) return 'Correo o contraseña incorrectos.';
     if (mensaje.indexOf('email not confirmed') >= 0) return 'Falta confirmar el correo: busca el mensaje de πDF (mira también en spam) y pulsa el enlace.';
     if (mensaje.indexOf('already registered') >= 0) return 'Ese correo ya tiene cuenta. Prueba a entrar.';
-    if (mensaje.indexOf('password') >= 0) return 'La contraseña debe tener al menos 6 caracteres.';
+    if (mensaje.indexOf('password') >= 0) return 'La contraseña debe tener 8 caracteres o más, con mayúsculas, minúsculas y números.';
+    if (mensaje.indexOf('token') >= 0) return 'El código no es válido o ha caducado. Pide uno nuevo.';
     if (mensaje.indexOf('rate limit') >= 0 || mensaje.indexOf('too many') >= 0) return 'Demasiados intentos seguidos. Espera un minuto y vuelve a probar.';
     return error.message;
   };
@@ -180,8 +181,8 @@
   document.getElementById('crear').addEventListener('click', async function () {
     var correo = document.getElementById('correo').value.trim();
     var clave = document.getElementById('clave').value;
-    if (!correo || clave.length < 6) {
-      mostrar('Escribe un correo y una contraseña de 6 caracteres o más.', false);
+    if (!correo || clave.length < 8) {
+      mostrar('Escribe un correo y una contraseña de 8 caracteres o más.', false);
       return;
     }
     mostrar('Creando cuenta…', false);
@@ -202,6 +203,63 @@
     mostrar('Enviando el correo…', false);
     var resultado = await cliente.auth.resend({ type: 'signup', email: correo });
     mostrar(resultado.error ? explicar(resultado.error) : 'Correo reenviado. Revisa tu bandeja (y el spam).', false);
+  });
+
+  // ----- recuperar la contraseña con un código de 6 dígitos -----
+
+  var cajaRecuperar = document.getElementById('recuperar');
+
+  document.getElementById('olvide').addEventListener('click', async function () {
+    var correo = document.getElementById('correo').value.trim();
+    if (!correo) {
+      mostrar('Escribe tu correo arriba y vuelve a pulsar «¿Olvidaste tu contraseña?».', false);
+      return;
+    }
+    mostrar('Enviando el código…', false);
+    var resultado = await cliente.auth.resetPasswordForEmail(correo);
+    if (resultado.error) {
+      mostrar(explicar(resultado.error), false);
+      return;
+    }
+    cajaRecuperar.hidden = false;
+    mostrar('Código enviado. Revisa tu correo (mira también en spam).', false);
+  });
+
+  document.getElementById('cancelar-recuperar').addEventListener('click', function () {
+    cajaRecuperar.hidden = true;
+    mostrar('', false);
+  });
+
+  document.getElementById('cambiar').addEventListener('click', async function () {
+    var correo = document.getElementById('correo').value.trim();
+    var codigo = document.getElementById('codigo').value.trim();
+    var nueva = document.getElementById('nueva').value;
+
+    if (!/^\d{6}$/.test(codigo)) {
+      mostrar('El código son 6 dígitos, tal y como viene en el correo.', false);
+      return;
+    }
+
+    if (nueva.length < 8) {
+      mostrar('La contraseña nueva debe tener 8 caracteres o más.', false);
+      return;
+    }
+
+    mostrar('Comprobando el código…', false);
+    var comprobado = await cliente.auth.verifyOtp({ email: correo, token: codigo, type: 'recovery' });
+    if (comprobado.error) {
+      mostrar('Código incorrecto o caducado. Pide otro y vuelve a intentarlo.', false);
+      return;
+    }
+
+    var cambiada = await cliente.auth.updateUser({ password: nueva });
+    if (cambiada.error) {
+      mostrar('No se pudo cambiar: ' + cambiada.error.message, false);
+      return;
+    }
+
+    mostrar('Contraseña cambiada. Entrando…', false);
+    location.href = 'panel.html';
   });
 
   cliente.auth.getSession().then(function (resultado) {

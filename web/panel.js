@@ -180,8 +180,8 @@
     var repetida = document.getElementById('clave-repetir').value;
     var avisoClave = document.getElementById('aviso-clave');
 
-    if (nueva.length < 6) {
-      avisoClave.textContent = 'La contraseña debe tener 6 caracteres o más.';
+    if (nueva.length < 8) {
+      avisoClave.textContent = 'La contraseña debe tener 8 caracteres o más.';
       return;
     }
 
