@@ -15,8 +15,10 @@ probar la cadena de firma, pero **no** satisface a SAC: Windows solo se fía de
 firmantes que conoce. Por eso el mismo binario a veces arranca y a veces sale
 bloqueado — es lo que provoca los avisos que has visto.
 
-La solución definitiva es firmar con un certificado emitido por una **CA pública**.
-Para un proyecto GPL-3.0 hay dos programas gratuitos.
+La solución definitiva es que **Microsoft firme el paquete**: publicándolo en la Microsoft
+Store (gratis) o, si se distribuye por cuenta propia, firmando con un certificado de una
+**CA pública**. Para un proyecto GPL-3.0 hay dos programas gratuitos, pero SignPath ya ha
+dicho que no (ver más abajo).
 
 ### Qué se ha comprobado en este equipo
 
@@ -41,15 +43,78 @@ Consecuencias prácticas:
   dando permiso a los binarios que va viendo. Si necesitas iterar rápido, la vía
   es compilar y probar en una máquina virtual, o desactivar SAC (decisión del
   usuario: desactivarlo **no se puede volver a activar** sin reinstalar Windows).
-- **Para publicar**, la firma con CA pública no es opcional: es el único camino
-  para que la app arranque en un Windows 11 recién instalado.
+- **Para publicar**, hay dos caminos: la Microsoft Store (gratis, firma Microsoft) o un
+  certificado de CA pública. Con un `.exe` sin firma, la app no arranca en un Windows 11
+  recién instalado que tenga SAC activo.
 
 ---
 
-## Opción 1 (recomendada): SignPath Foundation
+## Opción 1 (recomendada ahora): Microsoft Store con MSIX
 
-Firma **en la nube**, gratis para proyectos de código abierto. No hay que cuidar
-ninguna clave privada: SignPath firma en su HSM y el certificado nunca toca tu PC.
+Es la única vía **gratuita** que deja la app firmada por una autoridad de confianza: la
+propia Microsoft. Se sube el paquete, ellos lo firman y lo distribuyen.
+
+| | |
+|---|---|
+| **Coste** | 0 € — la cuenta de desarrollador individual es gratuita (<https://storedeveloper.microsoft.com>) |
+| **Quién firma** | Microsoft, con su certificado, después de certificar el paquete |
+| **SmartScreen** | Sin avisos: el paquete está firmado por Microsoft |
+| **Smart App Control** | Lo acepta (es lo que hoy bloquea `0x800711C7` en este equipo) |
+| **Actualizaciones** | Las puede servir la Store, o el propio `pidf.app` con el `.msix` firmado |
+
+### Lo que hay que hacer
+
+1. Crear la cuenta gratuita en <https://storedeveloper.microsoft.com> y entrar en
+   [Partner Center](https://partner.microsoft.com/dashboard).
+2. Reservar el nombre **πDF** (y `PiDF` como alias) en la sección de la app.
+3. Empaquetar la app como **MSIX full-trust**. Una app WPF entra sin cambiar el código:
+   el manifiesto declara `runFullTrust` y `Windows.FullTrustApplication`. Lo que hay que
+   tocar es el empaquetado, no la aplicación.
+4. Subir el paquete, rellenar la ficha (descripción, capturas, precios — puede ser gratis)
+   y enviarlo a certificación. La revisión mira seguridad y políticas, no la calidad.
+5. Cuando lo aprueban, Microsoft firma el paquete. A partir de ahí:
+   - los usuarios lo instalan desde la Store sin avisos,
+   - y el **mismo `.msix` firmado** se puede ofrecer como descarga directa en `pidf.app`.
+
+### Qué cambia en el proyecto
+
+| Pieza | Hoy (instalador propio) | Con MSIX |
+|---|---|---|
+| Instalación | `.exe` suelto, sin firma | `.msix` firmado por Microsoft |
+| Arranque con Windows | `HKCU\...\Run` (`StartupRegistration`) | tarea `windows.startupTask` en el manifiesto |
+| Datos del usuario | `%LOCALAPPDATA%\PiDF` | la misma ruta, virtualizada por el sistema |
+| Actualizaciones | descarga desde `pidf.app` | Store, o `.appinstaller` desde `pidf.app` |
+| Servidor de impresión en bandeja | igual | igual (full trust) |
+
+### Mientras se decide
+
+La Store no impide seguir publicando el `.exe` en `pidf.app`: son dos canales. Lo que no
+se puede es evitar los avisos de Windows con un `.exe` sin firma de CA.
+
+Mientras tanto, dos cosas que sí ayudan y son gratis:
+
+- **winget** (`winget install PiDF`): distribuye el instalador con hash verificado y da
+  visibilidad, aunque el aviso de SmartScreen siga saliendo.
+- **Publicar el SHA-256** de cada versión en la página de descargas, para que se pueda
+  comprobar que el archivo no se ha tocado.
+
+---
+
+## SignPath Foundation: solicitada y rechazada (por ahora)
+
+**Solicitud enviada** el 4 de diciembre de 2026 y **rechazada** el 5 de diciembre. El motivo
+no es la calidad del proyecto: el programa pide señales externas de adopción (estrellas,
+bifurcaciones, colaboradores, artículos, menciones en Reddit/Stack Overflow/YouTube, respaldo
+institucional) y πDF todavía no las tiene.
+
+Volver a aplicar tiene sentido cuando haya tracción. Lo que ellos miran:
+
+- Estrellas y bifurcaciones en GitHub, y más de un colaborador real.
+- Que alguien hable del proyecto sin que seamos nosotros (un artículo, un vídeo, un hilo).
+- Versiones publicadas con continuidad y un historial de actividad sostenido.
+
+Los pasos técnicos de abajo siguen siendo válidos para cuando se vuelva a solicitar (o si se
+opta por Certum), porque el flujo de firma ya está escrito en `.github/workflows/release.yml`.
 
 ### Requisitos
 
@@ -116,20 +181,44 @@ ninguna clave privada: SignPath firma en su HSM y el certificado nunca toca tu P
 | Compilación y pruebas en CI (Windows y Android) | Hecho |
 | Flujo de publicación con firma (`release.yml`) | Hecho |
 | Versiones etiquetadas (`v0.1.0`) | Hecho |
-| Repositorio público con remoto | **Falta (paso 0)** |
-| Solicitud en SignPath o Certum | **Falta** |
-| Secretos y variables en GitHub | **Falta**, cuando aprueben |
+| Repositorio público con remoto | Hecho |
+| Solicitud en SignPath Foundation | **Rechazada** (5 dic 2026) — volver con más tracción |
+| Secretos y variables en GitHub | Falta, cuando haya certificado o se cambie a SignPath |
 
 Con esto, cada release sale firmada con un certificado de CA pública y SAC deja de
 bloquearla.
 
 ---
 
-## Opción 2: Certum Open Source Code Signing
+## Opción 2: Azure Artifact Signing (antes Trusted Signing)
 
-Certificado gratuito para proyectos de código abierto, emitido por Certum (Polonia).
-A diferencia de SignPath, **tú custodias la clave** (tarjeta criptográfica o
-SimplySign en la nube).
+Firma en la nube de Microsoft con certificado de CA, sin USB ni tarjeta.
+
+- **Precio:** ~9,99 $/mes.
+- **Dónde está disponible:** organizaciones de EE. UU., Canadá, Unión Europea y Reino Unido;
+  **particulares solo de EE. UU. y Canadá**.
+- **SmartScreen:** sigue avisando al principio; la reputación se gana release a release con
+  la misma identidad de firma.
+- **No vale para la Store** (es para distribuir por tu cuenta).
+
+Como `Main Tech Solutions LLC` es una empresa estadounidense, la vía de organización podría
+encajar; hay que pasar la validación de identidad (unos días) y pagar la suscripción.
+
+## Opción 3: certificado OV o EV de una CA
+
+- **OV:** 150–300 $/año, con la clave en un token USB o HSM en la nube (obligatorio desde 2023).
+  Es lo mismo que Azure Artifact Signing a efectos de SmartScreen, pero más caro.
+- **EV:** 400 $+/año. **Ya no evita SmartScreen** desde 2024, así que no compensa solo por eso.
+
+## Opción 4: Certum Open Source Code Signing
+
+Certificado para proyectos de código abierto emitido por Certum (Polonia). A diferencia de
+SignPath, **tú custodias la clave** (tarjeta criptográfica o SimplySign en la nube).
+
+> **Comprobar antes de pedirlo:** el precio y las condiciones para OSS han cambiado varias
+> veces; la página de Certum ya no está en la dirección que figuraba aquí. Confirmar en
+> <https://certum.store> que sigue siendo gratuito (o cuánto cuesta) antes de empezar la
+> verificación de identidad.
 
 ### Pasos
 
@@ -190,15 +279,22 @@ Get-AuthenticodeSignature windows/PiDF.App/bin/Release/net10.0-windows/PiDF.exe 
 
 ## Qué cambia para los usuarios
 
-| | Autofirmado | CA pública |
-|---|---|---|
-| Smart App Control | Bloquea (0x800711C7) | Permite |
-| Aviso de SmartScreen al instalar | Sí | No (tras algo de reputación) |
-| «Editor: desconocido» en Propiedades | Sí | No, aparece el nombre del proyecto |
-| Sirve para distribuir | No | Sí |
+| | Autofirmado | CA pública | Microsoft Store (MSIX) |
+|---|---|---|---|
+| Smart App Control | Bloquea (0x800711C7) | Permite | Permite |
+| Aviso de SmartScreen al instalar | Sí | No (tras algo de reputación) | No |
+| «Editor: desconocido» en Propiedades | Sí | No, aparece el nombre del proyecto | No, aparece Microsoft |
+| Sirve para distribuir | No | Sí | Sí |
+| Coste | 0 € | 150–300 €/año | 0 € |
 
-> **Solicitud enviada** a SignPath Foundation el 4 de diciembre de 2026 (formulario /apply, proyecto PiDF). Pendiente de respuesta; no hay que hacer nada más hasta que llegue el correo de aprobación.
+**Sobre este equipo de desarrollo:** el certificado de desarrollo no sirve para Smart App
+Control, y se comprobó: firmar con él y con sello de tiempo no evita el bloqueo. Para iterar
+con pruebas automáticas hay dos salidas: una máquina virtual sin SAC, o desactivar SAC en
+Windows (Configuración → Seguridad de Windows → Control de aplicaciones y navegador). Desactivarlo
+**no se puede revertir** sin reinstalar Windows.
 
-
-> **Acuse de recibo** de SignPath Foundation el 4 de diciembre de 2026: revisan la solicitud en dias habiles y responden por correo. Mientras llega, las versiones se publican sin firmar.
+> **Estado de la solicitud:** enviada el 4 de diciembre de 2026 y **rechazada** el 5 de
+> diciembre por falta de visibilidad pública (estrellas, colaboradores, menciones externas).
+> Se puede volver a presentar cuando el proyecto tenga tracción. Mientras tanto, la vía
+> gratuita es la Microsoft Store con MSIX (opción 1).
 
