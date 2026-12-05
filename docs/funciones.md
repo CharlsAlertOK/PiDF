@@ -164,7 +164,8 @@ ser idénticos en todas las plataformas.
 |---|---|---|---|---|
 | Entrar con correo y contraseña | `SupabaseClient` | Hecho | Planificado | Planificado |
 | Crear cuenta | igual | Hecho | Planificado | Planificado |
-| Restablecer contraseña con código | igual | Hecho (falta SMTP) | Planificado | Planificado |
+| Crear cuenta y entrar desde la web | `web/` | Hecho (pidf.app) | — | — |
+| Restablecer contraseña con código | igual | Hecho | Planificado | Planificado |
 | Restaurar la sesión sin escribir la contraseña | `ResumeAsync` | Hecho | Planificado | Planificado |
 | Registrar el dispositivo | `register_device` | Hecho | Planificado | Planificado |
 | Publicar las impresoras del equipo | `PublishPrintersAsync` | Hecho | — | — |
