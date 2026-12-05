@@ -52,4 +52,31 @@ public sealed class InkGeometryTests
 
         Assert.Empty(anotaciones);
     }
+
+    [Fact]
+    public void ToTextAndFromTextKeepTheStrokes()
+    {
+        IReadOnlyList<IReadOnlyList<InkPoint>> trazos =
+        [
+            [new InkPoint(12.5, 4), new InkPoint(30, 18.25)],
+            [new InkPoint(1, 2), new InkPoint(3, 4)],
+        ];
+
+        var texto = InkGeometry.ToText(trazos);
+        var recuperados = InkGeometry.FromText(texto);
+
+        Assert.Equal("12.5,4;30,18.3|1,2;3,4", texto);
+        Assert.Equal(2, recuperados.Count);
+        Assert.Equal(2, recuperados[0].Count);
+        Assert.Equal(12.5, recuperados[0][0].X, 3);
+        Assert.Equal(18.3, recuperados[0][1].Y, 1);
+    }
+
+    [Fact]
+    public void FromTextReturnsNothingForEmptyText()
+    {
+        Assert.Empty(InkGeometry.FromText(null));
+        Assert.Empty(InkGeometry.FromText("   "));
+        Assert.Empty(InkGeometry.FromText("1,2"));
+    }
 }

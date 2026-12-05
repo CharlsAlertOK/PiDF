@@ -96,4 +96,69 @@ public static class InkGeometry
 
         return anotaciones;
     }
+
+    /// <summary>
+    /// Guarda los trazos como texto plano (<c>x,y;x,y|…</c>, un trazo por barra vertical).
+    /// Así se puede recordar una firma sin depender de ningún formato externo.
+    /// </summary>
+    public static string ToText(IReadOnlyList<IReadOnlyList<InkPoint>> strokes)
+    {
+        ArgumentNullException.ThrowIfNull(strokes);
+
+        return string.Join(
+            "|",
+            strokes
+                .Where(trazo => trazo.Count > 1)
+                .Select(trazo => string.Join(
+                    ";",
+                    trazo.Select(punto => string.Create(
+                        System.Globalization.CultureInfo.InvariantCulture,
+                        $"{punto.X:0.#},{punto.Y:0.#}")))));
+    }
+
+    /// <summary>Recupera los trazos guardados con <see cref="ToText"/>.</summary>
+    public static IReadOnlyList<IReadOnlyList<InkPoint>> FromText(string? text)
+    {
+        var trazos = new List<IReadOnlyList<InkPoint>>();
+
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return trazos;
+        }
+
+        foreach (var parte in text.Split('|', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var puntos = new List<InkPoint>();
+
+            foreach (var par in parte.Split(';', StringSplitOptions.RemoveEmptyEntries))
+            {
+                var coordenadas = par.Split(',');
+                if (coordenadas.Length != 2)
+                {
+                    continue;
+                }
+
+                if (double.TryParse(
+                        coordenadas[0],
+                        System.Globalization.NumberStyles.Float,
+                        System.Globalization.CultureInfo.InvariantCulture,
+                        out var x)
+                    && double.TryParse(
+                        coordenadas[1],
+                        System.Globalization.NumberStyles.Float,
+                        System.Globalization.CultureInfo.InvariantCulture,
+                        out var y))
+                {
+                    puntos.Add(new InkPoint(x, y));
+                }
+            }
+
+            if (puntos.Count > 1)
+            {
+                trazos.Add(puntos);
+            }
+        }
+
+        return trazos;
+    }
 }

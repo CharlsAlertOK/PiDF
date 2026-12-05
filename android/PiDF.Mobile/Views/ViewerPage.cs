@@ -15,6 +15,7 @@ public sealed class ViewerPage : ContentPage
 {
     private const int MaximoPaginas = 40;
     private const int AnchoMaximo = 1600;
+    private const string ClaveFirma = "pidf.firma";
 
     private string _nombre;
     private byte[] _contenido;
@@ -148,7 +149,8 @@ public sealed class ViewerPage : ContentPage
             "Tapar una zona",
             "Recortar zona",
             "Firmar",
-            "Firmar dibujando");
+            "Firmar dibujando",
+            "Mi firma guardada");
 
         switch (opcion)
         {
@@ -193,6 +195,9 @@ public sealed class ViewerPage : ContentPage
                 break;
             case "Firmar dibujando":
                 await DrawSignatureAsync();
+                break;
+            case "Mi firma guardada":
+                await StampSavedSignatureAsync();
                 break;
         }
     }
@@ -1000,6 +1005,29 @@ public sealed class ViewerPage : ContentPage
             return;
         }
 
+        if (await StampStrokesAsync(trazos))
+        {
+            Preferences.Default.Set(ClaveFirma, SerializarFirma(trazos));
+            _estado.Text += " Se ha guardado para la próxima vez («Más → Mi firma guardada»).";
+        }
+    }
+
+    /// <summary>Estampa otra vez la última firma dibujada en este móvil.</summary>
+    private async Task StampSavedSignatureAsync()
+    {
+        var trazos = DeserializarFirma(Preferences.Default.Get(ClaveFirma, string.Empty));
+        if (trazos.Count == 0)
+        {
+            _estado.Text = "Todavía no has guardado ninguna firma. Usa «Más → Firmar dibujando».";
+            return;
+        }
+
+        await StampStrokesAsync(trazos);
+    }
+
+    /// <summary>Coloca los trazos en el centro de la página actual. Devuelve si se pudo.</summary>
+    private async Task<bool> StampStrokesAsync(IReadOnlyList<IReadOnlyList<PointF>> trazos)
+    {
         try
         {
             _estado.Text = "Firmando…";
@@ -1047,13 +1075,27 @@ public sealed class ViewerPage : ContentPage
             }
 
             await RenderAsync();
-            _estado.Text = $"Firma dibujada colocada en la página {paginaActual + 1}. Guarda para conservarla.";
+            _estado.Text = $"Firma colocada en la página {paginaActual + 1}. Guarda para conservarla.";
+            return true;
         }
         catch (Exception exception)
         {
             _estado.Text = $"No se pudo firmar: {exception.Message}";
+            return false;
         }
     }
+
+    /// <summary>Los trazos se guardan como «x,y;x,y|…», un trazo por barra vertical.</summary>
+    private static string SerializarFirma(IReadOnlyList<IReadOnlyList<PointF>> trazos)
+        => InkGeometry.ToText(
+            trazos
+                .Select(trazo => (IReadOnlyList<InkPoint>)trazo.Select(p => new InkPoint(p.X, p.Y)).ToList())
+                .ToList());
+
+    private static List<IReadOnlyList<PointF>> DeserializarFirma(string texto)
+        => InkGeometry.FromText(texto)
+            .Select(trazo => (IReadOnlyList<PointF>)trazo.Select(p => new PointF((float)p.X, (float)p.Y)).ToList())
+            .ToList();
 
     private static string ColorForKind(AnnotationKind kind) => kind switch
     {
