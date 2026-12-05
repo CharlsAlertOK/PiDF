@@ -19,7 +19,7 @@ mezclado.
 | **Editar** | Imagen, marca de agua, numerar páginas, campo de formulario, firma dibujada, aplanar, insertar PDF |
 | **Comentar** | Resaltar, subrayar, tachar, recuadro, nota, flecha, lápiz, firmar, exportar e importar XFDF |
 | **Página** | Recortar zona, girar a izquierda y derecha, subir, bajar, eliminar, extraer, dividir, unir |
-| **Proteger** | Contraseña (AES-256 con permisos), redactar |
+| **Proteger** | Contraseña (AES-256 con permisos), redactar, firmar con certificado |
 | **Convertir** | Comprimir, imágenes a PDF, OCR, guardar como PNG, guardar texto, comparar |
 | **Nube** | Impresión remota, etiquetas 4×6 |
 
@@ -190,6 +190,31 @@ El icono **Campo de formulario** (la ficha) sirve para añadir campos a un PDF q
 
 - El nombre es la clave con la que se rellena; conviene que no tenga espacios.
 - Los campos de texto llevan Helvetica, que todos los lectores tienen sin incrustar nada.
+
+## Firmar con certificado digital
+
+Es la firma de verdad: la que demuestra que el documento no se ha tocado después. Además del
+sello visible en la página, el PDF lleva dentro una firma **PKCS#7 detached con SHA-256** hecha
+con tu certificado.
+
+- **Pestaña Proteger → Certificado**, y arrastra el recuadro donde quieres que aparezca la firma.
+- Pulsa **«Elegir certificado…»**, elige el archivo `.pfx` o `.p12`, escribe su contraseña y la
+  aplicación te enseña de quién es y hasta cuándo vale **antes** de firmar.
+- Puedes indicar el motivo («Conformidad», «Recibí conforme»…) y el lugar; se guardan dentro de
+  la firma y cualquier lector los muestra.
+- La apariencia que se dibuja en la página es nuestra: «Firmado digitalmente por», el nombre del
+  titular y la fecha. Lo que hace válida la firma va dentro del archivo, no en el dibujo.
+
+Sobre los certificados:
+
+- Puedes crear uno propio gratis y sirve para firmar y sellar. Pero para que un lector lo marque
+  como **de confianza** debe venir de una autoridad pública; con uno propio, Adobe dirá «firma
+  creada con un certificado no reconocido», que es lo normal y no significa que el archivo esté mal.
+- Un `.pfx` incluye la clave privada; un `.cer` no, y la aplicación lo rechaza con un aviso claro.
+- Se comprueba la caducidad: si el certificado está vencido, no deja firmar.
+
+> La firma cubre **todo el archivo menos su propio hueco**. Si después editas el documento, aunque
+> sea para añadir una anotación, la firma deja de ser válida. Firma al final.
 
 ## Propiedades del documento
 

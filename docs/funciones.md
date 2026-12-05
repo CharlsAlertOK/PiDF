@@ -61,9 +61,9 @@ interfaz, archivos, notificaciones y el binario de PDFium.
 |---|---|---|---|---|
 | Firma dibujada con ratón o dedo | `PiDF.Annotations` | **Hecho** | Planificado | Planificado |
 | Sellos de firma reutilizables | igual | **Hecho** (la firma se recuerda en el equipo) | En curso (sello con usuario y fecha) | Planificado |
-| Firma con certificado PKCS#12 (`.pfx`) | `PiDF.Signing` (nuevo) | Planificado | Planificado | Planificado |
-| Certificado del almacén del sistema | `PiDF.Signing` | Planificado | vía Keystore | vía Keychain |
-| PAdES B-B / B-T con sello de tiempo RFC 3161 | igual | Planificado | Planificado | Planificado |
+| Firma con certificado PKCS#12 (`.pfx`) | `PiDF.PdfWrite` | **Hecho** (PKCS#7 detached, SHA-256, con apariencia propia) | Planificado | Planificado |
+| Certificado del almacén del sistema | `PiDF.PdfWrite` | Planificado (se elige el archivo `.pfx`) | vía Keystore | vía Keychain |
+| PAdES B-B / B-T con sello de tiempo RFC 3161 | igual | En curso (la librería admite sello de tiempo; falta la interfaz) | Planificado | Planificado |
 | Validación honesta del resultado | igual | Planificado | Planificado | Planificado |
 
 ### Módulo 4 · Editar texto e imágenes (E4)

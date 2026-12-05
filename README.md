@@ -8,11 +8,11 @@
 
 ## En qué punto está
 
-El desarrollo va por **E9 de E10**. Hoy hay **56 de 66 funciones hechas en Windows** y **21 en Android**; el detalle función a función está en el [catálogo por plataforma](docs/funciones.md).
+El desarrollo va por **E9 de E10**. Hoy hay **57 de 66 funciones hechas en Windows** y **21 en Android**; el detalle función a función está en el [catálogo por plataforma](docs/funciones.md).
 
 | | Windows | Android |
 |---|---|---|
-| Hechas | **56** | **21** |
+| Hechas | **57** | **21** |
 | En curso | 3 | 3 |
 | Pendientes | 9 | 32 (10 no aplican) |
 | Pruebas automáticas | **132**, en verde en cada push | — |

@@ -9,6 +9,8 @@
 
   <ItemGroup>
     <PackageReference Include="xunit.v3" Version="4.0.3" />
+    <!-- Solo para leer el CMS de la firma digital en las pruebas (y por CVE-2026-84008, 10.0.13). -->
+    <PackageReference Include="System.Security.Cryptography.Pkcs" Version="10.0.13" />
   </ItemGroup>
 
   <ItemGroup>

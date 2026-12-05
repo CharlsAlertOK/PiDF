@@ -48,6 +48,7 @@
       <Setter Property="Padding" Value="14,9" />
       <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
       <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="FocusVisualStyle" Value="{x:Null}" />
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="RadioButton">
@@ -69,6 +70,9 @@
                 <Setter TargetName="Fondo" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
                 <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
               </Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True">
+                <Setter TargetName="Linea" Property="Background" Value="{DynamicResource TextFillColorTertiaryBrush}" />
+              </Trigger>
               <Trigger Property="IsChecked" Value="True">
                 <Setter TargetName="Linea" Property="Background" Value="{DynamicResource AccentFillColorDefaultBrush}" />
                 <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
@@ -82,11 +86,12 @@
 
     <!-- Botón grande de la barra contextual: icono encima y etiqueta debajo -->
     <Style x:Key="RibbonButton" TargetType="Button">
-      <Setter Property="Width" Value="86" />
-      <Setter Property="Height" Value="64" />
+      <Setter Property="Width" Value="78" />
+      <Setter Property="Height" Value="62" />
       <Setter Property="Margin" Value="0,0,4,0" />
       <Setter Property="Padding" Value="4" />
       <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+      <Setter Property="FocusVisualStyle" Value="{x:Null}" />
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="Button">
@@ -94,7 +99,7 @@
                     Padding="{TemplateBinding Padding}"
                     Background="Transparent"
                     CornerRadius="8">
-              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,8,0,0" />
             </Border>
             <ControlTemplate.Triggers>
               <Trigger Property="IsMouseOver" Value="True">
@@ -113,11 +118,12 @@
     </Style>
 
     <Style x:Key="RibbonToggle" TargetType="ToggleButton">
-      <Setter Property="Width" Value="86" />
-      <Setter Property="Height" Value="64" />
+      <Setter Property="Width" Value="78" />
+      <Setter Property="Height" Value="62" />
       <Setter Property="Margin" Value="0,0,4,0" />
       <Setter Property="Padding" Value="4" />
       <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+      <Setter Property="FocusVisualStyle" Value="{x:Null}" />
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="ToggleButton">
@@ -125,7 +131,7 @@
                     Padding="{TemplateBinding Padding}"
                     Background="Transparent"
                     CornerRadius="8">
-              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,8,0,0" />
             </Border>
             <ControlTemplate.Triggers>
               <Trigger Property="IsMouseOver" Value="True">
@@ -157,7 +163,9 @@
     <!-- Separador vertical entre grupos de la barra -->
     <Style x:Key="RibbonSeparator" TargetType="Border">
       <Setter Property="Width" Value="1" />
-      <Setter Property="Margin" Value="8,6" />
+      <Setter Property="Height" Value="42" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="Margin" Value="8,0" />
       <Setter Property="Background" Value="{DynamicResource CardStrokeColorDefaultBrush}" />
     </Style>
 
@@ -289,9 +297,8 @@
             BorderThickness="0,0,0,1">
       <StackPanel Orientation="Horizontal">
         <RadioButton Style="{StaticResource SectionTab}"
-                     Command="{Binding SetSectionCommand}"
-                     CommandParameter="View"
-                     IsChecked="{Binding IsViewSection, Mode=OneWay}"
+                     IsChecked="{Binding IsViewSection}"
+                     AutomationProperties.AutomationId="TabView"
                      AutomationProperties.Name="Ver">
           <StackPanel Orientation="Horizontal">
             <ui:SymbolIcon Symbol="BookOpen24" FontSize="16" />
@@ -300,9 +307,8 @@
         </RadioButton>
 
         <RadioButton Style="{StaticResource SectionTab}"
-                     Command="{Binding SetSectionCommand}"
-                     CommandParameter="Edit"
-                     IsChecked="{Binding IsEditSection, Mode=OneWay}"
+                     IsChecked="{Binding IsEditSection}"
+                     AutomationProperties.AutomationId="TabEdit"
                      AutomationProperties.Name="Editar">
           <StackPanel Orientation="Horizontal">
             <ui:SymbolIcon Symbol="DocumentEdit24" FontSize="16" />
@@ -311,20 +317,18 @@
         </RadioButton>
 
         <RadioButton Style="{StaticResource SectionTab}"
-                     Command="{Binding SetSectionCommand}"
-                     CommandParameter="Comment"
-                     IsChecked="{Binding IsCommentSection, Mode=OneWay}"
+                     IsChecked="{Binding IsCommentSection}"
+                     AutomationProperties.AutomationId="TabComment"
                      AutomationProperties.Name="Comentar">
           <StackPanel Orientation="Horizontal">
-            <ui:SymbolIcon Symbol="CommentText24" FontSize="16" />
+            <ui:SymbolIcon Symbol="Note24" FontSize="16" />
             <TextBlock Margin="7,0,0,0" VerticalAlignment="Center" Text="Comentar" />
           </StackPanel>
         </RadioButton>
 
         <RadioButton Style="{StaticResource SectionTab}"
-                     Command="{Binding SetSectionCommand}"
-                     CommandParameter="Page"
-                     IsChecked="{Binding IsPageSection, Mode=OneWay}"
+                     IsChecked="{Binding IsPageSection}"
+                     AutomationProperties.AutomationId="TabPage"
                      AutomationProperties.Name="Página">
           <StackPanel Orientation="Horizontal">
             <ui:SymbolIcon Symbol="DocumentOnePage24" FontSize="16" />
@@ -333,9 +337,8 @@
         </RadioButton>
 
         <RadioButton Style="{StaticResource SectionTab}"
-                     Command="{Binding SetSectionCommand}"
-                     CommandParameter="Protect"
-                     IsChecked="{Binding IsProtectSection, Mode=OneWay}"
+                     IsChecked="{Binding IsProtectSection}"
+                     AutomationProperties.AutomationId="TabProtect"
                      AutomationProperties.Name="Proteger">
           <StackPanel Orientation="Horizontal">
             <ui:SymbolIcon Symbol="LockClosed24" FontSize="16" />
@@ -344,9 +347,8 @@
         </RadioButton>
 
         <RadioButton Style="{StaticResource SectionTab}"
-                     Command="{Binding SetSectionCommand}"
-                     CommandParameter="Convert"
-                     IsChecked="{Binding IsConvertSection, Mode=OneWay}"
+                     IsChecked="{Binding IsConvertSection}"
+                     AutomationProperties.AutomationId="TabConvert"
                      AutomationProperties.Name="Convertir">
           <StackPanel Orientation="Horizontal">
             <ui:SymbolIcon Symbol="ArrowRepeatAll24" FontSize="16" />
@@ -355,9 +357,8 @@
         </RadioButton>
 
         <RadioButton Style="{StaticResource SectionTab}"
-                     Command="{Binding SetSectionCommand}"
-                     CommandParameter="Cloud"
-                     IsChecked="{Binding IsCloudSection, Mode=OneWay}"
+                     IsChecked="{Binding IsCloudSection}"
+                     AutomationProperties.AutomationId="TabCloud"
                      AutomationProperties.Name="Nube">
           <StackPanel Orientation="Horizontal">
             <ui:SymbolIcon Symbol="Cloud24" FontSize="16" />
@@ -697,6 +698,15 @@
                 <TextBlock Style="{StaticResource RibbonLabel}" Text="Redactar" />
               </StackPanel>
             </ToggleButton>
+            <Border Style="{StaticResource RibbonSeparator}" />
+            <ToggleButton Style="{StaticResource RibbonToggle}"
+                          IsChecked="{Binding IsSignatureMode}"
+                          AutomationProperties.Name="Firmar con certificado" ToolTip="Firma digital con un certificado .pfx: arrastra la zona donde va">
+              <StackPanel>
+                <ui:SymbolIcon Symbol="DocumentSignature24" FontSize="22" HorizontalAlignment="Center" />
+                <TextBlock Style="{StaticResource RibbonLabel}" Text="Certificado" />
+              </StackPanel>
+            </ToggleButton>
           </StackPanel>
 
           <!-- Convertir: de PDF a otra cosa y al revés -->
@@ -732,7 +742,7 @@
                     Command="{Binding ExportPageToPngCommand}"
                     AutomationProperties.Name="Guardar página como PNG" ToolTip="Guardar esta página como imagen">
               <StackPanel>
-                <ui:SymbolIcon Symbol="ImageArrowDown24" FontSize="22" HorizontalAlignment="Center" />
+                <ui:SymbolIcon Symbol="Image24" FontSize="22" HorizontalAlignment="Center" />
                 <TextBlock Style="{StaticResource RibbonLabel}" Text="PNG" />
               </StackPanel>
             </Button>
@@ -977,6 +987,29 @@
               <Button Margin="10,0,0,0"
                       Padding="10,4"
                       Command="{Binding ClearRedactionCommand}"
+                      Content="Quitar" />
+            </StackPanel>
+          </Border>
+
+          <Border Margin="16,8,16,0"
+                  Padding="12"
+                  Background="{DynamicResource SolidBackgroundFillColorSecondaryBrush}"
+                  BorderBrush="#666C5CE7"
+                  BorderThickness="1"
+                  CornerRadius="8"
+                  Visibility="{Binding HasPendingSignature, Converter={StaticResource BoolToVisibility}}">
+            <StackPanel Orientation="Horizontal">
+              <TextBlock Margin="0,0,14,0"
+                         VerticalAlignment="Center"
+                         FontWeight="SemiBold"
+                         Text="{Binding PendingSignatureText}"
+                         TextTrimming="CharacterEllipsis" />
+              <Button Padding="12,6"
+                      Command="{Binding ApplySignatureCommand}"
+                      Content="Elegir certificado…" />
+              <Button Margin="10,0,0,0"
+                      Padding="10,4"
+                      Command="{Binding ClearSignatureCommand}"
                       Content="Quitar" />
             </StackPanel>
           </Border>

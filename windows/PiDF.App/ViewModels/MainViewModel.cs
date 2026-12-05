@@ -73,23 +73,97 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     private bool _isFieldMode;
 
+    /// <summary>Modo de selección de la zona donde va la firma con certificado.</summary>
+    [ObservableProperty]
+    private bool _isSignatureMode;
+
     /// <summary>Sección abierta en la ventana.</summary>
     [ObservableProperty]
     private AppSection _activeSection = AppSection.View;
 
-    public bool IsViewSection => ActiveSection == AppSection.View;
+    public bool IsViewSection
+    {
+        get => ActiveSection == AppSection.View;
+        set
+        {
+            if (value)
+            {
+                ActiveSection = AppSection.View;
+            }
+        }
+    }
 
-    public bool IsEditSection => ActiveSection == AppSection.Edit;
+    public bool IsEditSection
+    {
+        get => ActiveSection == AppSection.Edit;
+        set
+        {
+            if (value)
+            {
+                ActiveSection = AppSection.Edit;
+            }
+        }
+    }
 
-    public bool IsCommentSection => ActiveSection == AppSection.Comment;
+    public bool IsCommentSection
+    {
+        get => ActiveSection == AppSection.Comment;
+        set
+        {
+            if (value)
+            {
+                ActiveSection = AppSection.Comment;
+            }
+        }
+    }
 
-    public bool IsPageSection => ActiveSection == AppSection.Page;
+    public bool IsPageSection
+    {
+        get => ActiveSection == AppSection.Page;
+        set
+        {
+            if (value)
+            {
+                ActiveSection = AppSection.Page;
+            }
+        }
+    }
 
-    public bool IsProtectSection => ActiveSection == AppSection.Protect;
+    public bool IsProtectSection
+    {
+        get => ActiveSection == AppSection.Protect;
+        set
+        {
+            if (value)
+            {
+                ActiveSection = AppSection.Protect;
+            }
+        }
+    }
 
-    public bool IsConvertSection => ActiveSection == AppSection.Convert;
+    public bool IsConvertSection
+    {
+        get => ActiveSection == AppSection.Convert;
+        set
+        {
+            if (value)
+            {
+                ActiveSection = AppSection.Convert;
+            }
+        }
+    }
 
-    public bool IsCloudSection => ActiveSection == AppSection.Cloud;
+    public bool IsCloudSection
+    {
+        get => ActiveSection == AppSection.Cloud;
+        set
+        {
+            if (value)
+            {
+                ActiveSection = AppSection.Cloud;
+            }
+        }
+    }
 
     partial void OnActiveSectionChanged(AppSection value)
     {
@@ -116,6 +190,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         if (value != AppSection.Protect)
         {
             IsRedactionMode = false;
+            IsSignatureMode = false;
         }
 
         if (value != AppSection.Comment)
@@ -124,15 +199,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         }
     }
 
-    /// <summary>Cambia de sección; lo llaman las pestañas de la ventana.</summary>
-    [RelayCommand]
-    private void SetSection(string? section)
-    {
-        if (!string.IsNullOrWhiteSpace(section) && Enum.TryParse<AppSection>(section, out var parsed))
-        {
-            ActiveSection = parsed;
-        }
-    }
+    /// <summary>Zona marcada para firmar con certificado, pendiente de confirmar.</summary>
+    [ObservableProperty]
+    private CropSelection? _pendingSignature;
 
     /// <summary>Zona marcada para crear un campo, pendiente de confirmar.</summary>
     [ObservableProperty]
@@ -2217,8 +2286,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     // --- Recorte por arrastre ---------------------------------------------------
 
-    /// <summary>Se puede arrastrar una zona cuando está activo el recorte o la redacción.</summary>
-    public bool CanSelectArea => IsSelectionMode || IsRedactionMode || IsFieldMode;
+    /// <summary>Se puede arrastrar una zona cuando está activo el recorte, la redacción, el campo o la firma.</summary>
+    public bool CanSelectArea => IsSelectionMode || IsRedactionMode || IsFieldMode || IsSignatureMode;
 
     partial void OnIsSelectionModeChanged(bool value)
     {
@@ -2226,6 +2295,20 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         {
             IsRedactionMode = false;
             IsFieldMode = false;
+            IsSignatureMode = false;
+        }
+
+        OnPropertyChanged(nameof(CanSelectArea));
+    }
+
+    partial void OnIsSignatureModeChanged(bool value)
+    {
+        if (value)
+        {
+            IsSelectionMode = false;
+            IsRedactionMode = false;
+            IsFieldMode = false;
+            StatusText = "Arrastra sobre la página el recuadro donde irá la firma.";
         }
 
         OnPropertyChanged(nameof(CanSelectArea));
@@ -2237,11 +2320,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         {
             IsSelectionMode = false;
             IsFieldMode = false;
+            IsSignatureMode = false;
             StatusText = "Arrastra sobre la página para marcar la zona que se va a borrar.";
-        }
-        else
-        {
-            ClearRedaction();
         }
 
         OnPropertyChanged(nameof(CanSelectArea));
@@ -2253,11 +2333,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         {
             IsSelectionMode = false;
             IsRedactionMode = false;
+            IsSignatureMode = false;
             StatusText = "Arrastra sobre la página para marcar dónde va el campo de formulario.";
-        }
-        else
-        {
-            ClearField();
         }
 
         OnPropertyChanged(nameof(CanSelectArea));
@@ -2269,6 +2346,23 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         var session = Session;
         if (session is null || pageIndex < 0 || pageIndex >= session.PageCount || rect.IsEmpty)
         {
+            return;
+        }
+
+        if (IsSignatureMode)
+        {
+            var area = new PdfRect(rect.X, rect.Y, rect.Width, rect.Height);
+            if (area.Width < 40 || area.Height < 20)
+            {
+                return;
+            }
+
+            PendingSignature = new CropSelection(pageIndex, area);
+            IsSignatureMode = false;
+
+            OnPropertyChanged(nameof(HasPendingSignature));
+            OnPropertyChanged(nameof(PendingSignatureText));
+            StatusText = "Zona marcada. Pulsa «Firmar» para elegir el certificado.";
             return;
         }
 
@@ -2330,6 +2424,66 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public bool HasPendingRedaction => PendingRedaction is not null;
 
     public bool HasPendingField => PendingField is not null;
+
+    public bool HasPendingSignature => PendingSignature is not null;
+
+    public string PendingSignatureText => PendingSignature is not { } pending
+        ? string.Empty
+        : $"Página {pending.PageIndex + 1}: firma de {pending.Rect.Width:0} × {pending.Rect.Height:0} pt.";
+
+    [RelayCommand]
+    private void ClearSignature()
+    {
+        PendingSignature = null;
+        OnPropertyChanged(nameof(HasPendingSignature));
+        OnPropertyChanged(nameof(PendingSignatureText));
+    }
+
+    /// <summary>Pide el certificado y firma el documento en la zona marcada.</summary>
+    [RelayCommand]
+    private async Task ApplySignature()
+    {
+        var pending = PendingSignature;
+        if (pending is null)
+        {
+            return;
+        }
+
+        var dialog = new CertificateDialog
+        {
+            Owner = Application.Current?.MainWindow,
+        };
+
+        if (dialog.ShowDialog() != true || dialog.Certificate is not { } certificate)
+        {
+            return;
+        }
+
+        var nombre = PdfDigitalSigner.GetHolderName(certificate);
+        var motivo = dialog.Reason;
+        var lugar = dialog.Location;
+
+        using (certificate)
+        {
+            PendingSignature = null;
+            OnPropertyChanged(nameof(HasPendingSignature));
+            OnPropertyChanged(nameof(PendingSignatureText));
+
+            await ApplyEditAsync(
+                content => PdfDigitalSigner.Sign(
+                    content,
+                    certificate,
+                    pending.PageIndex,
+                    new PdfSignRectangle(
+                        pending.Rect.X,
+                        pending.Rect.Y,
+                        pending.Rect.Width,
+                        pending.Rect.Height),
+                    new PdfSignatureDetails { Reason = motivo, Location = lugar }),
+                $"Documento firmado con el certificado de «{nombre}». Cualquier cambio posterior anulará la firma.",
+                keepPage: pending.PageIndex + 1).ConfigureAwait(true);
+        }
+    }
 
     public string PendingFieldText => PendingField is not { } pending
         ? string.Empty
