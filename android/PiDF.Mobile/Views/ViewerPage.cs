@@ -40,11 +40,120 @@ public sealed class ViewerPage : ContentPage
             {
                 Padding = 12,
                 Spacing = 12,
-                Children = { BuildToolbar(), BuildPager(), _estado, _paginas },
+                Children = { BuildPager(), _estado, _paginas },
             },
         };
 
-        Content = _lienzo;
+        var raiz = new Grid
+        {
+            RowDefinitions =
+            {
+                new RowDefinition(GridLength.Star),
+                new RowDefinition(GridLength.Auto),
+            },
+        };
+
+        raiz.Add(_lienzo, 0, 0);
+        raiz.Add(BuildBottomBar(), 0, 1);
+
+        Content = raiz;
+    }
+
+    /// <summary>Barra inferior con las acciones de cada día y un menú para el resto.</summary>
+    private Grid BuildBottomBar()
+    {
+        var barra = new Grid
+        {
+            Padding = new Thickness(4, 6),
+            ColumnSpacing = 2,
+            BackgroundColor = Color.FromArgb("#161B22"),
+            ColumnDefinitions =
+            {
+                new ColumnDefinition(GridLength.Star),
+                new ColumnDefinition(GridLength.Star),
+                new ColumnDefinition(GridLength.Star),
+                new ColumnDefinition(GridLength.Star),
+                new ColumnDefinition(GridLength.Star),
+            },
+        };
+
+        barra.Add(ActionButton("⟳", "Girar", (_, _) => Apply("Girando…", () => PdfPageOperations.Rotate(_contenido, _paginaActual, 1))), 0, 0);
+        barra.Add(ActionButton("⧉", "Extraer", async (_, _) => await ExtractAsync()), 1, 0);
+        barra.Add(ActionButton("🔍", "Buscar", async (_, _) => await SearchAsync()), 2, 0);
+        barra.Add(ActionButton("↗", "Enviar", async (_, _) => await ShareAsync(_contenido, _nombre)), 3, 0);
+        barra.Add(ActionButton("⋯", "Más", async (_, _) => await ShowMoreAsync()), 4, 0);
+
+        return barra;
+    }
+
+    private static View ActionButton(string icono, string texto, EventHandler clicked)
+    {
+        var contenido = new VerticalStackLayout
+        {
+            Spacing = 0,
+            Padding = new Thickness(0, 6),
+            HorizontalOptions = LayoutOptions.Center,
+            Children =
+            {
+                new Label
+                {
+                    Text = icono,
+                    FontSize = 20,
+                    TextColor = Colors.White,
+                    HorizontalTextAlignment = TextAlignment.Center,
+                },
+                new Label
+                {
+                    Text = texto,
+                    FontSize = 10,
+                    TextColor = Color.FromArgb("#A7B0BC"),
+                    HorizontalTextAlignment = TextAlignment.Center,
+                },
+            },
+        };
+
+        var toque = new TapGestureRecognizer();
+        toque.Tapped += (sender, args) => clicked(sender, EventArgs.Empty);
+        contenido.GestureRecognizers.Add(toque);
+
+        return contenido;
+    }
+
+    /// <summary>Menú con las acciones que no caben en la barra.</summary>
+    private async Task ShowMoreAsync()
+    {
+        var opcion = await DisplayActionSheetAsync(
+            "Más acciones",
+            "Cancelar",
+            null,
+            "Dividir en páginas",
+            "Borrar esta página",
+            "Unir con otro PDF",
+            "Guardar como PNG",
+            "Guardar texto",
+            "Compartir el PDF");
+
+        switch (opcion)
+        {
+            case "Dividir en páginas":
+                await SplitAsync();
+                break;
+            case "Borrar esta página":
+                await DeleteAsync();
+                break;
+            case "Unir con otro PDF":
+                await MergeAsync();
+                break;
+            case "Guardar como PNG":
+                await SharePagePngAsync();
+                break;
+            case "Guardar texto":
+                await SharePageTextAsync();
+                break;
+            case "Compartir el PDF":
+                await ShareAsync(_contenido, _nombre);
+                break;
+        }
     }
 
     /// <summary>Busca texto en todo el documento y salta a la primera coincidencia.</summary>
@@ -97,42 +206,6 @@ public sealed class ViewerPage : ContentPage
         _paginaActual = pageIndex;
         UpdatePosition();
         await _lienzo.ScrollToAsync(_imagenes[pageIndex], ScrollToPosition.Start, true);
-    }
-
-    private static Button ToolButton(string text, EventHandler clicked)
-    {
-        var button = new Button
-        {
-            Text = text,
-            FontSize = 13,
-            Padding = new Thickness(10, 4),
-            BackgroundColor = Color.FromArgb("#1B2128"),
-            TextColor = Colors.White,
-        };
-
-        button.Clicked += clicked;
-        return button;
-    }
-
-    private ScrollView BuildToolbar()
-    {
-        var barra = new HorizontalStackLayout { Spacing = 8 };
-        barra.Add(ToolButton("Girar", (_, _) => Apply("Girando…", () => PdfPageOperations.Rotate(_contenido, _paginaActual, 1))));
-        barra.Add(ToolButton("Extraer", async (_, _) => await ExtractAsync()));
-        barra.Add(ToolButton("Dividir", async (_, _) => await SplitAsync()));
-        barra.Add(ToolButton("Borrar", async (_, _) => await DeleteAsync()));
-        barra.Add(ToolButton("Unir", async (_, _) => await MergeAsync()));
-        barra.Add(ToolButton("Buscar", async (_, _) => await SearchAsync()));
-        barra.Add(ToolButton("PNG", async (_, _) => await SharePagePngAsync()));
-        barra.Add(ToolButton("Texto", async (_, _) => await SharePageTextAsync()));
-        barra.Add(ToolButton("Compartir", async (_, _) => await ShareAsync(_contenido, _nombre)));
-
-        return new ScrollView
-        {
-            Orientation = ScrollOrientation.Horizontal,
-            HorizontalScrollBarVisibility = ScrollBarVisibility.Never,
-            Content = barra,
-        };
     }
 
     private HorizontalStackLayout BuildPager()
