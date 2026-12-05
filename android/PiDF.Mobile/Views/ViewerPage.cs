@@ -31,7 +31,7 @@ public sealed class ViewerPage : ContentPage
     private double _tamanoPendiente = 12;
     private Point? _esquinaRecorte;
     private int _paginaRecorte;
-    private readonly List<(int Pagina, AnnotationRect Rect, string Color)> _pintadas = [];
+    private readonly List<Pintada> _pintadas = [];
     private readonly Label _estado = new() { TextColor = Color.FromArgb("#A7B0BC") };
     private readonly Label _posicion = new() { TextColor = Colors.White, VerticalTextAlignment = TextAlignment.Center };
 
@@ -490,23 +490,44 @@ public sealed class ViewerPage : ContentPage
     /// <summary>Pinta encima del PNG las anotaciones añadidas en esta sesión.</summary>
     private void PaintAnnotations(byte[] buffer, int ancho, int alto, double paginaAncho, double paginaAlto, int pagina)
     {
-        foreach (var (paginaAnotada, rect, color) in _pintadas)
+        foreach (var pintada in _pintadas)
         {
-            if (paginaAnotada != pagina)
+            if (pintada.Pagina != pagina)
             {
                 continue;
             }
 
-            var (r, g, b) = Hex(color);
+            var (r, g, b) = Hex(pintada.Color);
 
-            var x0 = (int)Math.Clamp(rect.Left / paginaAncho * ancho, 0, ancho - 1);
-            var x1 = (int)Math.Clamp(rect.Right / paginaAncho * ancho, 0, ancho - 1);
-            var y0 = (int)Math.Clamp((1 - (rect.Top / paginaAlto)) * alto, 0, alto - 1);
-            var y1 = (int)Math.Clamp((1 - (rect.Bottom / paginaAlto)) * alto, 0, alto - 1);
-
-            for (var y = Math.Min(y0, y1); y <= Math.Max(y0, y1); y++)
+            // La firma dibujada se repasa trazo a trazo: un rectángulo relleno taparía el documento.
+            if (pintada.Puntos is { Count: > 1 } puntos)
             {
-                for (var x = Math.Min(x0, x1); x <= Math.Max(x0, x1); x++)
+                var escalaX = ancho / paginaAncho;
+                var escalaY = alto / paginaAlto;
+
+                for (var i = 1; i < puntos.Count; i++)
+                {
+                    var x0 = (int)(puntos[i - 1].X * escalaX);
+                    var y0 = (int)(alto - (puntos[i - 1].Y * escalaY));
+                    var x1 = (int)(puntos[i].X * escalaX);
+                    var y1 = (int)(alto - (puntos[i].Y * escalaY));
+
+                    DibujarLinea(buffer, ancho, alto, x0, y0, x1, y1, r, g, b);
+                }
+
+                continue;
+            }
+
+            var rect = pintada.Rect;
+
+            var izquierda = (int)Math.Clamp(rect.Left / paginaAncho * ancho, 0, ancho - 1);
+            var derecha = (int)Math.Clamp(rect.Right / paginaAncho * ancho, 0, ancho - 1);
+            var arriba = (int)Math.Clamp((1 - (rect.Top / paginaAlto)) * alto, 0, alto - 1);
+            var abajo = (int)Math.Clamp((1 - (rect.Bottom / paginaAlto)) * alto, 0, alto - 1);
+
+            for (var y = Math.Min(arriba, abajo); y <= Math.Max(arriba, abajo); y++)
+            {
+                for (var x = Math.Min(izquierda, derecha); x <= Math.Max(izquierda, derecha); x++)
                 {
                     var i = ((y * ancho) + x) * 4;
                     if (i < 0 || i + 3 >= buffer.Length)
@@ -521,6 +542,68 @@ public sealed class ViewerPage : ContentPage
             }
         }
     }
+
+    /// <summary>Traza una línea de 3 píxeles de grosor (Bresenham) sobre el PNG.</summary>
+    private static void DibujarLinea(byte[] buffer, int ancho, int alto, int x0, int y0, int x1, int y1, int r, int g, int b)
+    {
+        var dx = Math.Abs(x1 - x0);
+        var dy = Math.Abs(y1 - y0);
+        var sx = x0 < x1 ? 1 : -1;
+        var sy = y0 < y1 ? 1 : -1;
+        var error = dx - dy;
+
+        while (true)
+        {
+            for (var grosorY = -1; grosorY <= 1; grosorY++)
+            {
+                for (var grosorX = -1; grosorX <= 1; grosorX++)
+                {
+                    var x = x0 + grosorX;
+                    var y = y0 + grosorY;
+
+                    if (x < 0 || y < 0 || x >= ancho || y >= alto)
+                    {
+                        continue;
+                    }
+
+                    var i = ((y * ancho) + x) * 4;
+                    if (i < 0 || i + 3 >= buffer.Length)
+                    {
+                        continue;
+                    }
+
+                    buffer[i] = (byte)((buffer[i] * 40 + (b * 215)) / 255);
+                    buffer[i + 1] = (byte)((buffer[i + 1] * 40 + (g * 215)) / 255);
+                    buffer[i + 2] = (byte)((buffer[i + 2] * 40 + (r * 215)) / 255);
+                }
+            }
+
+            if (x0 == x1 && y0 == y1)
+            {
+                break;
+            }
+
+            var doble = error * 2;
+            if (doble > -dy)
+            {
+                error -= dy;
+                x0 += sx;
+            }
+
+            if (doble < dx)
+            {
+                error += dx;
+                y0 += sy;
+            }
+        }
+    }
+
+    /// <summary>Marca de una anotación añadida en esta sesión, para pintarla sobre la vista previa.</summary>
+    private readonly record struct Pintada(
+        int Pagina,
+        AnnotationRect Rect,
+        string Color,
+        IReadOnlyList<AnnotationPoint>? Puntos);
 
     private static (int R, int G, int B) Hex(string color)
     {
@@ -835,7 +918,7 @@ public sealed class ViewerPage : ContentPage
 
             _contenido = actualizado;
             _pendiente = null;
-            _pintadas.Add((pageIndex, rectGuardado, colorGuardado));
+            _pintadas.Add(new Pintada(pageIndex, rectGuardado, colorGuardado, null));
 
             await RenderAsync();
             _estado.Text = $"Anotación añadida en la página {pageIndex + 1}. Usa «Más → Compartir el PDF» para guardarla.";
@@ -890,7 +973,7 @@ public sealed class ViewerPage : ContentPage
             }
 
             _contenido = actualizado;
-            _pintadas.Add((paginaActual, rectGuardado, colorFirma));
+            _pintadas.Add(new Pintada(paginaActual, rectGuardado, colorFirma, null));
             await RenderAsync();
             _estado.Text = $"Firmado en la página {paginaActual + 1}: «{texto}».";
         }
@@ -960,7 +1043,7 @@ public sealed class ViewerPage : ContentPage
             _contenido = actualizado;
             foreach (var firma in firmas)
             {
-                _pintadas.Add((paginaActual, firma.Rect, firma.Color));
+                _pintadas.Add(new Pintada(paginaActual, firma.Rect, firma.Color, firma.Points));
             }
 
             await RenderAsync();
