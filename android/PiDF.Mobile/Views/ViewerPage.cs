@@ -25,6 +25,7 @@ public sealed class ViewerPage : ContentPage
     private ScrollView? _lienzo;
     private string? _clave;
     private AnnotationKind? _pendiente;
+    private readonly List<(int Pagina, AnnotationRect Rect, string Color)> _pintadas = [];
     private readonly Label _estado = new() { TextColor = Color.FromArgb("#A7B0BC") };
     private readonly Label _posicion = new() { TextColor = Colors.White, VerticalTextAlignment = TextAlignment.Center };
 
@@ -371,6 +372,54 @@ public sealed class ViewerPage : ContentPage
         }
     }
 
+    /// <summary>Pinta encima del PNG las anotaciones añadidas en esta sesión.</summary>
+    private void PaintAnnotations(byte[] buffer, int ancho, int alto, double paginaAncho, double paginaAlto, int pagina)
+    {
+        foreach (var (paginaAnotada, rect, color) in _pintadas)
+        {
+            if (paginaAnotada != pagina)
+            {
+                continue;
+            }
+
+            var (r, g, b) = Hex(color);
+
+            var x0 = (int)Math.Clamp(rect.Left / paginaAncho * ancho, 0, ancho - 1);
+            var x1 = (int)Math.Clamp(rect.Right / paginaAncho * ancho, 0, ancho - 1);
+            var y0 = (int)Math.Clamp((1 - (rect.Top / paginaAlto)) * alto, 0, alto - 1);
+            var y1 = (int)Math.Clamp((1 - (rect.Bottom / paginaAlto)) * alto, 0, alto - 1);
+
+            for (var y = Math.Min(y0, y1); y <= Math.Max(y0, y1); y++)
+            {
+                for (var x = Math.Min(x0, x1); x <= Math.Max(x0, x1); x++)
+                {
+                    var i = ((y * ancho) + x) * 4;
+                    if (i < 0 || i + 3 >= buffer.Length)
+                    {
+                        continue;
+                    }
+
+                    buffer[i] = (byte)((buffer[i] * 60 + (b * 195)) / 255);
+                    buffer[i + 1] = (byte)((buffer[i + 1] * 60 + (g * 195)) / 255);
+                    buffer[i + 2] = (byte)((buffer[i + 2] * 60 + (r * 195)) / 255);
+                }
+            }
+        }
+    }
+
+    private static (int R, int G, int B) Hex(string color)
+    {
+        if (color.Length == 7 && color[0] == '#')
+        {
+            return (
+                Convert.ToInt32(color.Substring(1, 2), 16),
+                Convert.ToInt32(color.Substring(3, 2), 16),
+                Convert.ToInt32(color.Substring(5, 2), 16));
+        }
+
+        return (255, 212, 0);
+    }
+
     /// <summary>Coloca la anotación elegida donde se ha tocado la página.</summary>
     private async Task PlaceAnnotationAsync(int pageIndex, Point? posicion, int anchoPintado, int altoPintado)
     {
@@ -386,6 +435,9 @@ public sealed class ViewerPage : ContentPage
             await Task.Yield();
 
             byte[] actualizado;
+            AnnotationRect rectGuardado = default;
+            string colorGuardado = "#FFD400";
+
             using (var documento = PdfiumDocument.Load(_contenido, _clave))
             {
                 using var pagina = documento.LoadPage(pageIndex);
@@ -413,6 +465,9 @@ public sealed class ViewerPage : ContentPage
                     Contents = tipo.Value == AnnotationKind.Note ? "Nota" : null,
                 };
 
+                rectGuardado = anotacion.Rect;
+                colorGuardado = anotacion.Color;
+
                 var anotacionEscrita = AnnotationBridge.Apply(documento, [anotacion]);
                 if (anotacionEscrita == 0)
                 {
@@ -423,6 +478,7 @@ public sealed class ViewerPage : ContentPage
 
             _contenido = actualizado;
             _pendiente = null;
+            _pintadas.Add((pageIndex, rectGuardado, colorGuardado));
 
             await RenderAsync();
             _estado.Text = $"Anotación añadida en la página {pageIndex + 1}. Usa «Más → Compartir el PDF» para guardarla.";
@@ -627,6 +683,10 @@ public sealed class ViewerPage : ContentPage
 
             var buffer = new byte[ancho * alto * 4];
             pagina.RenderPage(buffer, ancho, alto, ancho * 4);
+
+            // PDFium escribe la anotación pero no genera su apariencia, así que el
+            // visor la pinta aquí para que el usuario vea lo que acaba de añadir.
+            PaintAnnotations(buffer, ancho, alto, pagina.Width, pagina.Height, i);
 
             using var memoria = new MemoryStream(buffer.Length / 2);
             PngWriter.WriteFromBgra(memoria, buffer, ancho, alto, ancho * 4);
