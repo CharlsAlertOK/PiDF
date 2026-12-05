@@ -17,6 +17,30 @@ El desarrollo va por **E9 de E10**. Hoy hay **40 de 66 funciones hechas en Windo
 | Pendientes | 23 | 32 (10 no aplican) |
 | Pruebas automáticas | **103**, en verde en cada push | — |
 
+### Hoja de ruta por módulos
+
+✅ hecho · 🚧 en curso · ⬜ pendiente · ➖ no aplica en esa plataforma
+
+| Módulo (funciones) | Windows | Android |
+|---|---|---|
+| Visor y lectura (8) | 6 ✅ · 2 🚧 | 3 ✅ · 1 🚧 · 3 ⬜ · 1 ➖ |
+| Anotar y comentar (5) | 5 ✅ | 3 ✅ · 1 🚧 · 1 ⬜ |
+| Firmar (6) | 6 ⬜ | 1 🚧 · 5 ⬜ |
+| Editar texto e imágenes (3) | 3 ⬜ | 3 ⬜ |
+| Formularios (4) | 1 ✅ · 3 ⬜ | 3 ⬜ · 1 ➖ |
+| Organizar páginas (5) | 4 ✅ · 1 ⬜ | 3 ✅ · 2 ⬜ |
+| OCR (3) | 1 ✅ · 2 ⬜ | 3 ⬜ |
+| Seguridad (3) | 3 ⬜ | 3 ⬜ |
+| Redacción real (2) | 2 ⬜ | 2 ⬜ |
+| Comprimir y optimizar (2) | 1 ✅ · 1 ⬜ | 2 ⬜ |
+| Comparar (1) | 1 ✅ | 1 ➖ |
+| Convertir (3) | 3 ✅ | 2 ✅ · 1 ⬜ |
+| Etiquetas 4×6 (8) | 8 ✅ | 5 ✅ · 1 ⬜ · 2 ➖ |
+| Nube e impresión remota (13) | 10 ✅ · 1 🚧 · 2 ⬜ | 5 ✅ · 3 ⬜ · 5 ➖ |
+
+El detalle función a función, con la columna de iOS para cuando toque, está en el
+[catálogo completo](docs/funciones.md).
+
 **Lo que ya funciona en Windows:**
 
 - **Visor** con teselas, zoom, miniaturas, ajuste de ancho, PDFs con contraseña, selección de texto, copiar y buscar en todo el documento.
@@ -42,15 +66,13 @@ El desarrollo va por **E9 de E10**. Hoy hay **40 de 66 funciones hechas en Windo
 
 La app de escritorio es gratis y no necesita cuenta. La **nube** (imprimir desde el móvil en la impresora de tu PC) sí pide una cuenta y una licencia; el plan gratuito permite probarla y el plan pro la desbloquea. Todo el código es GPL-3.0.
 
-## Firma de código: en qué anda
+## Firma de código
 
-Windows bloquea los ejecutables sin reputación (SmartScreen) y, con **Smart App Control**, incluso los binarios recién compilados de un certificado propio. La solución es que firme una autoridad de confianza:
+Windows bloquea los ejecutables sin reputación (SmartScreen) y, con **Smart App Control**, incluso los binarios recién compilados firmados con un certificado propio. La solución es que firme una autoridad de confianza.
 
-1. **Microsoft Store con MSIX** — gratis: Microsoft re-firma el paquete al certificarlo. **Cuenta de desarrollador creada, pendiente de verificación.**
-2. **SignPath Foundation** — se solicitó y **se rechazó** (piden más visibilidad pública: estrellas, colaboradores, menciones). Se puede volver a intentar con más tracción.
-3. **Azure Artifact Signing** (~9,99 $/mes) o un certificado OV (150–300 $/año), si hiciera falta firmar el `.exe` fuera de la Store.
+**Estado: en trámite.** Mientras se resuelve, el `.exe` de las versiones sale sin firmar y Windows puede avisar la primera vez; se puede ejecutar con «Más información → Ejecutar de todas formas».
 
-Los detalles, requisitos y cómo comprobarlo están en [docs/firma.md](docs/firma.md).
+El procedimiento técnico (qué opciones hay, qué cuesta cada una y cómo comprobar una firma) está en [docs/firma.md](docs/firma.md).
 
 ## Requisitos
 

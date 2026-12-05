@@ -1,4 +1,4 @@
--- Consola de administración de πDF: roles, pedidos, facturas, devoluciones,
+﻿-- Consola de administración de πDF: roles, pedidos, facturas, devoluciones,
 -- soporte, versiones publicadas y auditoría.
 --
 -- Todo se apoya en RLS: el cliente nunca decide si eres admin, lo decide
@@ -229,7 +229,9 @@ end $$;
 insert into public.admins (user_id, note)
 select id, 'cuenta del dueño'
 from auth.users
-where lower(email) = 'main.techsolutions.llc@gmail.com'
+-- El correo del administrador se pone al aplicar esta migración y no se guarda aquí.
+-- Ejemplo: where lower(email) = 'admin@tu-dominio';
+where lower(email) = current_setting('pidf.admin_email', true)
 on conflict (user_id) do nothing;
 
 -- ---------------------------------------------------------------- permisos para los roles de la API

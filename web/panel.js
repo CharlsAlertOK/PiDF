@@ -1,4 +1,4 @@
-// Panel del usuario: licencia, dispositivos e historial de envíos.
+﻿// Panel del usuario: licencia, dispositivos e historial de envíos.
 
 (function () {
   'use strict';
@@ -171,7 +171,7 @@
   });
 
   document.getElementById('comprar').addEventListener('click', function () {
-    aviso.textContent = 'La compra estará disponible muy pronto. Mientras tanto, escríbenos a main.techsolutions.llc@gmail.com.';
+    aviso.textContent = 'La compra estará disponible muy pronto. Mientras tanto, escríbenos a soporte@pidf.app.';
   });
 
   document.getElementById('clave-form').addEventListener('submit', async function (evento) {

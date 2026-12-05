@@ -1,4 +1,4 @@
-# Seguridad de πDF
+﻿# Seguridad de πDF
 
 Resumen de lo que protege la web, la cuenta y la consola. Todo con planes gratuitos.
 
@@ -74,5 +74,5 @@ Aplicado por API sobre la zona `pidf.app`:
 
 - `support@pidf.app` **no recibe correo**: es solo una dirección de contacto. Las
   consultas entran por el formulario del panel y se atienden en la consola.
-- La cuenta de administración es `main.techsolutions.llc@gmail.com` (verificado).
+- La cuenta de administración se da de alta en `public.admins` con el correo del operador. Ese correo no se publica en el repositorio.
   Para dar acceso a otra persona, inserta su `user_id` en `public.admins`.

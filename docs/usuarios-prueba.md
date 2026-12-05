@@ -1,23 +1,15 @@
 # Usuarios de prueba
 
-Cuentas creadas directamente en Supabase para probar el login en las apps, sin depender del
+Cuentas creadas directamente en Supabase para probar el login de las apps sin depender del
 correo de confirmación.
 
-| Correo | Contraseña | Plan | Para qué |
-|---|---|---|---|
-| `ana@pidf.app` | `Pidfprueba2026` | **pro** | Probar la nube con licencia |
-| `bruno@pidf.app` | `Pidfprueba2026` | **pro** | Segunda cuenta con licencia (compartir impresoras) |
-| `carla@pidf.app` | `Pidfprueba2026` | gratis | Comprobar que sin licencia la nube se bloquea |
+> **Las credenciales concretas no se guardan en este repositorio**, que es público. Se
+> apuntan en las notas privadas del proyecto. Aquí queda solo el procedimiento, con
+> `<correo>` y `<contraseña>` como marcadores.
 
-Ya están **confirmadas** (`email_confirmed_at` puesto) y tienen su fila en `accounts`,
-`account_members` y (las dos primeras) en `licenses`.
+## Cómo se crean
 
-> ⚠️ Son cuentas de prueba con contraseña conocida. Antes de abrir πDF al público hay que
-> borrarlas o cambiarles la contraseña.
-
-## Cómo se crearon
-
-No se usó el registro normal porque eso obliga a confirmar por correo. Se insertaron en
+No se usa el registro normal porque obliga a confirmar por correo. Se insertan en
 `auth.users` con `crypt()` de pgcrypto y su fila en `auth.identities`:
 
 ```sql
@@ -28,7 +20,8 @@ declare
   datos record;
   v_id uuid;
 begin
-  for datos in select * from (values ('ana@pidf.app')) as t(correo)
+  -- Cambia la lista por los correos que quieras crear.
+  for datos in select * from (values ('<correo>')) as t(correo)
   loop
     select id into v_id from auth.users where email = datos.correo;
 
@@ -42,7 +35,7 @@ begin
         confirmation_token, recovery_token, email_change_token_new, email_change
       ) values (
         '00000000-0000-0000-0000-000000000000', v_id, 'authenticated', 'authenticated',
-        datos.correo, extensions.crypt('Pidfprueba2026', extensions.gen_salt('bf')),
+        datos.correo, extensions.crypt('<contraseña>', extensions.gen_salt('bf')),
         now(), now(), now(),
         '{"provider":"email","providers":["email"]}'::jsonb, '{}'::jsonb,
         '', '', '', ''
@@ -58,14 +51,14 @@ begin
 end $$;
 ```
 
-Después hay que crear su cuenta y miembro (o dejar que el disparador
+Después hay que crear su cuenta y su miembro (o dejar que el disparador
 `on_auth_user_created_account` lo haga) y, si toca, su licencia:
 
 ```sql
 insert into public.licenses (account_id, plan, status, seats, note)
 select a.id, 'pro', 'active', 5, 'usuario de prueba'
 from public.accounts a join auth.users u on u.id = a.owner_id
-where u.email = 'ana@pidf.app'
+where u.email = '<correo>'
 on conflict (account_id) do update set plan = 'pro', status = 'active';
 ```
 
@@ -73,22 +66,29 @@ Para cambiar la contraseña de una cuenta de prueba sin pasar por la web:
 
 ```sql
 update auth.users
-set encrypted_password = extensions.crypt('NuevaClave2026', extensions.gen_salt('bf')),
+set encrypted_password = extensions.crypt('<contraseña nueva>', extensions.gen_salt('bf')),
     updated_at = now()
-where email = 'ana@pidf.app';
+where email = '<correo>';
 ```
 
 ## Borrarlas
 
 ```sql
-delete from auth.users where email in ('ana@pidf.app', 'bruno@pidf.app', 'carla@pidf.app');
+delete from auth.users where email in ('<correo>');
 ```
 
 Las filas de `accounts`, `account_members`, `devices` y `licenses` caen en cascada.
 
-## Comprobado
+## Comprobado con estas cuentas
 
-- Login por API (`/auth/v1/token?grant_type=password`): las tres devuelven token.
-- Login en la **app Android** con `ana@pidf.app`: «Sesión iniciada como ana@pidf.app».
-- Login en la **web** con `ana@pidf.app`: panel con «Plan con licencia», sin acceso a la
-  consola de administración.
+- Login por API (`/auth/v1/token?grant_type=password`): devuelve token.
+- Login en la **app Android**: «Sesión iniciada como …».
+- Login en la **web**: el panel muestra «Plan con licencia» y no da acceso a la consola de
+  administración.
+
+## Regla para no repetirlo
+
+- Ninguna credencial, correo personal ni identificador de cuenta va al repositorio.
+- Los correos de ejemplo en el código usan `example.com`, que no existe.
+- Si alguna vez se filtra una contraseña de prueba: se cambia o se borra la cuenta; el
+  historial de git no se puede considerar limpio aunque se edite el archivo.
