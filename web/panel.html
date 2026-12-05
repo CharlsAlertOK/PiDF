@@ -18,6 +18,7 @@
     <a class="marca" href="index.html"><span class="pi">π</span>πDF</a>
     <nav>
       <a href="index.html">Inicio</a>
+      <a href="admin.html" id="enlace-admin" hidden>Consola</a>
       <a href="https://github.com/CharlsAlertOK/PiDF" class="oculto-movil" target="_blank" rel="noopener">Código</a>
       <button class="boton pequeno" id="salir" type="button">Cerrar sesión</button>
     </nav>
@@ -73,6 +74,41 @@
           <tr><td colspan="3" class="vacio">Sin envíos todavía.</td></tr>
         </tbody>
       </table>
+    </section>
+
+    <section class="panel-tarjeta">
+      <h2>Mis facturas</h2>
+      <table class="datos">
+        <thead>
+          <tr><th>Factura</th><th>Concepto</th><th>Importe</th><th>Estado</th></tr>
+        </thead>
+        <tbody id="facturas">
+          <tr><td colspan="4" class="vacio">Sin facturas todavía.</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section class="panel-tarjeta ancha">
+      <h2>Soporte</h2>
+      <p class="vacio">Cuéntanos qué necesitas y te contestamos aquí mismo. También puedes escribir a <b>support@pidf.app</b>.</p>
+
+      <form class="form-clave" id="form-ticket">
+        <label for="ticket-asunto">Asunto</label>
+        <input id="ticket-asunto" type="text" placeholder="Resumen en una línea" required />
+        <label for="ticket-categoria">Tipo de consulta</label>
+        <select id="ticket-categoria">
+          <option value="tecnico">Problema técnico</option>
+          <option value="licencia">Licencia o cuenta</option>
+          <option value="factura">Factura o pago</option>
+          <option value="sugerencia">Sugerencia</option>
+          <option value="otro">Otro</option>
+        </select>
+        <label for="ticket-mensaje">Mensaje</label>
+        <textarea id="ticket-mensaje" placeholder="Cuéntanos con detalle qué ocurre…" required></textarea>
+        <button class="boton principal" type="submit">Enviar mensaje</button>
+      </form>
+      <div class="aviso" id="aviso-ticket"></div>
+      <div id="mis-tickets" style="margin-top:24px"></div>
     </section>
 
     <section class="panel-tarjeta ancha">

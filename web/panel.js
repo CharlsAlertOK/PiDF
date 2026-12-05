@@ -30,6 +30,11 @@
 
     document.getElementById('quien').textContent = sesion.user.email;
 
+    var permiso = await cliente.rpc('is_admin');
+    if (!permiso.error && permiso.data === true) {
+      document.getElementById('enlace-admin').hidden = false;
+    }
+
     var licencia = await cliente.rpc('my_license');
     if (licencia.error) {
       aviso.textContent = 'No se pudo leer la licencia: ' + licencia.error.message;
@@ -74,7 +79,96 @@
         })
         .join('');
     }
+
+    await cargarFacturas();
+    await cargarTickets(sesion.user.email);
   }
+
+  async function cargarFacturas() {
+    var res = await cliente
+      .from('orders')
+      .select('invoice_number, concept, amount_cents, status, created_at')
+      .order('created_at', { ascending: false })
+      .limit(20);
+
+    if (!res.data || !res.data.length) return;
+
+    var estados = { paid: 'Pagada', pending: 'Pendiente', refunded: 'Devuelta', cancelled: 'Cancelada' };
+    document.getElementById('facturas').innerHTML = res.data
+      .map(function (p) {
+        var importe = (Number(p.amount_cents) / 100).toLocaleString('es-ES', { style: 'currency', currency: 'EUR' });
+        return '<tr><td>' + texto(p.invoice_number) + '</td><td>' + texto(p.concept) + '</td><td>' + importe +
+          '</td><td>' + (estados[p.status] || texto(p.status)) + '</td></tr>';
+      })
+      .join('');
+  }
+
+  async function cargarTickets(correo) {
+    var caja = document.getElementById('mis-tickets');
+    var res = await cliente
+      .from('tickets')
+      .select('id, subject, status, created_at')
+      .order('created_at', { ascending: false })
+      .limit(20);
+
+    if (!res.data || !res.data.length) {
+      caja.innerHTML = '<p class="vacio">Todavía no has abierto ninguna consulta.</p>';
+      return;
+    }
+
+    var ids = res.data.map(function (t) { return t.id; });
+    var mensajes = await cliente
+      .from('ticket_messages')
+      .select('ticket_id, author, body, created_at')
+      .in('ticket_id', ids)
+      .order('created_at');
+
+    var porTicket = {};
+    (mensajes.data || []).forEach(function (m) {
+      (porTicket[m.ticket_id] = porTicket[m.ticket_id] || []).push(m);
+    });
+
+    var nombres = { open: 'Abierto', answered: 'Respondido', closed: 'Cerrado' };
+
+    caja.innerHTML = res.data
+      .map(function (t) {
+        var hilo = porTicket[t.id] || [];
+        return '<article class="ticket"><header><h3>' + texto(t.subject) + '</h3><span class="chip">' +
+          (nombres[t.status] || t.status) + '</span></header><div class="hilo">' +
+          hilo.map(function (m) {
+            return '<p class="' + (m.author === 'staff' ? 'staff' : '') + '"><b>' +
+              (m.author === 'staff' ? 'Soporte πDF' : 'Tú') + ' · ' + fecha(m.created_at) + '</b>' +
+              texto(m.body) + '</p>';
+          }).join('') +
+          (hilo.length ? '' : '<p>Sin respuestas todavía.</p>') +
+          '</div></article>';
+      })
+      .join('');
+  }
+
+  document.getElementById('form-ticket').addEventListener('submit', async function (evento) {
+    evento.preventDefault();
+    var avisoTicket = document.getElementById('aviso-ticket');
+    var sesion = (await cliente.auth.getSession()).data.session;
+    if (!sesion) { location.href = 'index.html'; return; }
+
+    avisoTicket.textContent = 'Enviando…';
+    var resultado = await cliente.from('tickets').insert({
+      email: sesion.user.email,
+      subject: document.getElementById('ticket-asunto').value.trim(),
+      body: document.getElementById('ticket-mensaje').value.trim(),
+      category: document.getElementById('ticket-categoria').value
+    });
+
+    if (resultado.error) {
+      avisoTicket.textContent = 'No se pudo enviar: ' + resultado.error.message;
+      return;
+    }
+
+    avisoTicket.textContent = 'Consulta enviada. Te responderemos pronto.';
+    evento.target.reset();
+    await cargarTickets(sesion.user.email);
+  });
 
   document.getElementById('comprar').addEventListener('click', function () {
     aviso.textContent = 'La compra estará disponible muy pronto. Mientras tanto, escríbenos a main.techsolutions.llc@gmail.com.';

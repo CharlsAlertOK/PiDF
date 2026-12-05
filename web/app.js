@@ -119,6 +119,26 @@
     });
   }
 
+  // ----- enlaces de descarga según la versión publicada -----
+  if (window.supabase && window.PIDF_SUPABASE_URL) {
+    var lectores = window.supabase.createClient(window.PIDF_SUPABASE_URL, window.PIDF_SUPABASE_KEY);
+    lectores
+      .from('releases')
+      .select('version, win_x64_url, win_arm64_url, android_url')
+      .eq('published', true)
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .then(function (res) {
+        var ultima = res.data && res.data[0];
+        if (!ultima) return;
+        ['win_x64', 'win_arm64', 'android'].forEach(function (clave) {
+          var enlace = document.querySelector('[data-descarga="' + clave + '"]');
+          var url = ultima[clave + '_url'];
+          if (enlace && url) enlace.href = url;
+        });
+      });
+  }
+
   // ----- cuenta -----
   var formulario = document.getElementById('entrar');
   if (!formulario || !window.supabase || !window.PIDF_SUPABASE_URL) return;

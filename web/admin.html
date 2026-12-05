@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>πDF · consola de administración</title>
+<meta name="robots" content="noindex" />
+<meta name="theme-color" content="#07080c" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%238b5cf6'/%3E%3Ctext x='32' y='46' font-family='Georgia,serif' font-size='42' fill='%230a0b10' text-anchor='middle'%3E%CF%80%3C/text%3E%3C/svg%3E" />
+<link rel="stylesheet" href="estilos.css" />
+</head>
+<body>
+<div class="aurora"></div>
+<div class="rejilla"></div>
+
+<header class="barra" id="barra">
+  <div>
+    <a class="marca" href="index.html"><span class="pi">π</span>πDF</a>
+    <nav>
+      <span class="chip">Consola</span>
+      <a href="panel.html" class="oculto-movil">Mi cuenta</a>
+      <a href="index.html" class="oculto-movil">Web</a>
+      <button class="boton pequeno" id="salir" type="button">Cerrar sesión</button>
+    </nav>
+  </div>
+</header>
+
+<main class="seccion ajustada" style="padding-top:48px">
+
+  <div class="cabecera-panel">
+    <div>
+      <span class="etiqueta"><span class="punto"></span>Administración</span>
+      <h1>Consola de πDF</h1>
+      <p class="quien" id="admin-email">Comprobando permisos…</p>
+    </div>
+    <a class="boton" href="https://github.com/CharlsAlertOK/PiDF/releases/new" target="_blank" rel="noopener">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 8 5-5 5 5"/><path d="M5 21h14"/></svg>
+      Subir una versión a GitHub
+    </a>
+  </div>
+
+  <div class="aviso" id="aviso-admin"></div>
+
+  <div id="zona-admin" hidden>
+    <div class="pestanas" id="pestanas">
+      <button class="pestana activa" data-panel="resumen" type="button">Resumen</button>
+      <button class="pestana" data-panel="usuarios" type="button">Usuarios y licencias</button>
+      <button class="pestana" data-panel="pedidos" type="button">Pedidos y facturas</button>
+      <button class="pestana" data-panel="devoluciones" type="button">Devoluciones</button>
+      <button class="pestana" data-panel="soporte" type="button">Soporte</button>
+      <button class="pestana" data-panel="versiones" type="button">Versiones</button>
+      <button class="pestana" data-panel="auditoria" type="button">Auditoría</button>
+    </div>
+
+    <!-- resumen -->
+    <section class="panel-admin activo" id="panel-resumen">
+      <div class="metricas" id="metricas"></div>
+      <div class="tabla-envoltura">
+        <h2 style="font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--texto-3);margin-bottom:14px">Últimos tickets</h2>
+        <table class="datos">
+          <thead><tr><th>Asunto</th><th>Correo</th><th>Estado</th><th>Fecha</th></tr></thead>
+          <tbody id="resumen-tickets"><tr><td colspan="4" class="vacio">Sin tickets.</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- usuarios -->
+    <section class="panel-admin" id="panel-usuarios">
+      <div class="tabla-envoltura">
+        <table class="datos">
+          <thead><tr><th>Correo</th><th>Alta</th><th>Último acceso</th><th>Correo</th><th>Plan</th><th>Disp.</th><th>Acciones</th></tr></thead>
+          <tbody id="tabla-usuarios"><tr><td colspan="7" class="vacio">Cargando…</td></tr></tbody>
+        </table>
+      </div>
+      <p class="vacio" style="margin-top:14px">
+        «Dar pro» activa la licencia sin caducidad. «Quitar» la deja en gratuito. Todo queda en la auditoría.
+      </p>
+    </section>
+
+    <!-- pedidos -->
+    <section class="panel-admin" id="panel-pedidos">
+      <form class="admin-form" id="form-pedido">
+        <div>
+          <label for="pedido-email">Correo del cliente</label>
+          <input id="pedido-email" type="email" placeholder="cliente@ejemplo.com" required />
+        </div>
+        <div>
+          <label for="pedido-concepto">Concepto</label>
+          <input id="pedido-concepto" type="text" value="Licencia de la nube" />
+        </div>
+        <div>
+          <label for="pedido-importe">Importe (€)</label>
+          <input id="pedido-importe" type="number" step="0.01" min="0" value="0" />
+        </div>
+        <div>
+          <label for="pedido-estado">Estado</label>
+          <select id="pedido-estado">
+            <option value="pending">Pendiente</option>
+            <option value="paid">Pagado</option>
+            <option value="cancelled">Cancelado</option>
+          </select>
+        </div>
+        <div class="ancho">
+          <label for="pedido-notas">Notas</label>
+          <input id="pedido-notas" type="text" placeholder="Detalles del pago, referencia de la transferencia…" />
+        </div>
+        <div class="ancho">
+          <button class="boton principal" type="submit">Añadir pedido</button>
+        </div>
+      </form>
+
+      <div class="tabla-envoltura">
+        <table class="datos">
+          <thead><tr><th>Factura</th><th>Cliente</th><th>Concepto</th><th>Importe</th><th>Estado</th><th>Fecha</th><th>Acciones</th></tr></thead>
+          <tbody id="tabla-pedidos"><tr><td colspan="7" class="vacio">Cargando…</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- devoluciones -->
+    <section class="panel-admin" id="panel-devoluciones">
+      <div class="tabla-envoltura">
+        <table class="datos">
+          <thead><tr><th>Cliente</th><th>Importe</th><th>Motivo</th><th>Estado</th><th>Fecha</th><th>Acciones</th></tr></thead>
+          <tbody id="tabla-devoluciones"><tr><td colspan="6" class="vacio">Cargando…</td></tr></tbody>
+        </table>
+      </div>
+      <p class="vacio" style="margin-top:14px">
+        Aprobar una devolución marca el pedido original como devuelto y deja el rastro en la auditoría.
+        El abono real se hace en el medio de pago que usó el cliente.
+      </p>
+    </section>
+
+    <!-- soporte -->
+    <section class="panel-admin" id="panel-soporte">
+      <div class="tabla-envoltura" style="margin-bottom:18px">
+        <table class="datos">
+          <thead><tr><th>Asunto</th><th>Correo</th><th>Categoría</th><th>Prioridad</th><th>Estado</th><th>Fecha</th><th></th></tr></thead>
+          <tbody id="tabla-tickets"><tr><td colspan="7" class="vacio">Cargando…</td></tr></tbody>
+        </table>
+      </div>
+
+      <div class="tabla-envoltura" id="caja-ticket" hidden>
+        <h2 style="font-size:15px;margin-bottom:6px" id="ticket-titulo"></h2>
+        <p class="vacio" id="ticket-meta"></p>
+        <div class="conversacion" id="ticket-conversacion"></div>
+        <form class="admin-form" id="form-respuesta" style="grid-template-columns:1fr">
+          <div>
+            <label for="respuesta">Respuesta para el cliente</label>
+            <textarea id="respuesta" placeholder="Escribe la respuesta…" required></textarea>
+          </div>
+          <div class="acciones-fila">
+            <button class="boton principal" type="submit">Enviar respuesta</button>
+            <button class="boton" type="button" id="cerrar-ticket">Cerrar el ticket</button>
+            <button class="boton" type="button" id="cerrar-caja">Ocultar</button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <!-- versiones -->
+    <section class="panel-admin" id="panel-versiones">
+      <form class="admin-form" id="form-version">
+        <div>
+          <label for="version-numero">Versión</label>
+          <input id="version-numero" type="text" placeholder="0.2.0" required />
+        </div>
+        <div>
+          <label for="version-canal">Canal</label>
+          <select id="version-canal">
+            <option value="stable">Estable</option>
+            <option value="beta">Beta</option>
+          </select>
+        </div>
+        <div>
+          <label for="version-win">Enlace Windows x64</label>
+          <input id="version-win" type="url" placeholder="https://github.com/…/piDF-win-x64.zip" />
+        </div>
+        <div>
+          <label for="version-arm">Enlace Windows ARM64</label>
+          <input id="version-arm" type="url" placeholder="https://github.com/…/piDF-win-arm64.zip" />
+        </div>
+        <div>
+          <label for="version-apk">Enlace Android</label>
+          <input id="version-apk" type="url" placeholder="https://github.com/…/app.apk" />
+        </div>
+        <div class="ancho">
+          <label for="version-notas">Novedades</label>
+          <textarea id="version-notas" placeholder="Una línea por cambio…"></textarea>
+        </div>
+        <div class="ancho">
+          <button class="boton principal" type="submit">Guardar versión</button>
+        </div>
+      </form>
+
+      <div class="tabla-envoltura">
+        <table class="datos">
+          <thead><tr><th>Versión</th><th>Canal</th><th>Estado</th><th>Publicada</th><th>Acciones</th></tr></thead>
+          <tbody id="tabla-versiones"><tr><td colspan="5" class="vacio">Cargando…</td></tr></tbody>
+        </table>
+      </div>
+      <p class="vacio" style="margin-top:14px">
+        Los binarios se suben a GitHub Releases (gratis y sin límite de tamaño); aquí se decide qué
+        versión se anuncia en la web. «Publicar» la hace visible en la portada.
+      </p>
+    </section>
+
+    <!-- auditoría -->
+    <section class="panel-admin" id="panel-auditoria">
+      <div class="tabla-envoltura">
+        <table class="datos">
+          <thead><tr><th>Cuándo</th><th>Quién</th><th>Acción</th><th>Detalle</th></tr></thead>
+          <tbody id="tabla-auditoria"><tr><td colspan="4" class="vacio">Cargando…</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+</main>
+
+<footer class="pie">
+  <div>
+    <div>
+      <a class="marca" href="index.html" style="margin-bottom:10px"><span class="pi">π</span>πDF</a>
+      <p style="max-width:340px;font-size:13.5px">Consola interna. Solo para cuentas con permiso de administración.</p>
+    </div>
+    <nav>
+      <a href="panel.html">Mi cuenta</a>
+      <a href="index.html">Web</a>
+      <a href="https://github.com/CharlsAlertOK/PiDF" target="_blank" rel="noopener">Código</a>
+    </nav>
+  </div>
+</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<script src="config.js"></script>
+<script src="admin.js"></script>
+</body>
+</html>

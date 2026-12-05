@@ -11,7 +11,9 @@ el mismo proyecto que usa la app.
 | Archivo | Qué es |
 |---|---|
 | `index.html` | Portada: portada, demos, descargas, precio, preguntas y formulario de cuenta |
-| `panel.html` | Panel del usuario: licencia, dispositivos, últimos envíos y cambio de contraseña |
+| `panel.html` | Panel del usuario: licencia, dispositivos, envíos, facturas, soporte y contraseña |
+| `admin.html` | Consola de administración: usuarios, licencias, pedidos, devoluciones, soporte, versiones y auditoría |
+| `admin.js` | Lógica de la consola (solo funciona si `is_admin()` es cierto) |
 | `estilos.css` | Todo el diseño (tema oscuro, rejillas, demos, adaptación a movil) |
 | `app.js` | Aparicion al hacer scroll, demos interactivos y formulario de cuenta |
 | `panel.js` | Carga la licencia, los dispositivos y el historial |
@@ -61,8 +63,9 @@ Dynadot  ->  nameservers  ->  Cloudflare (DNS + CDN + SSL)
 
 1. Edita los archivos de esta carpeta.
 2. Cloudflare -> **Workers & Pages** -> `pidf-web` -> **Nueva implementación**.
-3. Arrastra **los seis archivos** (`index.html`, `panel.html`, `estilos.css`, `app.js`,
-   `panel.js`, `config.js`) -> **Implementar**.
+3. Arrastra **todos los archivos** de esta carpeta menos `README.md`: `index.html`,
+   `panel.html`, `admin.html`, `estilos.css`, `app.js`, `panel.js`, `admin.js` y
+   `config.js` → **Implementar**.
 4. Comprueba con `curl -s https://pidf.app/` que aparece el cambio.
 
 > Si olvidas subir un archivo, el Worker lo pierde: la carga reemplaza el contenido entero.
@@ -73,4 +76,5 @@ Dynadot  ->  nameservers  ->  Cloudflare (DNS + CDN + SSL)
   `pidf.app` no se completa (Livewire responde 200 pero no guarda).
 - Los enlaces de descarga apuntan a `releases/latest/download/<archivo>`, asi que siguen
   funcionando aunque cambie la version.
+
 
