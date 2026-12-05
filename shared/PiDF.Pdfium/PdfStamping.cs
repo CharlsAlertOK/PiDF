@@ -67,6 +67,9 @@ public readonly record struct RedactionArea(
     double Right,
     double Top);
 
+/// <summary>Recuadro marcado sobre la página, con el origen arriba a la izquierda.</summary>
+public readonly record struct EditArea(int PageIndex, double Left, double Top, double Right, double Bottom);
+
 /// <summary>
 /// Escribe marcas de agua, numeración y redacción sobre un documento existente. Los cambios se
 /// hacen sobre una copia: el archivo de origen nunca queda a medias.
@@ -144,6 +147,145 @@ public static class PdfStamping
         }
 
         return document.SaveBytes();
+    }
+
+    /// <summary>
+    /// Escribe texto nuevo dentro de un recuadro de la página, sin tocar el que ya había. Si el
+    /// recuadro está encima de un texto viejo, primero se tapa con <see cref="Cover"/>: así se
+    /// «corrige» un documento sin reescribir su contenido original.
+    /// </summary>
+    /// <param name="lines">Una entrada por línea; las vacías se saltan.</param>
+    /// <returns>El PDF con el texto añadido.</returns>
+    public static byte[] WriteText(
+        byte[] source,
+        EditArea area,
+        IReadOnlyList<string> lines,
+        double fontSize,
+        byte red = 0,
+        byte green = 0,
+        byte blue = 0,
+        string? password = null)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        ArgumentNullException.ThrowIfNull(lines);
+        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(fontSize, 0);
+
+        using var document = PdfiumDocument.Load(source, password);
+
+        if (area.PageIndex < 0 || area.PageIndex >= document.PageCount)
+        {
+            throw new ArgumentOutOfRangeException(nameof(area), "La página indicada no existe.");
+        }
+
+        using var page = document.LoadPage(area.PageIndex);
+
+        var alto = page.Height;
+        var izquierda = Math.Min(area.Left, area.Right);
+        var derecha = Math.Max(area.Left, area.Right);
+        var arriba = Math.Min(area.Top, area.Bottom);
+        var centroX = (izquierda + derecha) / 2;
+
+        // Cada línea baja un renglón; la primera queda pegada al borde de arriba.
+        var avance = fontSize * 1.25;
+        var renglon = 0;
+
+        foreach (var line in lines)
+        {
+            if (string.IsNullOrWhiteSpace(line))
+            {
+                continue;
+            }
+
+            var centroDesdeArriba = arriba + (fontSize * 0.85) + (renglon * avance);
+            var centroY = alto - centroDesdeArriba;
+
+            _ = PdfPageContent.AddText(page, line, centroX, centroY, fontSize, red, green, blue);
+            renglon++;
+        }
+
+        return document.SaveBytes();
+    }
+
+    /// <summary>
+    /// Tapa un recuadro con un relleno opaco (blanco por defecto). No borra lo que hay debajo:
+    /// solo lo oculta, que es lo que hace falta para escribir encima.
+    /// </summary>
+    public static byte[] Cover(
+        byte[] source,
+        EditArea area,
+        byte red = 255,
+        byte green = 255,
+        byte blue = 255,
+        string? password = null)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+
+        using var document = PdfiumDocument.Load(source, password);
+
+        if (area.PageIndex < 0 || area.PageIndex >= document.PageCount)
+        {
+            throw new ArgumentOutOfRangeException(nameof(area), "La página indicada no existe.");
+        }
+
+        using var page = document.LoadPage(area.PageIndex);
+
+        var alto = page.Height;
+        var izquierda = Math.Min(area.Left, area.Right);
+        var derecha = Math.Max(area.Left, area.Right);
+        var arriba = Math.Min(area.Top, area.Bottom);
+        var abajo = Math.Max(area.Top, area.Bottom);
+
+        _ = PdfPageContent.FillRectangle(
+            page,
+            izquierda,
+            alto - abajo,
+            derecha,
+            alto - arriba,
+            red,
+            green,
+            blue);
+
+        return document.SaveBytes();
+    }
+
+    /// <summary>
+    /// Mueve la imagen que hay en el punto indicado. Devuelve el PDF nuevo y el índice del objeto
+    /// movido, o <c>-1</c> si ahí no había ninguna imagen.
+    /// </summary>
+    /// <param name="x">Coordenada desde el borde izquierdo, en puntos.</param>
+    /// <param name="y">Coordenada desde el borde superior, en puntos.</param>
+    public static int MoveImage(
+        byte[] source,
+        int pageIndex,
+        double x,
+        double y,
+        double offsetX,
+        double offsetY,
+        out byte[] result,
+        string? password = null)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+
+        using var document = PdfiumDocument.Load(source, password);
+
+        if (pageIndex < 0 || pageIndex >= document.PageCount)
+        {
+            throw new ArgumentOutOfRangeException(nameof(pageIndex), "La página indicada no existe.");
+        }
+
+        using var page = document.LoadPage(pageIndex);
+
+        var indice = PdfPageContent.FindImageAt(page, x, page.Height - y);
+        if (indice < 0)
+        {
+            result = source;
+            return -1;
+        }
+
+        // En la pantalla se baja con +y; en el PDF, se baja con -y.
+        _ = PdfPageContent.MoveObject(page, indice, offsetX, -offsetY);
+        result = document.SaveBytes();
+        return indice;
     }
 
     /// <summary>

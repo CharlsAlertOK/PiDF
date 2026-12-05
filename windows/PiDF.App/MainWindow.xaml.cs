@@ -416,6 +416,14 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
     private void OnPageSelectionCompleted(object? sender, PageSelectionEventArgs e)
         => ViewModel.SetCropSelection(e.PageIndex, e.ToRect());
 
+    private async void OnPageImageMoveRequested(object? sender, PageImageMoveEventArgs e)
+    {
+        await ViewModel.MoveImageAsync(e.PageIndex, e.StartX, e.StartY, e.OffsetX, e.OffsetY);
+
+        // Al terminar, la herramienta se apaga para no arrastrar sin querer.
+        ViewModel.IsImageMoveMode = false;
+    }
+
     private void OnPageTextSelectionChanged(object? sender, PageTextSelectionEventArgs e)
         => ViewModel.SetTextSelection(e.PageIndex, e.Start, e.Length);
 

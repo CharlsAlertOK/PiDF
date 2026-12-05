@@ -46,6 +46,13 @@ public sealed class PdfPagePresenter : FrameworkElement
         typeof(PdfPagePresenter),
         new FrameworkPropertyMetadata(false, OnSelectionEnabledChanged));
 
+    /// <summary>Activa el modo de arrastrar una imagen que ya está en la página.</summary>
+    public static readonly DependencyProperty IsImageMoveEnabledProperty = DependencyProperty.Register(
+        nameof(IsImageMoveEnabled),
+        typeof(bool),
+        typeof(PdfPagePresenter),
+        new FrameworkPropertyMetadata(false, OnImageMoveEnabledChanged));
+
     /// <summary>
     /// Herramienta de anotación activa (vacío: ninguna). Con una activa, arrastrar sobre
     /// la página crea la anotación en vez de seleccionar texto.
@@ -81,6 +88,10 @@ public sealed class PdfPagePresenter : FrameworkElement
     private Point? _dragOrigin;
     private Rect _selection;
     private bool _dragging;
+
+    private bool _imageDragging;
+
+    private Point? _imageCurrent;
     private bool _annotating;
     private PdfTextLayout? _layout;
     private Task<PdfTextLayout>? _layoutTask;
@@ -133,6 +144,15 @@ public sealed class PdfPagePresenter : FrameworkElement
 
     /// <summary>Trazo libre terminado (herramienta de lápiz).</summary>
     public event EventHandler<PageInkEventArgs>? InkRequested;
+
+    /// <summary>El usuario ha arrastrado una imagen: origen y desplazamiento, en puntos PDF.</summary>
+    public event EventHandler<PageImageMoveEventArgs>? ImageMoveRequested;
+
+    public bool IsImageMoveEnabled
+    {
+        get => (bool)GetValue(IsImageMoveEnabledProperty);
+        set => SetValue(IsImageMoveEnabledProperty, value);
+    }
 
     /// <summary>Texto seleccionado que debe resaltarse (de cualquier página).</summary>
     public PdfTextSelection? TextSelection
@@ -433,6 +453,19 @@ public sealed class PdfPagePresenter : FrameworkElement
             return;
         }
 
+        if (IsImageMoveEnabled)
+        {
+            _dragOrigin = e.GetPosition(this);
+            _selection = new Rect(_dragOrigin.Value, _dragOrigin.Value);
+            _dragging = true;
+            _imageDragging = true;
+            _annotating = false;
+            _stroke = null;
+            CaptureMouse();
+            e.Handled = true;
+            return;
+        }
+
         if (!IsSelectionEnabled && string.IsNullOrEmpty(AnnotationTool))
         {
             SelectText(e);
@@ -534,6 +567,11 @@ public sealed class PdfPagePresenter : FrameworkElement
 
         var current = e.GetPosition(this);
 
+        if (_imageDragging)
+        {
+            _imageCurrent = current;
+        }
+
         if (_stroke is not null)
         {
             if (e.LeftButton != System.Windows.Input.MouseButtonState.Pressed)
@@ -575,8 +613,40 @@ public sealed class PdfPagePresenter : FrameworkElement
         }
 
         _dragging = false;
+        var origenArrastre = _dragOrigin;
         _dragOrigin = null;
         ReleaseMouseCapture();
+
+        if (_imageDragging)
+        {
+            _imageDragging = false;
+            _selection = Rect.Empty;
+            InvalidateVisual();
+
+            var zoomActual = Zoom <= 0 ? 1 : Zoom;
+            var hasta = _imageCurrent;
+            _imageCurrent = null;
+
+            if (origenArrastre is { } desde && hasta is { } fin)
+            {
+                var desplazamientoX = (fin.X - desde.X) / zoomActual;
+                var desplazamientoY = (fin.Y - desde.Y) / zoomActual;
+
+                if (Math.Abs(desplazamientoX) >= 1 || Math.Abs(desplazamientoY) >= 1)
+                {
+                    ImageMoveRequested?.Invoke(
+                        this,
+                        new PageImageMoveEventArgs(
+                            PageIndex,
+                            desde.X / zoomActual,
+                            desde.Y / zoomActual,
+                            desplazamientoX,
+                            desplazamientoY));
+                }
+            }
+
+            return;
+        }
 
         if (_stroke is not null)
         {
@@ -652,6 +722,18 @@ public sealed class PdfPagePresenter : FrameworkElement
         {
             presenter.ClearSelection();
         }
+    }
+
+    private static void OnImageMoveEnabledChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+    {
+        var presenter = (PdfPagePresenter)d;
+        var enabled = e.NewValue is true;
+
+        presenter.Cursor = enabled
+            ? System.Windows.Input.Cursors.SizeAll
+            : presenter.IsSelectionEnabled
+                ? System.Windows.Input.Cursors.Cross
+                : System.Windows.Input.Cursors.IBeam;
     }
 
     private static void OnPageIndexChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)

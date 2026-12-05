@@ -172,6 +172,10 @@ internal static unsafe partial class PdfiumNative
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     internal static partial nint FPDFPageObj_NewTextObj(nint document, [MarshalAs(UnmanagedType.LPStr)] string font, float fontSize);
 
+    [LibraryImport(Library)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial nint FPDFPageObj_CreateNewRect(float x, float y, float width, float height);
+
 
 
 

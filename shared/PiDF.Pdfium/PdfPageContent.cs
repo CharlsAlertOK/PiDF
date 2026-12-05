@@ -257,6 +257,157 @@ public static unsafe class PdfPageContent
     }
 
     /// <summary>
+    /// Pinta un rectángulo relleno. Sirve para tapar un texto o una imagen antes de escribir
+    /// encima: es la forma de «corregir» un PDF sin reescribir su contenido original.
+    /// </summary>
+    public static bool FillRectangle(
+        PdfiumPage page,
+        double left,
+        double bottom,
+        double right,
+        double top,
+        byte red = 255,
+        byte green = 255,
+        byte blue = 255,
+        byte alpha = 255)
+    {
+        ArgumentNullException.ThrowIfNull(page);
+
+        var width = right - left;
+        var height = top - bottom;
+        if (width < 0.5 || height < 0.5)
+        {
+            return false;
+        }
+
+        var pathObject = PdfiumNative.FPDFPageObj_CreateNewRect(
+            (float)left, (float)bottom, (float)width, (float)height);
+
+        if (pathObject == 0)
+        {
+            return false;
+        }
+
+        PdfiumNative.FPDFPageObj_SetFillColor(pathObject, red, green, blue, alpha);
+
+        if (!PdfiumNative.FPDFPage_InsertObject(page.Handle, pathObject))
+        {
+            PdfiumNative.FPDFPageObj_Destroy(pathObject);
+            return false;
+        }
+
+        return PdfiumNative.FPDFPage_GenerateContent(page.Handle);
+    }
+
+    /// <summary>
+    /// Mueve y escala los objetos de contenido que caen dentro de una zona. Con
+    /// <paramref name="scale"/> a 1 solo se desplazan; con un valor distinto se encogen o se
+    /// agrandan alrededor de la esquina inferior izquierda.
+    /// </summary>
+    /// <returns>Cuántos objetos se tocaron.</returns>
+    public static int TransformObjectsInArea(
+        PdfiumPage page,
+        double left,
+        double bottom,
+        double right,
+        double top,
+        double offsetX,
+        double offsetY,
+        double scale = 1)
+    {
+        ArgumentNullException.ThrowIfNull(page);
+        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(scale, 0);
+
+        var moved = 0;
+
+        for (var index = CountObjects(page) - 1; index >= 0; index--)
+        {
+            if (GetObjectBounds(page, index) is not { } box)
+            {
+                continue;
+            }
+
+            // Solo los que están dentro de la zona marcada.
+            if (box.Left < left || box.Right > right || box.Bottom < bottom || box.Top > top)
+            {
+                continue;
+            }
+
+            var pageObject = PdfiumNative.FPDFPage_GetObject(page.Handle, index);
+            if (pageObject == 0)
+            {
+                continue;
+            }
+
+            // La escala se aplica desde la esquina inferior izquierda del objeto.
+            var anchorX = box.Left;
+            var anchorY = box.Bottom;
+
+            PdfiumNative.FPDFPageObj_Transform(
+                pageObject,
+                scale,
+                0,
+                0,
+                scale,
+                (float)((anchorX * (1 - scale)) + offsetX),
+                (float)((anchorY * (1 - scale)) + offsetY));
+
+            moved++;
+        }
+
+        if (moved > 0)
+        {
+            _ = PdfiumNative.FPDFPage_GenerateContent(page.Handle);
+        }
+
+        return moved;
+    }
+
+    /// <summary>
+    /// Índice del primer objeto de imagen cuya caja contiene el punto, de arriba abajo (el
+    /// último pintado es el que se ve). <c>-1</c> si no hay ninguna imagen ahí.
+    /// </summary>
+    public static int FindImageAt(PdfiumPage page, double x, double y)
+    {
+        ArgumentNullException.ThrowIfNull(page);
+
+        for (var index = CountObjects(page) - 1; index >= 0; index--)
+        {
+            if (GetObjectType(page, index) != TypeImage)
+            {
+                continue;
+            }
+
+            if (GetObjectBounds(page, index) is not { } box)
+            {
+                continue;
+            }
+
+            if (x >= box.Left && x <= box.Right && y >= box.Bottom && y <= box.Top)
+            {
+                return index;
+            }
+        }
+
+        return -1;
+    }
+
+    /// <summary>Mueve un objeto concreto (por índice) el desplazamiento indicado.</summary>
+    public static bool MoveObject(PdfiumPage page, int index, double offsetX, double offsetY)
+    {
+        ArgumentNullException.ThrowIfNull(page);
+
+        var pageObject = PdfiumNative.FPDFPage_GetObject(page.Handle, index);
+        if (pageObject == 0)
+        {
+            return false;
+        }
+
+        PdfiumNative.FPDFPageObj_Transform(pageObject, 1, 0, 0, 1, (float)offsetX, (float)offsetY);
+        return PdfiumNative.FPDFPage_GenerateContent(page.Handle);
+    }
+
+    /// <summary>
     /// Convierte las anotaciones (formularios, resaltados, sellos…) en contenido fijo de la
     /// página, de forma que ya no se puedan editar ni mover.
     /// </summary>

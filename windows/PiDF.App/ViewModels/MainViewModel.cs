@@ -77,6 +77,18 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     private bool _isSignatureMode;
 
+    /// <summary>Modo de selección de la zona donde se va a escribir texto nuevo.</summary>
+    [ObservableProperty]
+    private bool _isTextMode;
+
+    /// <summary>Modo de selección de la zona que se tapa con un relleno blanco.</summary>
+    [ObservableProperty]
+    private bool _isCoverMode;
+
+    /// <summary>Modo para arrastrar una imagen que ya está en la página.</summary>
+    [ObservableProperty]
+    private bool _isImageMoveMode;
+
     /// <summary>Sección abierta en la ventana.</summary>
     [ObservableProperty]
     private AppSection _activeSection = AppSection.View;
@@ -185,6 +197,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         if (value != AppSection.Edit)
         {
             IsFieldMode = false;
+            IsTextMode = false;
+            IsCoverMode = false;
+            IsImageMoveMode = false;
         }
 
         if (value != AppSection.Protect)
@@ -198,6 +213,14 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             ClearAnnotationTool();
         }
     }
+
+    /// <summary>Zona marcada para escribir texto, pendiente de confirmar.</summary>
+    [ObservableProperty]
+    private CropSelection? _pendingText;
+
+    /// <summary>Zona marcada para tapar con un relleno, pendiente de confirmar.</summary>
+    [ObservableProperty]
+    private CropSelection? _pendingCover;
 
     /// <summary>Zona marcada para firmar con certificado, pendiente de confirmar.</summary>
     [ObservableProperty]
@@ -2286,16 +2309,49 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     // --- Recorte por arrastre ---------------------------------------------------
 
-    /// <summary>Se puede arrastrar una zona cuando está activo el recorte, la redacción, el campo o la firma.</summary>
-    public bool CanSelectArea => IsSelectionMode || IsRedactionMode || IsFieldMode || IsSignatureMode;
+    /// <summary>Se puede arrastrar una zona cuando hay un modo de marcado activo.</summary>
+    public bool CanSelectArea =>
+        IsSelectionMode || IsRedactionMode || IsFieldMode || IsSignatureMode || IsTextMode || IsCoverMode;
+
+    partial void OnIsTextModeChanged(bool value)
+    {
+        if (value)
+        {
+            ApagarModosExcepto(MarcadoMode.Texto);
+            StatusText = "Arrastra sobre la página el recuadro donde quieres escribir.";
+        }
+
+        OnPropertyChanged(nameof(CanSelectArea));
+    }
+
+    partial void OnIsCoverModeChanged(bool value)
+    {
+        if (value)
+        {
+            ApagarModosExcepto(MarcadoMode.Tapar);
+            StatusText = "Arrastra sobre la página lo que quieres tapar (no lo borra: lo oculta).";
+        }
+
+        OnPropertyChanged(nameof(CanSelectArea));
+    }
+
+    partial void OnIsImageMoveModeChanged(bool value)
+    {
+        if (value)
+        {
+            ApagarModosExcepto(MarcadoMode.Imagen);
+            StatusText = "Arrastra una imagen de la página para moverla.";
+        }
+
+        OnPropertyChanged(nameof(CanSelectArea));
+    }
 
     partial void OnIsSelectionModeChanged(bool value)
     {
         if (value)
         {
-            IsRedactionMode = false;
-            IsFieldMode = false;
-            IsSignatureMode = false;
+            ApagarModosExcepto(MarcadoMode.Recortar);
+            StatusText = "Arrastra sobre la hoja para marcar la etiqueta o la zona que quieres recortar.";
         }
 
         OnPropertyChanged(nameof(CanSelectArea));
@@ -2305,9 +2361,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     {
         if (value)
         {
-            IsSelectionMode = false;
-            IsRedactionMode = false;
-            IsFieldMode = false;
+            ApagarModosExcepto(MarcadoMode.Firma);
             StatusText = "Arrastra sobre la página el recuadro donde irá la firma.";
         }
 
@@ -2318,9 +2372,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     {
         if (value)
         {
-            IsSelectionMode = false;
-            IsFieldMode = false;
-            IsSignatureMode = false;
+            ApagarModosExcepto(MarcadoMode.Redactar);
             StatusText = "Arrastra sobre la página para marcar la zona que se va a borrar.";
         }
 
@@ -2331,13 +2383,61 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     {
         if (value)
         {
-            IsSelectionMode = false;
-            IsRedactionMode = false;
-            IsSignatureMode = false;
+            ApagarModosExcepto(MarcadoMode.Campo);
             StatusText = "Arrastra sobre la página para marcar dónde va el campo de formulario.";
         }
 
         OnPropertyChanged(nameof(CanSelectArea));
+    }
+
+    /// <summary>Los modos de marcado son excluyentes: activar uno apaga todos los demás.</summary>
+    private void ApagarModosExcepto(MarcadoMode activo)
+    {
+        if (activo != MarcadoMode.Recortar)
+        {
+            IsSelectionMode = false;
+        }
+
+        if (activo != MarcadoMode.Redactar)
+        {
+            IsRedactionMode = false;
+        }
+
+        if (activo != MarcadoMode.Campo)
+        {
+            IsFieldMode = false;
+        }
+
+        if (activo != MarcadoMode.Firma)
+        {
+            IsSignatureMode = false;
+        }
+
+        if (activo != MarcadoMode.Texto)
+        {
+            IsTextMode = false;
+        }
+
+        if (activo != MarcadoMode.Tapar)
+        {
+            IsCoverMode = false;
+        }
+
+        if (activo != MarcadoMode.Imagen)
+        {
+            IsImageMoveMode = false;
+        }
+    }
+
+    private enum MarcadoMode
+    {
+        Recortar,
+        Redactar,
+        Campo,
+        Firma,
+        Texto,
+        Tapar,
+        Imagen,
     }
 
     /// <summary>Registra la zona que el usuario acaba de arrastrar sobre una página.</summary>
@@ -2346,6 +2446,40 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         var session = Session;
         if (session is null || pageIndex < 0 || pageIndex >= session.PageCount || rect.IsEmpty)
         {
+            return;
+        }
+
+        if (IsTextMode)
+        {
+            var area = new PdfRect(rect.X, rect.Y, rect.Width, rect.Height);
+            if (area.Width < 20 || area.Height < 10)
+            {
+                return;
+            }
+
+            PendingText = new CropSelection(pageIndex, area);
+            IsTextMode = false;
+
+            OnPropertyChanged(nameof(HasPendingText));
+            OnPropertyChanged(nameof(PendingTextText));
+            StatusText = "Zona marcada. Pulsa «Escribir» para poner el texto.";
+            return;
+        }
+
+        if (IsCoverMode)
+        {
+            var area = new PdfRect(rect.X, rect.Y, rect.Width, rect.Height);
+            if (area.Width < 4 || area.Height < 4)
+            {
+                return;
+            }
+
+            PendingCover = new CropSelection(pageIndex, area);
+            IsCoverMode = false;
+
+            OnPropertyChanged(nameof(HasPendingCover));
+            OnPropertyChanged(nameof(PendingCoverText));
+            StatusText = "Zona marcada. Pulsa «Tapar» para ocultarla con blanco.";
             return;
         }
 
@@ -2426,6 +2560,113 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public bool HasPendingField => PendingField is not null;
 
     public bool HasPendingSignature => PendingSignature is not null;
+
+    public bool HasPendingText => PendingText is not null;
+
+    public bool HasPendingCover => PendingCover is not null;
+
+    public string PendingTextText => PendingText is not { } pending
+        ? string.Empty
+        : $"Página {pending.PageIndex + 1}: texto en un recuadro de {pending.Rect.Width:0} × {pending.Rect.Height:0} pt.";
+
+    public string PendingCoverText => PendingCover is not { } pending
+        ? string.Empty
+        : $"Página {pending.PageIndex + 1}: se tapará un recuadro de {pending.Rect.Width:0} × {pending.Rect.Height:0} pt.";
+
+    [RelayCommand]
+    private void ClearText()
+    {
+        PendingText = null;
+        OnPropertyChanged(nameof(HasPendingText));
+        OnPropertyChanged(nameof(PendingTextText));
+    }
+
+    [RelayCommand]
+    private void ClearCover()
+    {
+        PendingCover = null;
+        OnPropertyChanged(nameof(HasPendingCover));
+        OnPropertyChanged(nameof(PendingCoverText));
+    }
+
+    /// <summary>Pide el texto y lo escribe dentro del recuadro marcado.</summary>
+    [RelayCommand]
+    private Task CreateText()
+    {
+        var pending = PendingText;
+        if (pending is null)
+        {
+            return Task.CompletedTask;
+        }
+
+        var dialog = new TextEditDialog
+        {
+            Owner = Application.Current?.MainWindow,
+        };
+
+        if (dialog.ShowDialog() != true)
+        {
+            return Task.CompletedTask;
+        }
+
+        var lineas = dialog.TypedText.Split('\n');
+        var tamano = dialog.TextSize;
+        var rojo = dialog.Red;
+        var verde = dialog.Green;
+        var azul = dialog.Blue;
+        var area = new EditArea(
+            pending.PageIndex,
+            pending.Rect.X,
+            pending.Rect.Y,
+            pending.Rect.X + pending.Rect.Width,
+            pending.Rect.Y + pending.Rect.Height);
+
+        ClearText();
+
+        return ApplyEditAsync(
+            content => PdfStamping.WriteText(content, area, lineas, tamano, rojo, verde, azul, _password),
+            $"Texto escrito en la página {pending.PageIndex + 1}.",
+            keepPage: pending.PageIndex + 1);
+    }
+
+    /// <summary>Mueve la imagen que hay en el punto indicado, en coordenadas de pantalla de la página.</summary>
+    public Task MoveImageAsync(int pageIndex, double x, double y, double offsetX, double offsetY)
+    {
+        return ApplyEditAsync(
+            content =>
+            {
+                var indice = PdfStamping.MoveImage(
+                    content, pageIndex, x, y, offsetX, offsetY, out var resultado, _password);
+
+                return indice < 0 ? content : resultado;
+            },
+            $"Imagen movida en la página {pageIndex + 1}.",
+            keepPage: pageIndex + 1);
+    }
+
+    /// <summary>Tapa con blanco el recuadro marcado, sin borrar lo que hay debajo.</summary>
+    [RelayCommand]
+    private Task ApplyCover()    {
+        var pending = PendingCover;
+        if (pending is null)
+        {
+            return Task.CompletedTask;
+        }
+
+        var area = new EditArea(
+            pending.PageIndex,
+            pending.Rect.X,
+            pending.Rect.Y,
+            pending.Rect.X + pending.Rect.Width,
+            pending.Rect.Y + pending.Rect.Height);
+
+        ClearCover();
+
+        return ApplyEditAsync(
+            content => PdfStamping.Cover(content, area, password: _password),
+            $"Recuadro tapado en la página {pending.PageIndex + 1}. Escribe encima con «Texto».",
+            keepPage: pending.PageIndex + 1);
+    }
 
     public string PendingSignatureText => PendingSignature is not { } pending
         ? string.Empty

@@ -435,6 +435,31 @@
           <!-- Editar: contenido de la página -->
           <StackPanel Orientation="Horizontal"
                       Visibility="{Binding IsEditSection, Converter={StaticResource BoolToVisibility}}">
+            <ToggleButton Style="{StaticResource RibbonToggle}"
+                          IsChecked="{Binding IsTextMode}"
+                          AutomationProperties.Name="Escribir texto" ToolTip="Arrastra el recuadro y escribe texto nuevo encima">
+              <StackPanel>
+                <ui:SymbolIcon Symbol="TextT24" FontSize="22" HorizontalAlignment="Center" />
+                <TextBlock Style="{StaticResource RibbonLabel}" Text="Texto" />
+              </StackPanel>
+            </ToggleButton>
+            <ToggleButton Style="{StaticResource RibbonToggle}"
+                          IsChecked="{Binding IsCoverMode}"
+                          AutomationProperties.Name="Tapar zona" ToolTip="Tapa un recuadro con blanco para corregir sin borrar">
+              <StackPanel>
+                <ui:SymbolIcon Symbol="EraserSmall24" FontSize="22" HorizontalAlignment="Center" />
+                <TextBlock Style="{StaticResource RibbonLabel}" Text="Tapar" />
+              </StackPanel>
+            </ToggleButton>
+            <ToggleButton Style="{StaticResource RibbonToggle}"
+                          IsChecked="{Binding IsImageMoveMode}"
+                          AutomationProperties.Name="Mover imagen" ToolTip="Arrastra una imagen que ya está en la página">
+              <StackPanel>
+                <ui:SymbolIcon Symbol="ArrowMove24" FontSize="22" HorizontalAlignment="Center" />
+                <TextBlock Style="{StaticResource RibbonLabel}" Text="Mover imagen" />
+              </StackPanel>
+            </ToggleButton>
+            <Border Style="{StaticResource RibbonSeparator}" />
             <Button Style="{StaticResource RibbonButton}"
                     Command="{Binding InsertImageCommand}"
                     AutomationProperties.Name="Insertar imagen" ToolTip="Insertar una imagen en la página">
@@ -907,6 +932,8 @@
                                            AutomationProperties.HelpText="Página del documento. Usa las flechas para desplazarte y Ctrl+RePág o Ctrl+AvPág para cambiar de página."
                                            AutomationProperties.Name="{Binding PageAccessibleName}"
                                            InkRequested="OnPageInkRequested"
+                                           ImageMoveRequested="OnPageImageMoveRequested"
+                                           IsImageMoveEnabled="{Binding DataContext.IsImageMoveMode, RelativeSource={RelativeSource AncestorType={x:Type Window}}}"
                                            IsSelectionEnabled="{Binding DataContext.CanSelectArea, RelativeSource={RelativeSource AncestorType={x:Type Window}}}"
                                            PageIndex="{Binding Index}"
                                            SearchHighlights="{Binding DataContext.SearchHighlights, RelativeSource={RelativeSource AncestorType={x:Type Window}}}"
@@ -1011,6 +1038,52 @@
               <Button Margin="10,0,0,0"
                       Padding="10,4"
                       Command="{Binding ClearSignatureCommand}"
+                      Content="Quitar" />
+            </StackPanel>
+          </Border>
+
+          <Border Margin="16,8,16,0"
+                  Padding="12"
+                  Background="{DynamicResource SolidBackgroundFillColorSecondaryBrush}"
+                  BorderBrush="#668A2BE2"
+                  BorderThickness="1"
+                  CornerRadius="8"
+                  Visibility="{Binding HasPendingText, Converter={StaticResource BoolToVisibility}}">
+            <StackPanel Orientation="Horizontal">
+              <TextBlock Margin="0,0,14,0"
+                         VerticalAlignment="Center"
+                         FontWeight="SemiBold"
+                         Text="{Binding PendingTextText}"
+                         TextTrimming="CharacterEllipsis" />
+              <Button Padding="12,6"
+                      Command="{Binding CreateTextCommand}"
+                      Content="Escribir…" />
+              <Button Margin="10,0,0,0"
+                      Padding="10,4"
+                      Command="{Binding ClearTextCommand}"
+                      Content="Quitar" />
+            </StackPanel>
+          </Border>
+
+          <Border Margin="16,8,16,0"
+                  Padding="12"
+                  Background="{DynamicResource SolidBackgroundFillColorSecondaryBrush}"
+                  BorderBrush="#668A8A8A"
+                  BorderThickness="1"
+                  CornerRadius="8"
+                  Visibility="{Binding HasPendingCover, Converter={StaticResource BoolToVisibility}}">
+            <StackPanel Orientation="Horizontal">
+              <TextBlock Margin="0,0,14,0"
+                         VerticalAlignment="Center"
+                         FontWeight="SemiBold"
+                         Text="{Binding PendingCoverText}"
+                         TextTrimming="CharacterEllipsis" />
+              <Button Padding="12,6"
+                      Command="{Binding ApplyCoverCommand}"
+                      Content="Tapar" />
+              <Button Margin="10,0,0,0"
+                      Padding="10,4"
+                      Command="{Binding ClearCoverCommand}"
                       Content="Quitar" />
             </StackPanel>
           </Border>
