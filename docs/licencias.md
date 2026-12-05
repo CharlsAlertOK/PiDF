@@ -62,11 +62,30 @@ Lo que hay que montar, en orden:
 1. **Registro, entrar, recuperar contraseña** → la propia API de Supabase Auth (gratis
    hasta 50.000 usuarios activos al mes).
 2. **Panel de cuenta**: plan actual, fecha de fin, dispositivos conectados e historial.
-3. **Pago**: Stripe (1,5 % + 0,25 € por cobro en la UE) o PayPal. Aquí es donde el
-   «todo gratis» se acaba: ningún cobro electrónico es gratis, pero solo se paga
-   comisión cuando alguien compra.
-4. **Activación de la licencia**: un webhook de Stripe escribe en `licenses` con la
-   clave de servicio (`service_role`), que **nunca** va en la app.
+3. **Pago**: Stripe. En la UE cobra **1,5 % + 0,25 €** por tarjeta estándar, más **0,7 %** de
+   Stripe Billing por ser suscripción y **0,5 %** de Stripe Tax para el IVA. Aquí es donde el
+   «todo gratis» se acaba: ningún cobro electrónico es gratis, pero solo se paga comisión cuando
+   alguien compra. (PayPal cobra 2,90 % + 0,35 €: más caro; Paddle y Lemon Squeezy, 5 % + 0,50 $
+   aunque se encargan del IVA.)
+4. **Activación de la licencia**: un webhook de Stripe escribe en `licenses` y en `credit_ledger`
+   con la clave de servicio (`service_role`), que **nunca** va en la app.
+
+### Lo que hay que tener de Stripe
+
+| Cosa | Para qué | Dónde se guarda |
+|---|---|---|
+| Cuenta de negocio activada | Cobrar de verdad (datos fiscales, IBAN, España como origen) | Stripe |
+| 5 precios (`price_…`) | Los planes de la tabla de arriba | tabla `plans` |
+| `sk_live_…` · `sk_test_…` | Crear el pago desde el servidor | secretos de Supabase |
+| `whsec_…` | Comprobar que el aviso viene de Stripe | secretos de Supabase |
+| `pk_live_…` | Nada, si el pago se crea en el servidor | `web/config.js` (público) |
+| Stripe Tax | IVA de cada país de la UE | Stripe |
+| Customer Portal (opcional) | Que el usuario cambie de plan o cancele solo | Stripe |
+
+Para probar sin cobrar: tarjeta **4242 4242 4242 4242**, cualquier fecha futura, cualquier CVC.
+
+Los **eventos** que hay que escuchar en el webhook: `checkout.session.completed`,
+`customer.subscription.updated`, `customer.subscription.deleted` e `invoice.payment_failed`.
 
 ## Los tres planes
 
