@@ -83,7 +83,7 @@ pidf diagnose factura.pdf --page 1
 Si la detección automática no encuentra la etiqueta (por ejemplo, un escaneo con
 manchas o una etiqueta sin márgenes), se puede marcar a mano:
 
-1. Pulsa **Recortar zona** en la barra de herramientas.
+1. Pulsa **Recortar zona** en la pestaña **Herramientas** (grupo Recorte).
 2. Arrastra un rectángulo sobre la hoja. Se ve en azul con borde punteado.
 3. Aparece un panel con el tamaño en puntos y pulgadas y tres acciones:
    **Imprimir etiqueta**, **Guardar PDF…** y **Copiar**.

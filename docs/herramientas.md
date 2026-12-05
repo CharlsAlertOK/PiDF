@@ -1,7 +1,18 @@
 # OCR, comprimir, formularios y otras herramientas
 
-Varias herramientas que trabajan sobre el documento abierto. Están en la barra del editor de
-Windows, junto a «Dividir…».
+El editor de Windows tiene una **cinta con pestañas**, como Office: la barra de arriba siempre
+muestra abrir/guardar, el zoom y la página, y debajo cada pestaña agrupa lo de una tarea.
+
+| Pestaña | Qué hay |
+|---|---|
+| **Archivo** | Abrir, Guardar, Guardar como, Imprimir · Nube, Etiquetas |
+| **Inicio** | Página (mover, girar, eliminar, extraer) · Combinar (unir, insertar, dividir) · Exportar (PNG, texto, copiar) |
+| **Anotar** | Texto (resaltar, subrayar, tachar) · Formas (recuadro, flecha, lápiz, nota) · Firma |
+| **Herramientas** | OCR, Formulario · Comparar · Comprimir, Imágenes a PDF · Recortar zona |
+| **Ver** | Miniaturas, Buscar · Zoom |
+
+Los grupos llevan su nombre debajo, y el buscador aparece justo debajo de la cinta cuando lo
+abres. Si la ventana es muy estrecha, la cinta se puede desplazar en horizontal.
 
 ## Reconocer texto (OCR)
 

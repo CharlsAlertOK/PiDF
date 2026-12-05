@@ -88,7 +88,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     /// <summary>El panel de miniaturas está visible.</summary>
     [ObservableProperty]
-    private bool _isThumbnailsVisible = true;
+    private bool _isThumbnailsVisible;
 
     /// <summary>Resultado de la búsqueda, por ejemplo «3 de 12».</summary>
     [ObservableProperty]
@@ -173,6 +173,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                 _content = content;
                 ReplaceSession(session);
                 IsModified = false;
+                IsThumbnailsVisible = true;
                 UpdateTitle();
                 StatusText = $"{session.PageCount} página(s) · PDFium";
                 return;
