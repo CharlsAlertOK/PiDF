@@ -80,6 +80,10 @@ internal static unsafe partial class PdfiumNative
 
     [LibraryImport(Library)]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial uint FPDF_GetMetaText(
+        nint document, [MarshalAs(UnmanagedType.LPStr)] string tag, nint buffer, uint length);
+    [LibraryImport(Library)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     internal static partial nint FPDF_LoadPage(nint document, int pageIndex);
 
     [LibraryImport(Library)]

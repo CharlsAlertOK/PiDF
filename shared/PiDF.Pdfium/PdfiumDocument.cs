@@ -179,9 +179,49 @@ public sealed unsafe class PdfiumDocument : IDisposable
         return (width, height);
     }
 
-    /// <summary>Carga una página. La página debe liberarse antes que el documento.</summary>
-    public PdfiumPage LoadPage(int pageIndex)
+    /// <summary>
+    /// Lee los metadatos del documento (título, autor, asunto…). Devuelve el valor que
+    /// corresponda a cada etiqueta estándar de PDF.
+    /// </summary>
+    public IReadOnlyDictionary<string, string> GetMetadata()
     {
+        ObjectDisposedException.ThrowIf(_disposed != 0, this);
+
+        var result = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["Title"] = ReadMeta("Title"),
+            ["Author"] = ReadMeta("Author"),
+            ["Subject"] = ReadMeta("Subject"),
+            ["Keywords"] = ReadMeta("Keywords"),
+            ["Creator"] = ReadMeta("Creator"),
+            ["Producer"] = ReadMeta("Producer"),
+            ["CreationDate"] = ReadMeta("CreationDate"),
+            ["ModDate"] = ReadMeta("ModDate"),
+        };
+
+        return result;
+    }
+
+    private string ReadMeta(string tag)
+    {
+        var length = PdfiumNative.FPDF_GetMetaText(_document, tag, 0, 0);
+        if (length <= 2)
+        {
+            return string.Empty;
+        }
+
+        var buffer = new char[length / 2];
+        fixed (char* pointer = buffer)
+        {
+            var copied = PdfiumNative.FPDF_GetMetaText(_document, tag, (nint)pointer, length);
+            return copied <= 2
+                ? string.Empty
+                : new string(buffer, 0, (int)(copied / 2) - 1).Trim();
+        }
+    }
+
+    /// <summary>Carga una página. La página debe liberarse antes que el documento.</summary>
+    public PdfiumPage LoadPage(int pageIndex)    {
         ObjectDisposedException.ThrowIf(_disposed != 0, this);
 
         if (pageIndex < 0 || pageIndex >= PageCount)

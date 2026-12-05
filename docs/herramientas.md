@@ -154,6 +154,16 @@ el tamaño y la opacidad que pidas.
 La firma se guarda como anotación, así que cualquier lector la ve. No es una firma
 criptográfica: para eso hace falta un certificado, que está en el módulo 3 del catálogo.
 
+## Propiedades del documento
+
+**Herramientas ▾ → Propiedades del documento…** muestra:
+
+- páginas, página actual y tamaño en puntos y milímetros, con la rotación;
+- cuántas anotaciones y objetos de contenido tiene la página que estás viendo;
+- el título, autor, asunto, palabras clave, creador y productor del PDF, y las fechas de
+  creación y modificación;
+- el tamaño del archivo y su ruta.
+
 ## Anotaciones en XFDF
 
 **Herramientas ▾ → Exportar anotaciones (XFDF)…** guarda todos los comentarios del documento

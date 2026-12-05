@@ -711,6 +711,91 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             $"{validas.Length} anotaciones importadas. Guarda para conservarlas.");
     }
 
+    /// <summary>Muestra los datos del documento: tamaño, metadatos y contenido de la página.</summary>
+    [RelayCommand]
+    private Task ShowProperties()
+    {
+        var content = _content;
+        var session = Session;
+        if (content is null || session is null)
+        {
+            return Task.CompletedTask;
+        }
+
+        try
+        {
+            using var documento = PdfiumDocument.Load(content, _password);
+            var metas = documento.GetMetadata();
+
+            var pageIndex = CurrentPage - 1;
+            using var pagina = documento.LoadPage(pageIndex);
+
+            var tamano = $"{pagina.Width:0.#} × {pagina.Height:0.#} pt " +
+                $"({PropertiesWindow.PointsToMillimetres(pagina.Width)} × {PropertiesWindow.PointsToMillimetres(pagina.Height)})";
+
+            var filas = new List<(string Label, string Value)>
+            {
+                ("Páginas", documento.PageCount.ToString(CultureInfo.CurrentCulture)),
+                ("Página actual", $"{CurrentPage} de {session.PageCount}"),
+                ("Tamaño de esta página", tamano),
+                ("Rotación", $"{pagina.Rotation * 90}°"),
+                ("Anotaciones en esta página", pagina.AnnotationCount.ToString(CultureInfo.CurrentCulture)),
+                ("Objetos de contenido", PdfPageContent.CountObjects(pagina).ToString(CultureInfo.CurrentCulture)),
+                ("Título", metas["Title"]),
+                ("Autor", metas["Author"]),
+                ("Asunto", metas["Subject"]),
+                ("Palabras clave", metas["Keywords"]),
+                ("Creado con", metas["Creator"]),
+                ("Producido por", metas["Producer"]),
+                ("Fecha de creación", FormatPdfDate(metas["CreationDate"])),
+                ("Última modificación", FormatPdfDate(metas["ModDate"])),
+                ("Archivo", FilePath ?? "(sin guardar)"),
+            };
+
+            if (new FileInfo(FilePath ?? string.Empty).Exists)
+            {
+                var info = new FileInfo(FilePath!);
+                filas.Insert(1, ("Tamaño del archivo", $"{info.Length / 1024.0 / 1024.0:0.##} MB"));
+            }
+
+            var ventana = new PropertiesWindow(DocumentName, filas)
+            {
+                Owner = Application.Current?.MainWindow,
+            };
+
+            ventana.ShowDialog();
+        }
+        catch (Exception exception) when (exception is InvalidOperationException or PdfiumException or IOException)
+        {
+            StatusText = $"No se pudieron leer las propiedades: {exception.Message}";
+        }
+
+        return Task.CompletedTask;
+    }
+
+    /// <summary>Convierte la fecha de PDF (<c>D:20261205120000Z</c>) a algo legible.</summary>
+    private static string FormatPdfDate(string value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return string.Empty;
+        }
+
+        var digits = value.StartsWith("D:", StringComparison.Ordinal) ? value[2..] : value;
+        if (digits.Length >= 14
+            && DateTime.TryParseExact(
+                digits[..14],
+                "yyyyMMddHHmmss",
+                CultureInfo.InvariantCulture,
+                DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal,
+                out var date))
+        {
+            return date.ToString("g", CultureInfo.CurrentCulture);
+        }
+
+        return value;
+    }
+
     [RelayCommand]
     private Task AddWatermark()    {
         if (_content is null)

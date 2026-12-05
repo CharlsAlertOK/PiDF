@@ -8,14 +8,14 @@
 
 ## En qué punto está
 
-El desarrollo va por **E9 de E10**. Hoy hay **48 de 66 funciones hechas en Windows** y **21 en Android**; el detalle función a función está en el [catálogo por plataforma](docs/funciones.md).
+El desarrollo va por **E9 de E10**. Hoy hay **49 de 66 funciones hechas en Windows** y **21 en Android**; el detalle función a función está en el [catálogo por plataforma](docs/funciones.md).
 
 | | Windows | Android |
 |---|---|---|
-| Hechas | **48** | **21** |
+| Hechas | **49** | **21** |
 | En curso | 3 | 3 |
-| Pendientes | 15 | 32 (10 no aplican) |
-| Pruebas automáticas | **112**, en verde en cada push | — |
+| Pendientes | 14 | 32 (10 no aplican) |
+| Pruebas automáticas | **124**, en verde en cada push | — |
 
 ### Hoja de ruta por módulos
 
@@ -23,7 +23,7 @@ El desarrollo va por **E9 de E10**. Hoy hay **48 de 66 funciones hechas en Windo
 
 | Módulo (funciones) | Windows | Android |
 |---|---|---|
-| Visor y lectura (8) | 6 ✅ · 2 🚧 | 3 ✅ · 1 🚧 · 3 ⬜ · 1 ➖ |
+| Visor y lectura (8) | 7 ✅ · 1 🚧 | 3 ✅ · 1 🚧 · 3 ⬜ · 1 ➖ |
 | Anotar y comentar (5) | 5 ✅ | 3 ✅ · 1 🚧 · 1 ⬜ |
 | Firmar (6) | 2 ✅ · 4 ⬜ | 1 🚧 · 5 ⬜ |
 | Editar texto e imágenes (3) | 3 ⬜ | 3 ⬜ |
@@ -43,7 +43,7 @@ El detalle función a función, con la columna de iOS para cuando toque, está e
 
 **Lo que ya funciona en Windows:**
 
-- **Visor** con teselas, zoom, miniaturas, ajuste de ancho, PDFs con contraseña, selección de texto, copiar y buscar en todo el documento.
+- **Visor** con teselas, zoom, miniaturas, ajuste de ancho, PDFs con contraseña, selección de texto, copiar, buscar en todo el documento y un **panel de propiedades** con metadatos y medidas.
 - **Anotar**: resaltar, subrayar, tachar, recuadro, nota con autor y fecha, flecha, lápiz, sello de firma y **firma dibujada** con el ratón (se puede recordar para reutilizarla). Se guardan como anotaciones reales del PDF y se pueden **exportar e importar en XFDF**.
 - **Organizar**: girar, mover, eliminar, extraer, unir, dividir, **insertar** un PDF en medio de otro, **marcas de agua** y **numeración** de páginas.
 - **Etiquetas 4×6**: detección automática en la hoja, recorte vectorial, recorte manual y **lote**; impresión a tamaño exacto o envío a la nube.
@@ -93,7 +93,7 @@ pwsh build/fetch-pdfium.ps1
 # 2. Compila, firma y ejecuta con un documento
 pwsh build/build.ps1 -Run -Document "C:\ruta\a\tu.pdf"
 
-# 3. Pruebas (112)
+# 3. Pruebas (124)
 pwsh build/test.ps1
 ```
 
@@ -174,7 +174,7 @@ pidf printers
 | Entrega | Contenido | Estado |
 |---|---|---|
 | **E0** | Fundación: solución, CI, interop PDFium, lienzo por teselas | Hecho |
-| **E1** | Visor: búsqueda, miniaturas, selección de texto | Hecho (falta panel de propiedades) |
+| **E1** | Visor: búsqueda, miniaturas, selección de texto, propiedades | Hecho |
 | **E2** | Anotar y comentar, XFDF | Hecho |
 | **E3** | Organizar páginas, unir, dividir, insertar, marcas de agua y numeración | Hecho |
 | **E4** | Editar texto, imágenes y enlaces | Pendiente: necesita el reescritor de contenido |

@@ -195,6 +195,8 @@
                 <MenuItem Header="Exportar anotaciones (XFDF)…" Command="{Binding ExportAnnotationsCommand}" />
                 <MenuItem Header="Importar anotaciones (XFDF)…" Command="{Binding ImportAnnotationsCommand}" />
                 <Separator />
+                <MenuItem Header="Propiedades del documento…" Command="{Binding ShowPropertiesCommand}" />
+                <Separator />
                 <MenuItem Header="Guardar página como PNG…" Command="{Binding ExportPageToPngCommand}" />
                 <MenuItem Header="Guardar texto de la página…" Command="{Binding ExportPageTextCommand}" />
                 <MenuItem Header="Copiar texto seleccionado" Command="{Binding CopySelectionCommand}" />
