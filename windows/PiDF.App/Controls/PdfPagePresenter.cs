@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Automation.Peers;
 using System.Windows.Controls;
 using System.Windows.Media;
 using PiDF.App.Rendering;
@@ -92,12 +93,19 @@ public sealed class PdfPagePresenter : FrameworkElement
     public PdfPagePresenter()
     {
         ClipToBounds = true;
+        Focusable = true;
         Loaded += OnLoaded;
         Unloaded += OnUnloaded;
         MouseLeftButtonDown += OnMouseDown;
         MouseMove += OnMouseMove;
         MouseLeftButtonUp += OnMouseUp;
     }
+
+    /// <summary>
+    /// Sin esto el lector de pantalla no ve la página: un <see cref="FrameworkElement"/> normal
+    /// no crea ningún objeto de automatización.
+    /// </summary>
+    protected override AutomationPeer OnCreateAutomationPeer() => new PdfPageAutomationPeer(this);
 
     /// <summary>Se dispara al soltar el ratón con una zona válida, en puntos PDF.</summary>
     public event EventHandler<PageSelectionEventArgs>? SelectionCompleted;
@@ -812,4 +820,16 @@ public sealed class PdfPagePresenter : FrameworkElement
         pen.Freeze();
         return pen;
     }
+}
+/// <summary>
+/// Describe la página para los lectores de pantalla: tipo documento, nombre y ayuda.
+/// </summary>
+internal sealed class PdfPageAutomationPeer(PdfPagePresenter owner) : FrameworkElementAutomationPeer(owner)
+{
+    protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.Document;
+
+    protected override string GetClassNameCore() => "PdfPage";
+
+    protected override string GetHelpTextCore() =>
+        "Página del documento. Usa las flechas para desplazarte y Ctrl+RePág o Ctrl+AvPág para cambiar de página.";
 }

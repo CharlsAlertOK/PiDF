@@ -8,13 +8,13 @@
 
 ## En qué punto está
 
-El desarrollo va por **E9 de E10**. Hoy hay **49 de 66 funciones hechas en Windows** y **21 en Android**; el detalle función a función está en el [catálogo por plataforma](docs/funciones.md).
+El desarrollo va por **E9 de E10**. Hoy hay **50 de 66 funciones hechas en Windows** y **21 en Android**; el detalle función a función está en el [catálogo por plataforma](docs/funciones.md).
 
 | | Windows | Android |
 |---|---|---|
-| Hechas | **49** | **21** |
+| Hechas | **50** | **21** |
 | En curso | 3 | 3 |
-| Pendientes | 14 | 32 (10 no aplican) |
+| Pendientes | 13 | 32 (10 no aplican) |
 | Pruebas automáticas | **124**, en verde en cada push | — |
 
 ### Hoja de ruta por módulos
@@ -23,7 +23,7 @@ El desarrollo va por **E9 de E10**. Hoy hay **49 de 66 funciones hechas en Windo
 
 | Módulo (funciones) | Windows | Android |
 |---|---|---|
-| Visor y lectura (8) | 7 ✅ · 1 🚧 | 3 ✅ · 1 🚧 · 3 ⬜ · 1 ➖ |
+| Visor y lectura (8) | 8 ✅ | 3 ✅ · 1 🚧 · 3 ⬜ · 1 ➖ |
 | Anotar y comentar (5) | 5 ✅ | 3 ✅ · 1 🚧 · 1 ⬜ |
 | Firmar (6) | 2 ✅ · 4 ⬜ | 1 🚧 · 5 ⬜ |
 | Editar texto e imágenes (3) | 3 ⬜ | 3 ⬜ |

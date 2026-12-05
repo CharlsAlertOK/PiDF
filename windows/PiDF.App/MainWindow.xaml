@@ -470,6 +470,8 @@
                                            HorizontalAlignment="Center"
                                            AnnotationRequested="OnPageAnnotationRequested"
                                            AnnotationTool="{Binding DataContext.AnnotationTool, RelativeSource={RelativeSource AncestorType={x:Type Window}}}"
+                                           AutomationProperties.HelpText="Página del documento. Usa las flechas para desplazarte y Ctrl+RePág o Ctrl+AvPág para cambiar de página."
+                                           AutomationProperties.Name="{Binding PageAccessibleName}"
                                            InkRequested="OnPageInkRequested"
                                            IsSelectionEnabled="{Binding DataContext.CanSelectArea, RelativeSource={RelativeSource AncestorType={x:Type Window}}}"
                                            PageIndex="{Binding Index}"
@@ -586,6 +588,8 @@
                    VerticalContentAlignment="Center"
                    Text="{Binding CurrentPage, UpdateSourceTrigger=LostFocus}"
                    TextAlignment="Center"
+                   AutomationProperties.Name="Número de página"
+                   AutomationProperties.HelpText="Escribe un número y pulsa Intro"
                    ToolTip="Escribe un número y pulsa Intro">
             <TextBox.InputBindings>
               <KeyBinding Key="Enter" Command="{Binding GoToPageCommand}" />
@@ -607,6 +611,7 @@
         <TextBlock Margin="16,0"
                    HorizontalAlignment="Right"
                    Style="{StaticResource StatusText}"
+                   AutomationProperties.LiveSetting="Polite"
                    Text="{Binding StatusText}" />
       </DockPanel>
     </Border>

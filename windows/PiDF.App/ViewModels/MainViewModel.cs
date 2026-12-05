@@ -2332,6 +2332,9 @@ public sealed class PdfPageItem(PdfDocumentSession session, int index)
     public int Index { get; } = index;
 
     public string Number => (Index + 1).ToString(CultureInfo.CurrentCulture);
+
+    /// <summary>Nombre que anuncia el lector de pantalla al llegar a la página.</summary>
+    public string PageAccessibleName => $"Página {Number}";
 }
 
 /// <summary>Zona seleccionada sobre una página, pendiente de imprimir o guardar.</summary>

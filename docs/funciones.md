@@ -43,7 +43,7 @@ interfaz, archivos, notificaciones y el binario de PDFium.
 | Selección de texto, copiar | `PdfTextPage`, `PdfTextLayout` | Hecho | Planificado | Planificado |
 | Buscar en todo el documento | `PdfTextMatch` | Hecho | Hecho | Planificado |
 | Diseños de página y panel de propiedades | `PiDF.App` | **Hecho** (tamaño, rotación, objetos y metadatos) | — | — |
-| Navegación por teclado y lector de pantalla | `PiDF.App` | En curso (Ctrl+Inicio/Fin y Ctrl+RePág/AvPág; falta revisar lectores) | Planificado | Planificado |
+| Navegación por teclado y lector de pantalla | `PiDF.App` | **Hecho** (Ctrl+Inicio/Fin, Ctrl+RePág/AvPág, barra de estado anunciada y páginas como documento) | Planificado | Planificado |
 
 ### Módulo 2 · Anotar y comentar (E2)
 
@@ -79,7 +79,7 @@ interfaz, archivos, notificaciones y el binario de PDFium.
 | Función | Dónde | Windows | Android | iOS |
 |---|---|---|---|---|
 | Rellenar campos (texto y casilla) | `PiDF.Pdfium` | **Hecho** | Planificado | Planificado |
-| Crear campos nuevos | igual | Planificado | — | — |
+| Crear campos nuevos | igual | Bloqueado en PDFium | — | — |
 | Aplanar el formulario | igual | **Hecho** | Planificado | Planificado |
 | Importar / exportar FDF y XFDF | igual | Planificado | Planificado | Planificado |
 
@@ -87,6 +87,11 @@ interfaz, archivos, notificaciones y el binario de PDFium.
 > funciones `FPDFAnnot_GetFormField*` necesitan `FPDFDOC_InitFormFillEnvironment` y sin él el
 > proceso se cae (comprobado); el diccionario hace lo mismo sin ese riesgo. Falta por cubrir la
 > lista desplegable (`/Ch`) con sus opciones, que necesita leer el array `/Opt`.
+>
+> **Comprobado el 5 de diciembre de 2026:** crear un campo nuevo no es posible con la API
+> pública. `FPDFPage_CreateAnnot(page, 20)` (widget) devuelve `0`, y sin ese objeto no se puede
+> escribir `/FT`, `/T` ni `/V`. Se queda a la espera de poder escribir objetos a mano en el PDF,
+> igual que las imágenes.
 
 ### Módulo 6 · Organizar páginas (E3)
 
