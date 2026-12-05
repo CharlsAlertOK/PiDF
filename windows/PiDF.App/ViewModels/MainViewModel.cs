@@ -607,9 +607,112 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         content => PdfPageOperations.Rotate(content, CurrentPage - 1, 1, _password),
         "Página girada a la derecha.");
 
+    /// <summary>
+    /// Guarda todas las anotaciones del documento en un archivo XFDF, que entienden Adobe,
+    /// Foxit y otros lectores.
+    /// </summary>
     [RelayCommand]
-    private Task AddWatermark()
+    private Task ExportAnnotations()
     {
+        var content = _content;
+        if (content is null)
+        {
+            return Task.CompletedTask;
+        }
+
+        try
+        {
+            using var documento = PdfiumDocument.Load(content, _password);
+            var anotaciones = AnnotationBridge.Read(documento);
+
+            if (anotaciones.Count == 0)
+            {
+                StatusText = "Este documento no tiene anotaciones que exportar.";
+                return Task.CompletedTask;
+            }
+
+            var dialog = new SaveFileDialog
+            {
+                Title = "Guardar las anotaciones",
+                Filter = "Anotaciones XFDF (*.xfdf)|*.xfdf",
+                FileName = $"{Path.GetFileNameWithoutExtension(DocumentName)}-anotaciones.xfdf",
+                AddExtension = true,
+                DefaultExt = ".xfdf",
+            };
+
+            if (dialog.ShowDialog() != true)
+            {
+                return Task.CompletedTask;
+            }
+
+            Xfdf.Save(dialog.FileName, anotaciones);
+            StatusText = $"{anotaciones.Count} anotaciones guardadas en {Path.GetFileName(dialog.FileName)}.";
+        }
+        catch (Exception exception) when (exception is IOException or InvalidOperationException or PdfiumException)
+        {
+            StatusText = $"No se pudieron exportar las anotaciones: {exception.Message}";
+        }
+
+        return Task.CompletedTask;
+    }
+
+    /// <summary>Añade al documento las anotaciones de un archivo XFDF.</summary>
+    [RelayCommand]
+    private Task ImportAnnotations()
+    {
+        if (_content is null)
+        {
+            return Task.CompletedTask;
+        }
+
+        var dialog = new Microsoft.Win32.OpenFileDialog
+        {
+            Title = "Importar anotaciones",
+            Filter = "Anotaciones XFDF (*.xfdf)|*.xfdf|Todos los archivos (*.*)|*.*",
+        };
+
+        if (dialog.ShowDialog() != true)
+        {
+            return Task.CompletedTask;
+        }
+
+        IReadOnlyList<Annotation> anotaciones;
+        try
+        {
+            anotaciones = Xfdf.Load(dialog.FileName);
+        }
+        catch (Exception exception) when (exception is IOException or InvalidOperationException or System.Xml.XmlException)
+        {
+            StatusText = $"No se pudo leer el archivo XFDF: {exception.Message}";
+            return Task.CompletedTask;
+        }
+
+        if (anotaciones.Count == 0)
+        {
+            StatusText = "El archivo XFDF no tiene anotaciones.";
+            return Task.CompletedTask;
+        }
+
+        var pageCount = Session?.PageCount ?? 1;
+        var validas = anotaciones.Where(a => a.Page >= 0 && a.Page < pageCount).ToArray();
+        if (validas.Length == 0)
+        {
+            StatusText = "Las anotaciones del archivo apuntan a páginas que este documento no tiene.";
+            return Task.CompletedTask;
+        }
+
+        return ApplyEditAsync(
+            content =>
+            {
+                using var documento = PdfiumDocument.Load(content, _password);
+                AnnotationBridge.Apply(documento, validas);
+                return documento.SaveBytes();
+            },
+            $"{validas.Length} anotaciones importadas. Guarda para conservarlas.");
+    }
+
+    [RelayCommand]
+    private Task AddWatermark()    {
         if (_content is null)
         {
             return Task.CompletedTask;
@@ -990,95 +1093,91 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             return;
         }
 
-        var eleccion = MessageBox.Show(
-            $"¿Reconocer solo la página {CurrentPage}?\n\nSí: esta página.\nNo: todo el documento ({Session?.PageCount ?? 1} páginas).",
-            "Reconocer texto (OCR)",
-            MessageBoxButton.YesNoCancel,
-            MessageBoxImage.Question);
+        var pageCount = Session?.PageCount ?? 1;
+        var dialog = new OcrDialog(CurrentPage, pageCount)
+        {
+            Owner = Application.Current?.MainWindow,
+        };
 
-        if (eleccion is not (MessageBoxResult.Yes or MessageBoxResult.No))
+        if (dialog.ShowDialog() != true)
         {
             return;
         }
 
-        var soloPagina = eleccion == MessageBoxResult.Yes;
+        var onlyCurrentPage = dialog.OnlyCurrentPage;
+        var language = dialog.SelectedLanguage;
+        var addTextLayer = dialog.AddTextLayer;
+        var firstPage = onlyCurrentPage ? CurrentPage - 1 : 0;
+        var lastPage = onlyCurrentPage ? CurrentPage - 1 : pageCount - 1;
+
+        IsBusy = true;
         StatusText = "Reconociendo texto…";
 
         try
         {
-            var texto = await Task.Run(async () =>
+            var (texto, detectedLanguage) = await Task.Run(async () =>
             {
-                const int dpi = 220;
-                var sb = new System.Text.StringBuilder();
+                var builder = new System.Text.StringBuilder();
+                var chosen = language;
 
                 using var documento = PdfiumDocument.Load(content, _password);
 
-                var desde = soloPagina ? CurrentPage - 1 : 0;
-                var hasta = soloPagina ? CurrentPage : documento.PageCount;
-
-                for (var index = desde; index < hasta; index++)
+                for (var index = firstPage; index <= lastPage; index++)
                 {
                     using var pagina = documento.LoadPage(index);
 
-                    var ancho = Math.Max(1, (int)Math.Round(pagina.Width * dpi / 72.0));
-                    var alto = Math.Max(1, (int)Math.Round(pagina.Height * dpi / 72.0));
+                    var ancho = Math.Max(1, (int)Math.Round(pagina.Width * OcrTextLayer.Dpi / 72.0));
+                    var alto = Math.Max(1, (int)Math.Round(pagina.Height * OcrTextLayer.Dpi / 72.0));
                     var buffer = new byte[ancho * alto * 4];
 
                     pagina.RenderPage(buffer, ancho, alto, ancho * 4);
 
-                    var lineas = await Ocr.OcrService.RecognizeAsync(buffer, ancho, alto);
+                    // El idioma se detecta una sola vez, con la primera página.
+                    chosen ??= Ocr.OcrService.DetectLanguage(buffer, ancho, alto);
 
-                    if (!soloPagina)
+                    var lineas = await Ocr.OcrService
+                        .RecognizeAsync(buffer, ancho, alto, chosen)
+                        .ConfigureAwait(false);
+
+                    if (!onlyCurrentPage)
                     {
-                        sb.AppendLine(CultureInfo.InvariantCulture, $"--- Página {index + 1} ---");
+                        builder.AppendLine(CultureInfo.InvariantCulture, $"--- Página {index + 1} ---");
                     }
 
-                    sb.AppendLine(lineas.Length > 0 ? lineas : "(sin texto reconocible)");
-                    sb.AppendLine();
+                    builder.AppendLine(lineas.Length > 0 ? lineas : "(sin texto reconocible)");
+                    builder.AppendLine();
                 }
 
-                return sb.ToString().TrimEnd();
-            });
-
-            var dialog = new Microsoft.Win32.SaveFileDialog
-            {
-                Title = "Guardar el texto reconocido",
-                Filter = "Texto (*.txt)|*.txt",
-                FileName = soloPagina
-                    ? $"{Path.GetFileNameWithoutExtension(DocumentName)}-pagina-{CurrentPage:000}.txt"
-                    : $"{Path.GetFileNameWithoutExtension(DocumentName)}-texto.txt",
-                AddExtension = true,
-                DefaultExt = ".txt",
-            };
-
-            var guardado = false;
-            if (dialog.ShowDialog() == true)
-            {
-                await File.WriteAllTextAsync(dialog.FileName, texto);
-                guardado = true;
-            }
+                return (builder.ToString().TrimEnd(), chosen);
+            }).ConfigureAwait(true);
 
             var caracteres = texto.Count(c => !char.IsWhiteSpace(c));
-            StatusText = guardado
-                ? $"Texto reconocido: {caracteres} caracteres en {Path.GetFileName(dialog.FileName)}."
-                : $"Texto reconocido: {caracteres} caracteres (sin guardar).";
+            StatusText = detectedLanguage is null
+                ? $"Texto reconocido: {caracteres} caracteres."
+                : $"Texto reconocido en «{detectedLanguage}»: {caracteres} caracteres.";
 
             var vista = texto.Length > 1200 ? texto[..1200] + "\n…" : texto;
             MessageBox.Show(vista, "Texto reconocido", MessageBoxButton.OK, MessageBoxImage.Information);
 
-            await OfferTextLayerAsync(soloPagina);
+            if (addTextLayer)
+            {
+                await ApplyTextLayerAsync(firstPage, lastPage);
+            }
         }
         catch (Exception exception) when (exception is IOException or InvalidOperationException or PdfiumException)
         {
             StatusText = $"No se pudo reconocer el texto: {exception.Message}";
         }
+        finally
+        {
+            IsBusy = false;
+        }
     }
 
     /// <summary>
-    /// Ofrece convertir el escaneo en un PDF con capa de texto: se puede buscar y seleccionar,
-    /// y se sigue viendo igual.
+    /// Escribe la capa de texto invisible del OCR en las páginas indicadas (0-based).
     /// </summary>
-    private async Task OfferTextLayerAsync(bool onlyCurrentPage)
+    private async Task ApplyTextLayerAsync(int firstPage, int lastPage)
     {
         var content = _content;
         if (content is null)
@@ -1086,23 +1185,6 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             return;
         }
 
-        var respuesta = MessageBox.Show(
-            "¿Añadir una capa de texto invisible al PDF?\n\n" +
-            "Así el escaneo se podrá buscar y seleccionar, y se verá igual que ahora. " +
-            "El archivo original no cambia hasta que guardes.",
-            "Capa de texto buscable",
-            MessageBoxButton.YesNo,
-            MessageBoxImage.Question);
-
-        if (respuesta != MessageBoxResult.Yes)
-        {
-            return;
-        }
-
-        var firstPage = onlyCurrentPage ? CurrentPage - 1 : 0;
-        var lastPage = onlyCurrentPage ? CurrentPage - 1 : (Session?.PageCount ?? 1) - 1;
-
-        IsBusy = true;
         StatusText = "Añadiendo la capa de texto…";
 
         try
@@ -1110,6 +1192,12 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             var (updated, result) = await OcrTextLayer
                 .ApplyAsync(content, firstPage, lastPage, _password)
                 .ConfigureAwait(true);
+
+            if (result.Words == 0)
+            {
+                StatusText = "No se reconoció texto que añadir. El PDF no ha cambiado.";
+                return;
+            }
 
             var newSession = await PdfDocumentSession
                 .OpenAsync(FilePath, updated, _password, _dispatcher)
@@ -1119,20 +1207,13 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             ReplaceSession(newSession);
             IsModified = true;
 
-            StatusText = result.Words == 0
-                ? "No se reconoció texto que añadir. El PDF no ha cambiado."
-                : $"Capa de texto añadida: {result.Words} palabras en {result.Pages} página(s). Guarda para conservarla.";
+            StatusText = $"Capa de texto añadida: {result.Words} palabras en {result.Pages} página(s). Guarda para conservarla.";
         }
         catch (Exception exception) when (exception is InvalidOperationException or PdfiumException or IOException)
         {
             StatusText = $"No se pudo añadir la capa de texto: {exception.Message}";
         }
-        finally
-        {
-            IsBusy = false;
-        }
     }
-
     /// <summary>
     /// Lista los campos de formulario del documento y deja rellenarlos. Los valores se
     /// escriben como anotaciones de formulario reales: los ve cualquier lector de PDF.

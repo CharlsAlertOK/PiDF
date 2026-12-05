@@ -1,0 +1,53 @@
+<Window x:Class="PiDF.App.Views.OcrDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Reconocer texto (OCR)"
+        Width="480"
+        SizeToContent="Height"
+        ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource ApplicationBackgroundBrush}">
+  <StackPanel Margin="24">
+    <TextBlock Margin="0,0,0,6"
+               FontWeight="SemiBold"
+               Text="Qué páginas" />
+    <ComboBox x:Name="ScopeInput" SelectedIndex="0">
+      <ComboBoxItem Content="Todo el documento" Tag="all" />
+      <ComboBoxItem Content="Solo la página actual" Tag="current" />
+    </ComboBox>
+
+    <TextBlock Margin="0,16,0,6"
+               FontWeight="SemiBold"
+               Text="Idioma" />
+    <ComboBox x:Name="LanguageInput" SelectedIndex="0">
+      <ComboBoxItem Content="Detectar automáticamente" Tag="auto" />
+    </ComboBox>
+
+    <CheckBox x:Name="TextLayerCheck"
+              Margin="0,16,0,0"
+              Content="Añadir una capa de texto invisible al PDF"
+              IsChecked="True" />
+    <TextBlock Margin="26,4,0,0"
+               Opacity="0.6"
+               TextWrapping="Wrap"
+               Text="El escaneo se podrá buscar y seleccionar, y se seguirá viendo igual." />
+
+    <TextBlock x:Name="EngineText"
+               Margin="0,14,0,0"
+               Opacity="0.6"
+               TextWrapping="Wrap" />
+
+    <StackPanel Margin="0,20,0,0"
+                HorizontalAlignment="Right"
+                Orientation="Horizontal">
+      <Button MinWidth="96"
+              Margin="0,0,8,0"
+              Click="OnCancel"
+              Content="Cancelar" />
+      <Button MinWidth="96"
+              Click="OnAccept"
+              Content="Reconocer"
+              IsDefault="True" />
+    </StackPanel>
+  </StackPanel>
+</Window>

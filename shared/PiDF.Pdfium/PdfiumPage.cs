@@ -1,4 +1,4 @@
-﻿using System.Runtime.InteropServices;
+using System.Runtime.InteropServices;
 using PiDF.Pdfium.Interop;
 namespace PiDF.Pdfium;
 
@@ -569,6 +569,117 @@ public sealed unsafe class PdfiumPage : IDisposable
         return true;
     }
 
+
+    /// <summary>
+    /// Lee las anotaciones que hay en la página, con su tipo, caja, color, texto, autor y
+    /// trazos. Es lo que necesita la exportación a XFDF.
+    /// </summary>
+    public IReadOnlyList<PdfAnnotData> ReadAnnotations()
+    {
+        ObjectDisposedException.ThrowIf(_disposed != 0, this);
+
+        var count = PdfiumNative.FPDFPage_GetAnnotCount(_page);
+        var result = new List<PdfAnnotData>(count);
+
+        for (var index = 0; index < count; index++)
+        {
+            var annot = PdfiumNative.FPDFPage_GetAnnot(_page, index);
+            if (annot == 0)
+            {
+                continue;
+            }
+
+            try
+            {
+                var subtype = PdfiumNative.FPDFAnnot_GetSubtype(annot);
+
+                var rect = new FsRectF();
+                _ = PdfiumNative.FPDFAnnot_GetRect(annot, &rect);
+
+                uint red = 0, green = 0, blue = 0, alpha = 255;
+                _ = PdfiumNative.FPDFAnnot_GetColor(annot, PdfiumNative.AnnotColor, &red, &green, &blue, &alpha);
+
+                result.Add(new PdfAnnotData(
+                    PdfAnnotData.NameFromPdfium(subtype),
+                    rect.Left,
+                    rect.Bottom,
+                    rect.Right,
+                    rect.Top,
+                    (byte)red,
+                    (byte)green,
+                    (byte)blue,
+                    (byte)alpha,
+                    ReadAnnotationText(annot, "Contents"),
+                    ReadAnnotationText(annot, "T"),
+                    ReadInkStrokes(annot)));
+            }
+            finally
+            {
+                PdfiumNative.FPDFPage_CloseAnnot(annot);
+            }
+        }
+
+        return result;
+    }
+
+    private static string? ReadAnnotationText(nint annot, string key)
+    {
+        var length = PdfiumNative.FPDFAnnot_GetStringValue(annot, key, 0, 0);
+        if (length <= 2)
+        {
+            return null;
+        }
+
+        var buffer = new char[length / 2];
+        fixed (char* pointer = buffer)
+        {
+            var copied = PdfiumNative.FPDFAnnot_GetStringValue(annot, key, (nint)pointer, length);
+            if (copied <= 2)
+            {
+                return null;
+            }
+
+            var text = new string(buffer, 0, (int)(copied / 2) - 1);
+            return string.IsNullOrWhiteSpace(text) ? null : text;
+        }
+    }
+
+    private static List<IReadOnlyList<(double X, double Y)>>? ReadInkStrokes(nint annot)
+    {
+        var paths = PdfiumNative.FPDFAnnot_GetInkListCount(annot);
+        if (paths <= 0)
+        {
+            return null;
+        }
+
+        var strokes = new List<IReadOnlyList<(double X, double Y)>>(paths);
+        for (var path = 0; path < paths; path++)
+        {
+            var points = PdfiumNative.FPDFAnnot_GetInkListPath(annot, path, null, 0);
+            if (points == 0)
+            {
+                continue;
+            }
+
+            var buffer = new FsPointF[points];
+            fixed (FsPointF* pointer = buffer)
+            {
+                var copied = PdfiumNative.FPDFAnnot_GetInkListPath(annot, path, pointer, points);
+                if (copied == 0)
+                {
+                    continue;
+                }
+
+                strokes.Add(buffer
+                    .Take((int)copied)
+                    .Select(point => ((double)point.X, (double)point.Y))
+                    .ToArray());
+            }
+        }
+
+        return strokes.Count == 0 ? null : strokes;
+    }
+
     public void Dispose()
     {
         if (Interlocked.Exchange(ref _disposed, 1) != 0)
@@ -583,4 +694,3 @@ public sealed unsafe class PdfiumPage : IDisposable
         }
     }
 }
-

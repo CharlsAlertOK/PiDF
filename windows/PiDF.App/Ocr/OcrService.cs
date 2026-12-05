@@ -98,6 +98,20 @@ public static class OcrService
     }
 
     /// <summary>
+    /// Detecta el idioma probando los que haya instalados con una imagen de la página. Solo
+    /// funciona con el motor propio; con el de Windows se usa el idioma del sistema.
+    /// </summary>
+    public static string? DetectLanguage(byte[] bgra, int width, int height)
+    {
+        if (OwnEngineProblem.Value is not null)
+        {
+            return null;
+        }
+
+        return TesseractOcrEngine.DetectLanguage(bgra, width, height);
+    }
+
+    /// <summary>
     /// Elige el motor de Windows: el idioma pedido, si no el del sistema, y si no el primero
     /// instalado. Devuelve null cuando no hay ningún paquete de idioma de OCR.
     /// </summary>

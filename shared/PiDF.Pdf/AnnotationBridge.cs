@@ -80,9 +80,84 @@ public static class AnnotationBridge
         return escritas;
     }
 
-    /// <summary>#RRGGBB (o #AARRGGBB) a sus tres componentes.</summary>
-    public static (byte Rojo, byte Verde, byte Azul) DescomponerColor(string color)
+    /// <summary>
+    /// Lee todas las anotaciones del documento como anotaciones del modelo. Cada trazo de una
+    /// firma se devuelve como una anotación de tinta independiente, que es como viaja en XFDF.
+    /// </summary>
+    public static IReadOnlyList<Annotation> Read(PdfiumDocument document)
     {
+        ArgumentNullException.ThrowIfNull(document);
+
+        var result = new List<Annotation>();
+
+        for (var index = 0; index < document.PageCount; index++)
+        {
+            using var pagina = document.LoadPage(index);
+
+            foreach (var data in pagina.ReadAnnotations())
+            {
+                var kind = Annotation.KindFromXfdf(data.Subtype);
+                if (kind is not { } annotationKind)
+                {
+                    continue;
+                }
+
+                var color = $"#{data.Red:X2}{data.Green:X2}{data.Blue:X2}";
+                var opacity = data.Alpha / 255.0;
+
+                if (data.Ink is { Count: > 0 } strokes)
+                {
+                    foreach (var stroke in strokes)
+                    {
+                        if (stroke.Count < 2)
+                        {
+                            continue;
+                        }
+
+                        result.Add(new Annotation
+                        {
+                            Page = index,
+                            Kind = AnnotationKind.Ink,
+                            Rect = BoundsOf(stroke),
+                            Points = stroke.Select(point => new AnnotationPoint(point.X, point.Y)).ToArray(),
+                            Color = color,
+                            Opacity = opacity,
+                            Contents = data.Contents,
+                            Author = data.Author,
+                        });
+                    }
+
+                    continue;
+                }
+
+                result.Add(new Annotation
+                {
+                    Page = index,
+                    Kind = annotationKind,
+                    Rect = new AnnotationRect(data.Left, data.Bottom, data.Right, data.Top),
+                    Color = color,
+                    Opacity = opacity,
+                    Contents = data.Contents,
+                    Author = data.Author,
+                });
+            }
+        }
+
+        return result;
+    }
+
+    private static AnnotationRect BoundsOf(IReadOnlyList<(double X, double Y)> points)
+    {
+        var left = points.Min(point => point.X);
+        var right = points.Max(point => point.X);
+        var bottom = points.Min(point => point.Y);
+        var top = points.Max(point => point.Y);
+
+        return new AnnotationRect(left, bottom, Math.Max(right, left + 1), Math.Max(top, bottom + 1));
+    }
+
+    /// <summary>#RRGGBB (o #AARRGGBB) a sus tres componentes.</summary>
+    public static (byte Rojo, byte Verde, byte Azul) DescomponerColor(string color)    {
         var limpio = (color ?? string.Empty).Trim().TrimStart('#');
 
         if (limpio.Length == 8)

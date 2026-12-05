@@ -76,6 +76,53 @@ public sealed class TesseractOcrEngine : IOcrEngine
         }
     }
 
+    /// <summary>
+    /// Prueba los idiomas indicados (o todos los instalados) con la misma imagen y devuelve el
+    /// que reconoce con más confianza. Sirve para no obligar al usuario a elegir idioma.
+    /// </summary>
+    /// <returns>Código del mejor idioma, o <c>null</c> si no hay datos o no se reconoce nada.</returns>
+    public static string? DetectLanguage(
+        byte[] bgra,
+        int width,
+        int height,
+        IReadOnlyList<string>? candidates = null,
+        string? dataPath = null)
+    {
+        var available = candidates is { Count: > 0 } ? candidates : Languages(dataPath);
+        if (available.Count == 0)
+        {
+            return null;
+        }
+
+        string? best = null;
+        var bestScore = 0.0;
+
+        foreach (var language in available)
+        {
+            try
+            {
+                using var engine = new TesseractOcrEngine(language, dataPath);
+                var result = engine.Recognize(bgra, width, height);
+
+                var score = result.Words.Count == 0
+                    ? 0
+                    : result.Words.Average(word => word.Confidence) * Math.Min(1.0, result.Words.Count / 10.0);
+
+                if (score > bestScore)
+                {
+                    bestScore = score;
+                    best = language;
+                }
+            }
+            catch (Exception exception) when (exception is InvalidOperationException or IOException)
+            {
+                // Un idioma roto no debe impedir probar los demás.
+            }
+        }
+
+        return best;
+    }
+
     /// <summary>Reconoce el texto y devuelve también cada palabra con su caja.</summary>
     public OcrResult Recognize(byte[] bgra, int width, int height, CancellationToken cancellationToken = default)
     {

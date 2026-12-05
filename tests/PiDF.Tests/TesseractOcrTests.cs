@@ -96,6 +96,24 @@ public sealed class TesseractOcrTests
         Assert.InRange(first.Confidence, 0, 1);
     }
 
+    [Fact]
+    public void DetectsSomeInstalledLanguage()
+    {
+        if (!TesseractOcrEngine.IsAvailable())
+        {
+            return;
+        }
+
+        const int width = 900;
+        const int height = 180;
+        var pixels = DrawText("Factura de la luz", width, height);
+
+        var detected = TesseractOcrEngine.DetectLanguage(pixels, width, height);
+
+        Assert.NotNull(detected);
+        Assert.Contains(detected, TesseractOcrEngine.Languages());
+    }
+
     /// <summary>Dibuja texto negro sobre blanco y lo devuelve en BGRA, como lo entrega PDFium.</summary>
     private static byte[] DrawText(string text, int width, int height)
     {

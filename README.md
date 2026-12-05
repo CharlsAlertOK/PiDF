@@ -8,13 +8,13 @@
 
 ## En qué punto está
 
-El desarrollo va por **E9 de E10**. Hoy hay **47 de 66 funciones hechas en Windows** y **21 en Android**; el detalle función a función está en el [catálogo por plataforma](docs/funciones.md).
+El desarrollo va por **E9 de E10**. Hoy hay **48 de 66 funciones hechas en Windows** y **21 en Android**; el detalle función a función está en el [catálogo por plataforma](docs/funciones.md).
 
 | | Windows | Android |
 |---|---|---|
-| Hechas | **47** | **21** |
+| Hechas | **48** | **21** |
 | En curso | 3 | 3 |
-| Pendientes | 16 | 32 (10 no aplican) |
+| Pendientes | 15 | 32 (10 no aplican) |
 | Pruebas automáticas | **112**, en verde en cada push | — |
 
 ### Hoja de ruta por módulos
@@ -29,7 +29,7 @@ El desarrollo va por **E9 de E10**. Hoy hay **47 de 66 funciones hechas en Windo
 | Editar texto e imágenes (3) | 3 ⬜ | 3 ⬜ |
 | Formularios (4) | 2 ✅ · 2 ⬜ | 3 ⬜ · 1 ➖ |
 | Organizar páginas (5) | 5 ✅ | 3 ✅ · 2 ⬜ |
-| OCR (3) | 2 ✅ · 1 ⬜ | 3 ⬜ |
+| OCR (3) | 3 ✅ | 3 ⬜ |
 | Seguridad (3) | 3 ⬜ | 3 ⬜ |
 | Redacción real (2) | 2 ✅ | 2 ⬜ |
 | Comprimir y optimizar (2) | 1 ✅ · 1 ⬜ | 2 ⬜ |
@@ -44,7 +44,7 @@ El detalle función a función, con la columna de iOS para cuando toque, está e
 **Lo que ya funciona en Windows:**
 
 - **Visor** con teselas, zoom, miniaturas, ajuste de ancho, PDFs con contraseña, selección de texto, copiar y buscar en todo el documento.
-- **Anotar**: resaltar, subrayar, tachar, recuadro, nota con autor y fecha, flecha, lápiz, sello de firma y **firma dibujada** con el ratón (se puede recordar para reutilizarla). Se guardan como anotaciones reales del PDF.
+- **Anotar**: resaltar, subrayar, tachar, recuadro, nota con autor y fecha, flecha, lápiz, sello de firma y **firma dibujada** con el ratón (se puede recordar para reutilizarla). Se guardan como anotaciones reales del PDF y se pueden **exportar e importar en XFDF**.
 - **Organizar**: girar, mover, eliminar, extraer, unir, dividir, **insertar** un PDF en medio de otro, **marcas de agua** y **numeración** de páginas.
 - **Etiquetas 4×6**: detección automática en la hoja, recorte vectorial, recorte manual y **lote**; impresión a tamaño exacto o envío a la nube.
 - **Impresión** con selección de impresora, papel exacto y rotación automática.
@@ -175,7 +175,7 @@ pidf printers
 |---|---|---|
 | **E0** | Fundación: solución, CI, interop PDFium, lienzo por teselas | Hecho |
 | **E1** | Visor: búsqueda, miniaturas, selección de texto | Hecho (falta panel de propiedades) |
-| **E2** | Anotar y comentar, XFDF | Anotar hecho; XFDF pendiente |
+| **E2** | Anotar y comentar, XFDF | Hecho |
 | **E3** | Organizar páginas, unir, dividir, insertar, marcas de agua y numeración | Hecho |
 | **E4** | Editar texto, imágenes y enlaces | Pendiente: necesita el reescritor de contenido |
 | **E5** | Firmas dibujada y con certificado (PAdES) | Dibujada hecha; certificado, pendiente |

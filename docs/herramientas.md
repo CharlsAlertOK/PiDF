@@ -34,6 +34,8 @@ copiar, buscar o guardar.
 - Si faltan esos datos, usa el **OCR de Windows** como respaldo, así que la función no se
   queda sin motor.
 - Reconoce en el idioma del sistema si está instalado; si no, en español y luego en inglés.
+- **Detecta el idioma solo** cuando se lo pides: prueba los idiomas instalados con la primera
+  página y se queda con el que reconoce con más confianza.
 
 Después de reconocer, ofrece **añadir una capa de texto invisible** al PDF: cada palabra
 reconocida se escribe encima, sin pintar, ajustada a su caja. El documento se puede buscar y
@@ -151,6 +153,18 @@ el tamaño y la opacidad que pidas.
 
 La firma se guarda como anotación, así que cualquier lector la ve. No es una firma
 criptográfica: para eso hace falta un certificado, que está en el módulo 3 del catálogo.
+
+## Anotaciones en XFDF
+
+**Herramientas ▾ → Exportar anotaciones (XFDF)…** guarda todos los comentarios del documento
+en un archivo `.xfdf`, que es el formato que intercambian Adobe Acrobat, Foxit y otros lectores.
+
+- Se exportan el tipo, la posición, el color, la opacidad, el autor y el texto de cada
+  anotación, y los trazos de la firma dibujada (cada trazo como una anotación de tinta).
+- **Importar anotaciones (XFDF)…** hace lo contrario: las escribe en el documento actual. Las
+  que apuntan a páginas que no existen se descartan y se avisa.
+- Así se puede revisar un PDF en otro equipo, mandar los comentarios aparte o recuperar una
+  revisión que se perdió.
 
 ## Redactar
 

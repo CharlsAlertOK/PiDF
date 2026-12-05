@@ -53,7 +53,7 @@ interfaz, archivos, notificaciones y el binario de PDFium.
 | Notas y comentarios con autor y fecha | igual | **Hecho** (pide el texto y guarda autor y fecha) | En curso (nota simple, sin autor) | Planificado |
 | Lápiz, rectángulo, flecha, texto, sello | igual | **Hecho** (lápiz y flecha) | Hecho (lápiz, recuadro, flecha) | Planificado |
 | Guardar como anotaciones reales del PDF | `FPDFPage_CreateAnnot` | **Hecho** (probado) | Hecho | Planificado |
-| Importar / exportar XFDF | `PiDF.Annotations` | **Hecho** (7 pruebas) | Planificado | Planificado |
+| Importar / exportar XFDF | `PiDF.Annotations` | **Hecho** (lee las anotaciones del PDF y las devuelve al documento) | Planificado | Planificado |
 
 ### Módulo 3 · Firmar (E5)
 
@@ -104,7 +104,7 @@ interfaz, archivos, notificaciones y el binario de PDFium.
 |---|---|---|---|---|
 | Reconocer texto en un PDF escaneado | `PiDF.Ocr` + `PiDF.Ocr.Tesseract` | **Hecho** (motor propio) | Planificado | Planificado |
 | Añadir capa de texto invisible y buscable | igual | **Hecho** | Planificado | Planificado |
-| Detectar el idioma | igual | Planificado | Planificado | Planificado |
+| Detectar el idioma | igual | **Hecho** (prueba los instalados y elige el de más confianza) | Planificado | Planificado |
 
 > El motor es **Tesseract 5** (Apache-2.0 con Leptonica, BSD-2-Clause): viaja con la
 > aplicación, no depende de los paquetes de idioma de Windows y funciona sin internet. Los

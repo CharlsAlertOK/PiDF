@@ -192,6 +192,9 @@
                 <MenuItem Header="Rellenar formulario…" Command="{Binding FillFormFieldsCommand}" />
                 <MenuItem Header="Comparar con otra versión…" Command="{Binding CompareWithCommand}" />
                 <Separator />
+                <MenuItem Header="Exportar anotaciones (XFDF)…" Command="{Binding ExportAnnotationsCommand}" />
+                <MenuItem Header="Importar anotaciones (XFDF)…" Command="{Binding ImportAnnotationsCommand}" />
+                <Separator />
                 <MenuItem Header="Guardar página como PNG…" Command="{Binding ExportPageToPngCommand}" />
                 <MenuItem Header="Guardar texto de la página…" Command="{Binding ExportPageTextCommand}" />
                 <MenuItem Header="Copiar texto seleccionado" Command="{Binding CopySelectionCommand}" />
