@@ -238,17 +238,6 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         }
     }
 
-    /// <summary>Abre el menú de herramientas justo debajo del botón que lo pidió.</summary>
-    private void OnToolsClick(object sender, RoutedEventArgs e)
-    {
-        if (sender is Button { ContextMenu: { } menu } button)
-        {
-            menu.PlacementTarget = button;
-            menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
-            menu.IsOpen = true;
-        }
-    }
-
     private async void OnPageInkRequested(object? sender, PageInkEventArgs e)
     {
         var tipo = ViewModel.CurrentAnnotationKind;

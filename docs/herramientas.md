@@ -1,25 +1,27 @@
 # OCR, comprimir, formularios y otras herramientas
 
-El editor de Windows tiene tres zonas fijas:
+El editor de Windows se organiza en pestañas, como un navegador: arriba lo que vale en cualquier
+momento y debajo las herramientas de la pestaña abierta. Nunca hay un menú escondido con todo
+mezclado.
 
-- **Barra de acciones** (arriba): abrir, guardar e imprimir a la izquierda; buscar y zoom a la
-  derecha. Todo lo demás está en **Herramientas ▾**, un menú con el resto agrupado por temas.
-- **Columna de herramientas** (izquierda, solo iconos): recortar zona, redactar, marca de agua,
-  numerar páginas, resaltar, subrayar, tachar, recuadro, nota, flecha, lápiz, firmar, firma
-  dibujada y miniaturas. Cada icono tiene su tooltip; los de anotar se quedan marcados mientras
-  están activos.
+- **Barra superior** (siempre visible, con fondo opaco): abrir, guardar, guardar como e imprimir a
+  la izquierda; buscar y zoom a la derecha.
+- **Pestañas**: **Ver** (la que se abre por defecto), **Editar**, **Comentar**, **Página**,
+  **Proteger**, **Convertir** y **Nube**. Cada una descubre debajo su barra de iconos grandes con
+  la etiqueta debajo, y los que se quedan activos (anotar, recortar, redactar) se marcan en color
+  de acento.
 - **Barra de estado** (abajo): página anterior/siguiente, número de página y el mensaje de
   estado.
 
-| Dónde | Qué hay |
+| Pestaña | Qué hay |
 |---|---|
-| **Herramientas ▾ → combinar** | Unir con otros PDF, Insertar otro PDF aquí, Dividir en páginas |
-| **Herramientas ▾ → convertir** | Comprimir, Imágenes a PDF, Guardar como |
-| **Herramientas ▾ → marcar** | Marca de agua, Numerar páginas, Firma dibujada, Aplanar formulario |
-| **Herramientas ▾ → reconocer** | OCR, Rellenar formulario |
-| **Herramientas ▾ → revisar** | Comparar con otra versión |
-| **Herramientas ▾ → exportar** | Guardar página como PNG, Guardar texto, Copiar texto |
-| **Herramientas ▾ → servicios** | Nube (impresión remota), Etiquetas 4×6 |
+| **Ver** | Buscar, miniaturas, ajustar al ancho, página anterior/siguiente, propiedades |
+| **Editar** | Imagen, marca de agua, numerar páginas, campo de formulario, firma dibujada, aplanar, insertar PDF |
+| **Comentar** | Resaltar, subrayar, tachar, recuadro, nota, flecha, lápiz, firmar, exportar e importar XFDF |
+| **Página** | Recortar zona, girar a izquierda y derecha, subir, bajar, eliminar, extraer, dividir, unir |
+| **Proteger** | Contraseña (AES-256 con permisos), redactar |
+| **Convertir** | Comprimir, imágenes a PDF, OCR, guardar como PNG, guardar texto, comparar |
+| **Nube** | Impresión remota, etiquetas 4×6 |
 
 ## Reconocer texto (OCR)
 
@@ -191,7 +193,7 @@ El icono **Campo de formulario** (la ficha) sirve para añadir campos a un PDF q
 
 ## Propiedades del documento
 
-**Herramientas ▾ → Propiedades del documento…** muestra:
+**Pestaña Ver → Propiedades** muestra:
 
 - páginas, página actual y tamaño en puntos y milímetros, con la rotación;
 - cuántas anotaciones y objetos de contenido tiene la página que estás viendo;
@@ -201,7 +203,7 @@ El icono **Campo de formulario** (la ficha) sirve para añadir campos a un PDF q
 
 ## Anotaciones en XFDF
 
-**Herramientas ▾ → Exportar anotaciones (XFDF)…** guarda todos los comentarios del documento
+**Pestaña Comentar → Exportar XFDF** guarda todos los comentarios del documento
 en un archivo `.xfdf`, que es el formato que intercambian Adobe Acrobat, Foxit y otros lectores.
 
 - Se exportan el tipo, la posición, el color, la opacidad, el autor y el texto de cada

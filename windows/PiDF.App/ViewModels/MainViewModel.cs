@@ -73,6 +73,67 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     private bool _isFieldMode;
 
+    /// <summary>Sección abierta en la ventana.</summary>
+    [ObservableProperty]
+    private AppSection _activeSection = AppSection.View;
+
+    public bool IsViewSection => ActiveSection == AppSection.View;
+
+    public bool IsEditSection => ActiveSection == AppSection.Edit;
+
+    public bool IsCommentSection => ActiveSection == AppSection.Comment;
+
+    public bool IsPageSection => ActiveSection == AppSection.Page;
+
+    public bool IsProtectSection => ActiveSection == AppSection.Protect;
+
+    public bool IsConvertSection => ActiveSection == AppSection.Convert;
+
+    public bool IsCloudSection => ActiveSection == AppSection.Cloud;
+
+    partial void OnActiveSectionChanged(AppSection value)
+    {
+        OnPropertyChanged(nameof(IsViewSection));
+        OnPropertyChanged(nameof(IsEditSection));
+        OnPropertyChanged(nameof(IsCommentSection));
+        OnPropertyChanged(nameof(IsPageSection));
+        OnPropertyChanged(nameof(IsProtectSection));
+        OnPropertyChanged(nameof(IsConvertSection));
+        OnPropertyChanged(nameof(IsCloudSection));
+
+        // Al cambiar de pestaña se apaga la herramienta que ya no se ve, para no dejar el
+        // cursor en un modo invisible. Lo marcado (la zona de recorte, por ejemplo) se conserva.
+        if (value != AppSection.Page)
+        {
+            IsSelectionMode = false;
+        }
+
+        if (value != AppSection.Edit)
+        {
+            IsFieldMode = false;
+        }
+
+        if (value != AppSection.Protect)
+        {
+            IsRedactionMode = false;
+        }
+
+        if (value != AppSection.Comment)
+        {
+            ClearAnnotationTool();
+        }
+    }
+
+    /// <summary>Cambia de sección; lo llaman las pestañas de la ventana.</summary>
+    [RelayCommand]
+    private void SetSection(string? section)
+    {
+        if (!string.IsNullOrWhiteSpace(section) && Enum.TryParse<AppSection>(section, out var parsed))
+        {
+            ActiveSection = parsed;
+        }
+    }
+
     /// <summary>Zona marcada para crear un campo, pendiente de confirmar.</summary>
     [ObservableProperty]
     private CropSelection? _pendingField;
@@ -2540,3 +2601,31 @@ public sealed class PdfPageItem(PdfDocumentSession session, int index)
 
 /// <summary>Zona seleccionada sobre una página, pendiente de imprimir o guardar.</summary>
 public sealed record CropSelection(int PageIndex, PdfRect Rect);
+
+/// <summary>
+/// Secciones de la ventana. Cada una agrupa sus herramientas en la barra de debajo, como las
+/// pestañas de un editor: primero se lee, y cuando hace falta se pasa a editar.
+/// </summary>
+public enum AppSection
+{
+    /// <summary>Leer: lo que se usa el 90 % del tiempo.</summary>
+    View,
+
+    /// <summary>Editar el contenido: imágenes, agua, numeración, campos, firma.</summary>
+    Edit,
+
+    /// <summary>Comentar: resaltados, notas y trazos.</summary>
+    Comment,
+
+    /// <summary>Páginas: girar, mover, recortar.</summary>
+    Page,
+
+    /// <summary>Proteger: contraseña y redacción.</summary>
+    Protect,
+
+    /// <summary>Convertir: comprimir, OCR, exportar.</summary>
+    Convert,
+
+    /// <summary>Nube: impresión remota y etiquetas.</summary>
+    Cloud,
+}

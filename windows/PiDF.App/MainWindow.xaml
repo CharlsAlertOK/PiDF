@@ -34,7 +34,7 @@
   </ui:FluentWindow.InputBindings>
 
   <ui:FluentWindow.Resources>
-    <!-- Botón de la barra de acciones: icono + texto, sin caja hasta pasar el ratón -->
+    <!-- Botón de la barra global: icono + texto, sin caja hasta pasar el ratón -->
     <Style x:Key="ActionButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
       <Setter Property="Margin" Value="0,0,4,0" />
       <Setter Property="Padding" Value="10,7" />
@@ -42,17 +42,56 @@
       <Setter Property="BorderThickness" Value="0" />
     </Style>
 
-    <!-- Herramienta de la columna lateral: cuadrado, solo icono, se marca al activarse -->
-    <Style x:Key="ToolButton" TargetType="Button">
-      <Setter Property="Width" Value="38" />
-      <Setter Property="Height" Value="38" />
-      <Setter Property="Margin" Value="0,1" />
-      <Setter Property="HorizontalAlignment" Value="Center" />
+    <!-- Pestaña de sección: texto con subrayado en la activa -->
+    <Style x:Key="SectionTab" TargetType="RadioButton">
+      <Setter Property="Margin" Value="0" />
+      <Setter Property="Padding" Value="14,9" />
+      <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="RadioButton">
+            <Border x:Name="Fondo"
+                    Padding="{TemplateBinding Padding}"
+                    Background="Transparent"
+                    CornerRadius="6,6,0,0">
+              <StackPanel>
+                <ContentPresenter HorizontalAlignment="Center" />
+                <Border x:Name="Linea"
+                        Height="2"
+                        Margin="0,7,0,0"
+                        Background="Transparent"
+                        CornerRadius="1" />
+              </StackPanel>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="Fondo" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+                <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+              </Trigger>
+              <Trigger Property="IsChecked" Value="True">
+                <Setter TargetName="Linea" Property="Background" Value="{DynamicResource AccentFillColorDefaultBrush}" />
+                <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+                <Setter Property="FontWeight" Value="SemiBold" />
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
+    <!-- Botón grande de la barra contextual: icono encima y etiqueta debajo -->
+    <Style x:Key="RibbonButton" TargetType="Button">
+      <Setter Property="Width" Value="86" />
+      <Setter Property="Height" Value="64" />
+      <Setter Property="Margin" Value="0,0,4,0" />
+      <Setter Property="Padding" Value="4" />
       <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="Button">
             <Border x:Name="Fondo"
+                    Padding="{TemplateBinding Padding}"
                     Background="Transparent"
                     CornerRadius="8">
               <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
@@ -64,22 +103,26 @@
               <Trigger Property="IsPressed" Value="True">
                 <Setter TargetName="Fondo" Property="Background" Value="{DynamicResource SubtleFillColorTertiaryBrush}" />
               </Trigger>
+              <Trigger Property="IsEnabled" Value="False">
+                <Setter Property="Foreground" Value="{DynamicResource TextFillColorDisabledBrush}" />
+              </Trigger>
             </ControlTemplate.Triggers>
           </ControlTemplate>
         </Setter.Value>
       </Setter>
     </Style>
 
-    <Style x:Key="ToolToggle" TargetType="ToggleButton">
-      <Setter Property="Width" Value="38" />
-      <Setter Property="Height" Value="38" />
-      <Setter Property="Margin" Value="0,1" />
-      <Setter Property="HorizontalAlignment" Value="Center" />
+    <Style x:Key="RibbonToggle" TargetType="ToggleButton">
+      <Setter Property="Width" Value="86" />
+      <Setter Property="Height" Value="64" />
+      <Setter Property="Margin" Value="0,0,4,0" />
+      <Setter Property="Padding" Value="4" />
       <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="ToggleButton">
             <Border x:Name="Fondo"
+                    Padding="{TemplateBinding Padding}"
                     Background="Transparent"
                     CornerRadius="8">
               <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
@@ -92,10 +135,38 @@
                 <Setter TargetName="Fondo" Property="Background" Value="{DynamicResource AccentFillColorDefaultBrush}" />
                 <Setter Property="Foreground" Value="{DynamicResource TextOnAccentFillColorPrimaryBrush}" />
               </Trigger>
+              <Trigger Property="IsEnabled" Value="False">
+                <Setter Property="Foreground" Value="{DynamicResource TextFillColorDisabledBrush}" />
+              </Trigger>
             </ControlTemplate.Triggers>
           </ControlTemplate>
         </Setter.Value>
       </Setter>
+    </Style>
+
+    <!-- Texto de los botones grandes -->
+    <Style x:Key="RibbonLabel" TargetType="TextBlock">
+      <Setter Property="Margin" Value="0,6,0,0" />
+      <Setter Property="HorizontalAlignment" Value="Center" />
+      <Setter Property="FontSize" Value="11" />
+      <Setter Property="MaxHeight" Value="28" />
+      <Setter Property="TextAlignment" Value="Center" />
+      <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+
+    <!-- Separador vertical entre grupos de la barra -->
+    <Style x:Key="RibbonSeparator" TargetType="Border">
+      <Setter Property="Width" Value="1" />
+      <Setter Property="Margin" Value="8,6" />
+      <Setter Property="Background" Value="{DynamicResource CardStrokeColorDefaultBrush}" />
+    </Style>
+
+    <!-- Título pequeño de grupo, encima de los botones cuando hay sitio -->
+    <Style x:Key="GroupTitle" TargetType="TextBlock">
+      <Setter Property="Margin" Value="2,0,0,2" />
+      <Setter Property="FontSize" Value="10" />
+      <Setter Property="Foreground" Value="{DynamicResource TextFillColorTertiaryBrush}" />
     </Style>
 
     <Style x:Key="CompactText" TargetType="TextBox">
@@ -119,6 +190,8 @@
       <RowDefinition Height="Auto" />
       <RowDefinition Height="Auto" />
       <RowDefinition Height="Auto" />
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="Auto" />
       <RowDefinition Height="*" />
       <RowDefinition Height="Auto" />
     </Grid.RowDefinitions>
@@ -128,14 +201,13 @@
                  ShowMinimize="True"
                  ShowMaximize="True" />
 
-    <!-- Barra de acciones -->
+    <!-- Barra global: lo que vale en cualquier sección, con fondo opaco -->
     <Border Grid.Row="1"
             Padding="10,6"
-            Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
+            Background="{DynamicResource SolidBackgroundFillColorBaseBrush}"
             BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
             BorderThickness="0,0,0,1">
       <DockPanel LastChildFill="False">
-        <!-- Acciones principales -->
         <StackPanel DockPanel.Dock="Left" Orientation="Horizontal">
           <Button Style="{StaticResource ActionButton}"
                   Command="{Binding OpenCommand}"
@@ -156,6 +228,17 @@
           </Button>
 
           <Button Style="{StaticResource ActionButton}"
+                  Command="{Binding SaveAsCommand}"
+                  AutomationProperties.Name="Guardar como" ToolTip="Guardar una copia con otro nombre">
+            <StackPanel Orientation="Horizontal">
+              <ui:SymbolIcon Symbol="SaveCopy24" FontSize="18" />
+              <TextBlock Margin="7,0,0,0" VerticalAlignment="Center" Text="Guardar como" />
+            </StackPanel>
+          </Button>
+
+          <Border Width="1" Height="22" Margin="8,0" Background="{DynamicResource CardStrokeColorDefaultBrush}" />
+
+          <Button Style="{StaticResource ActionButton}"
                   Command="{Binding RequestPrintCommand}"
                   AutomationProperties.Name="Imprimir" ToolTip="Imprimir (Ctrl+P)">
             <StackPanel Orientation="Horizontal">
@@ -163,65 +246,8 @@
               <TextBlock Margin="7,0,0,0" VerticalAlignment="Center" Text="Imprimir" />
             </StackPanel>
           </Button>
-
-          <Border Width="1"
-                  Height="22"
-                  Margin="8,0"
-                  Background="{DynamicResource CardStrokeColorDefaultBrush}" />
-
-          <Button x:Name="ToolsButton"
-                  Style="{StaticResource ActionButton}"
-                  Click="OnToolsClick"
-                  AutomationProperties.Name="Herramientas" ToolTip="Todo lo demás: combinar, convertir, reconocer, nube…">
-            <Button.ContextMenu>
-              <ContextMenu>
-                <MenuItem Header="Unir con otros PDF…" Command="{Binding MergeDocumentsCommand}" />
-                <MenuItem Header="Insertar otro PDF aquí…" Command="{Binding InsertPagesCommand}" />
-                <MenuItem Header="Dividir en páginas…" Command="{Binding SplitDocumentCommand}" />
-                <Separator />
-                <MenuItem Header="Comprimir…" Command="{Binding CompressDocumentCommand}" />
-                <MenuItem Header="Imágenes a PDF…" Command="{Binding ImagesToPdfCommand}" />
-                <MenuItem Header="Insertar imagen en la página…" Command="{Binding InsertImageCommand}" />
-                <MenuItem Header="Guardar como…" Command="{Binding SaveAsCommand}" />
-                <Separator />
-                <MenuItem Header="Crear campo de formulario…" Command="{Binding CreateFieldCommand}" />
-                <MenuItem Header="Proteger con contraseña (AES-256)…" Command="{Binding ProtectDocumentCommand}" />
-                <Separator />
-                <MenuItem Header="Marca de agua…" Command="{Binding AddWatermarkCommand}" />
-                <MenuItem Header="Numerar páginas…" Command="{Binding AddPageNumbersCommand}" />
-                <MenuItem Header="Firma dibujada…" Command="{Binding SignWithDrawingCommand}" />
-                <MenuItem Header="Aplanar formulario" Command="{Binding FlattenFormCommand}" />
-                <Separator />
-                <MenuItem Header="Reconocer texto (OCR)…" Command="{Binding RecognizeTextCommand}" />
-                <MenuItem Header="Rellenar formulario…" Command="{Binding FillFormFieldsCommand}" />
-                <MenuItem Header="Comparar con otra versión…" Command="{Binding CompareWithCommand}" />
-                <Separator />
-                <MenuItem Header="Exportar anotaciones (XFDF)…" Command="{Binding ExportAnnotationsCommand}" />
-                <MenuItem Header="Importar anotaciones (XFDF)…" Command="{Binding ImportAnnotationsCommand}" />
-                <Separator />
-                <MenuItem Header="Propiedades del documento…" Command="{Binding ShowPropertiesCommand}" />
-                <Separator />
-                <MenuItem Header="Guardar página como PNG…" Command="{Binding ExportPageToPngCommand}" />
-                <MenuItem Header="Guardar texto de la página…" Command="{Binding ExportPageTextCommand}" />
-                <MenuItem Header="Copiar texto seleccionado" Command="{Binding CopySelectionCommand}" />
-                <Separator />
-                <MenuItem Header="Girar la página a la izquierda" Command="{Binding RotateLeftCommand}" />
-                <MenuItem Header="Girar la página a la derecha" Command="{Binding RotateRightCommand}" />
-                <MenuItem Header="Eliminar esta página" Command="{Binding DeletePageCommand}" />
-                <Separator />
-                <MenuItem Header="Nube: impresión remota…" Command="{Binding RequestCloudCommand}" />
-                <MenuItem Header="Etiquetas 4×6…" Command="{Binding RequestLabelsCommand}" />
-              </ContextMenu>
-            </Button.ContextMenu>
-            <StackPanel Orientation="Horizontal">
-              <ui:SymbolIcon Symbol="Wrench24" FontSize="18" />
-              <TextBlock Margin="7,0,0,0" VerticalAlignment="Center" Text="Herramientas" />
-              <ui:SymbolIcon Margin="4,0,0,0" Symbol="ChevronDown24" FontSize="12" />
-            </StackPanel>
-          </Button>
         </StackPanel>
 
-        <!-- Zoom y búsqueda, a la derecha -->
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
           <Button Style="{StaticResource ActionButton}"
                   Command="{Binding OpenSearchCommand}"
@@ -229,10 +255,7 @@
             <ui:SymbolIcon Symbol="Search24" FontSize="18" />
           </Button>
 
-          <Border Width="1"
-                  Height="22"
-                  Margin="6,0"
-                  Background="{DynamicResource CardStrokeColorDefaultBrush}" />
+          <Border Width="1" Height="22" Margin="6,0" Background="{DynamicResource CardStrokeColorDefaultBrush}" />
 
           <Button Style="{StaticResource ActionButton}"
                   Command="{Binding ZoomOutCommand}"
@@ -259,11 +282,508 @@
       </DockPanel>
     </Border>
 
-    <!-- Buscador -->
+    <!-- Pestañas de sección -->
     <Border Grid.Row="2"
+            Padding="10,4,10,0"
+            Background="{DynamicResource SolidBackgroundFillColorBaseBrush}"
+            BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+            BorderThickness="0,0,0,1">
+      <StackPanel Orientation="Horizontal">
+        <RadioButton Style="{StaticResource SectionTab}"
+                     Command="{Binding SetSectionCommand}"
+                     CommandParameter="View"
+                     IsChecked="{Binding IsViewSection, Mode=OneWay}"
+                     AutomationProperties.Name="Ver">
+          <StackPanel Orientation="Horizontal">
+            <ui:SymbolIcon Symbol="BookOpen24" FontSize="16" />
+            <TextBlock Margin="7,0,0,0" VerticalAlignment="Center" Text="Ver" />
+          </StackPanel>
+        </RadioButton>
+
+        <RadioButton Style="{StaticResource SectionTab}"
+                     Command="{Binding SetSectionCommand}"
+                     CommandParameter="Edit"
+                     IsChecked="{Binding IsEditSection, Mode=OneWay}"
+                     AutomationProperties.Name="Editar">
+          <StackPanel Orientation="Horizontal">
+            <ui:SymbolIcon Symbol="DocumentEdit24" FontSize="16" />
+            <TextBlock Margin="7,0,0,0" VerticalAlignment="Center" Text="Editar" />
+          </StackPanel>
+        </RadioButton>
+
+        <RadioButton Style="{StaticResource SectionTab}"
+                     Command="{Binding SetSectionCommand}"
+                     CommandParameter="Comment"
+                     IsChecked="{Binding IsCommentSection, Mode=OneWay}"
+                     AutomationProperties.Name="Comentar">
+          <StackPanel Orientation="Horizontal">
+            <ui:SymbolIcon Symbol="CommentText24" FontSize="16" />
+            <TextBlock Margin="7,0,0,0" VerticalAlignment="Center" Text="Comentar" />
+          </StackPanel>
+        </RadioButton>
+
+        <RadioButton Style="{StaticResource SectionTab}"
+                     Command="{Binding SetSectionCommand}"
+                     CommandParameter="Page"
+                     IsChecked="{Binding IsPageSection, Mode=OneWay}"
+                     AutomationProperties.Name="Página">
+          <StackPanel Orientation="Horizontal">
+            <ui:SymbolIcon Symbol="DocumentOnePage24" FontSize="16" />
+            <TextBlock Margin="7,0,0,0" VerticalAlignment="Center" Text="Página" />
+          </StackPanel>
+        </RadioButton>
+
+        <RadioButton Style="{StaticResource SectionTab}"
+                     Command="{Binding SetSectionCommand}"
+                     CommandParameter="Protect"
+                     IsChecked="{Binding IsProtectSection, Mode=OneWay}"
+                     AutomationProperties.Name="Proteger">
+          <StackPanel Orientation="Horizontal">
+            <ui:SymbolIcon Symbol="LockClosed24" FontSize="16" />
+            <TextBlock Margin="7,0,0,0" VerticalAlignment="Center" Text="Proteger" />
+          </StackPanel>
+        </RadioButton>
+
+        <RadioButton Style="{StaticResource SectionTab}"
+                     Command="{Binding SetSectionCommand}"
+                     CommandParameter="Convert"
+                     IsChecked="{Binding IsConvertSection, Mode=OneWay}"
+                     AutomationProperties.Name="Convertir">
+          <StackPanel Orientation="Horizontal">
+            <ui:SymbolIcon Symbol="ArrowRepeatAll24" FontSize="16" />
+            <TextBlock Margin="7,0,0,0" VerticalAlignment="Center" Text="Convertir" />
+          </StackPanel>
+        </RadioButton>
+
+        <RadioButton Style="{StaticResource SectionTab}"
+                     Command="{Binding SetSectionCommand}"
+                     CommandParameter="Cloud"
+                     IsChecked="{Binding IsCloudSection, Mode=OneWay}"
+                     AutomationProperties.Name="Nube">
+          <StackPanel Orientation="Horizontal">
+            <ui:SymbolIcon Symbol="Cloud24" FontSize="16" />
+            <TextBlock Margin="7,0,0,0" VerticalAlignment="Center" Text="Nube" />
+          </StackPanel>
+        </RadioButton>
+      </StackPanel>
+    </Border>
+
+    <!-- Barra contextual: las herramientas de la sección abierta -->
+    <Border Grid.Row="3"
+            Padding="8,6"
+            Background="{DynamicResource SolidBackgroundFillColorSecondaryBrush}"
+            BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+            BorderThickness="0,0,0,1">
+      <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+        <Grid>
+          <!-- Ver: lo de todos los días -->
+          <StackPanel Orientation="Horizontal"
+                      Visibility="{Binding IsViewSection, Converter={StaticResource BoolToVisibility}}">
+            <Button Style="{StaticResource RibbonButton}"
+                    Command="{Binding OpenSearchCommand}"
+                    AutomationProperties.Name="Buscar en el documento" ToolTip="Buscar texto (Ctrl+F)">
+              <StackPanel>
+                <ui:SymbolIcon Symbol="Search24" FontSize="22" HorizontalAlignment="Center" />
+                <TextBlock Style="{StaticResource RibbonLabel}" Text="Buscar" />
+              </StackPanel>
+            </Button>
+            <Button Style="{StaticResource RibbonButton}"
+                    Command="{Binding ToggleThumbnailsCommand}"
+                    AutomationProperties.Name="Miniaturas" ToolTip="Mostrar u ocultar las miniaturas">
+              <StackPanel>
+                <ui:SymbolIcon Symbol="Grid24" FontSize="22" HorizontalAlignment="Center" />
+                <TextBlock Style="{StaticResource RibbonLabel}" Text="Miniaturas" />
+              </StackPanel>
+            </Button>
+            <Button Style="{StaticResource RibbonButton}"
+                    Command="{Binding FitWidthCommand}"
+                    AutomationProperties.Name="Ajustar al ancho" ToolTip="Ajustar el zoom al ancho de la ventana">
+              <StackPanel>
+                <ui:SymbolIcon Symbol="ArrowAutofitWidth24" FontSize="22" HorizontalAlignment="Center" />
+                <TextBlock Style="{StaticResource RibbonLabel}" Text="Ajustar" />
+              </StackPanel>
+            </Button>
+            <Border Style="{StaticResource RibbonSeparator}" />
+            <Button Style="{StaticResource RibbonButton}"
+                    Command="{Binding PreviousPageCommand}"
+                    AutomationProperties.Name="Página anterior" ToolTip="Página anterior (Ctrl+RePág)">
+              <StackPanel>
+                <ui:SymbolIcon Symbol="ChevronLeft24" FontSize="22" HorizontalAlignment="Center" />
+                <TextBlock Style="{StaticResource RibbonLabel}" Text="Anterior" />
+              </StackPanel>
+            </Button>
+            <Button Style="{StaticResource RibbonButton}"
+                    Command="{Binding NextPageCommand}"
+                    AutomationProperties.Name="Página siguiente" ToolTip="Página siguiente (Ctrl+AvPág)">
+              <StackPanel>
+                <ui:SymbolIcon Symbol="ChevronRight24" FontSize="22" HorizontalAlignment="Center" />
+                <TextBlock Style="{StaticResource RibbonLabel}" Text="Siguiente" />
+              </StackPanel>
+            </Button>
+            <Border Style="{StaticResource RibbonSeparator}" />
+            <Button Style="{StaticResource RibbonButton}"
+                    Command="{Binding ShowPropertiesCommand}"
+                    AutomationProperties.Name="Propiedades del documento" ToolTip="Ver los datos del documento">
+              <StackPanel>
+                <ui:SymbolIcon Symbol="Info24" FontSize="22" HorizontalAlignment="Center" />
+                <TextBlock Style="{StaticResource RibbonLabel}" Text="Propiedades" />
+              </StackPanel>
+            </Button>
+          </StackPanel>
+
+          <!-- Editar: contenido de la página -->
+          <StackPanel Orientation="Horizontal"
+                      Visibility="{Binding IsEditSection, Converter={StaticResource BoolToVisibility}}">
+            <Button Style="{StaticResource RibbonButton}"
+                    Command="{Binding InsertImageCommand}"
+                    AutomationProperties.Name="Insertar imagen" ToolTip="Insertar una imagen en la página">
+              <StackPanel>
+                <ui:SymbolIcon Symbol="Image24" FontSize="22" HorizontalAlignment="Center" />
+                <TextBlock Style="{StaticResource RibbonLabel}" Text="Imagen" />
+              </StackPanel>
+            </Button>
+            <Button Style="{StaticResource RibbonButton}"
+                    Command="{Binding AddWatermarkCommand}"
+                    AutomationProperties.Name="Marca de agua" ToolTip="Escribir una marca de agua en las páginas">
+              <StackPanel>
+                <ui:SymbolIcon Symbol="TextFont24" FontSize="22" HorizontalAlignment="Center" />
+                <TextBlock Style="{StaticResource RibbonLabel}" Text="Marca de agua" />
+              </StackPanel>
+            </Button>
+            <Button Style="{StaticResource RibbonButton}"
+                    Command="{Binding AddPageNumbersCommand}"
+                    AutomationProperties.Name="Numerar páginas" ToolTip="Numerar las páginas del documento">
+              <StackPanel>
+                <ui:SymbolIcon Symbol="DocumentPageNumber24" FontSize="22" HorizontalAlignment="Center" />
+                <TextBlock Style="{StaticResource RibbonLabel}" Text="Numerar" />
+              </StackPanel>
+            </Button>
+            <Border Style="{StaticResource RibbonSeparator}" />
+            <ToggleButton Style="{StaticResource RibbonToggle}"
+                          IsChecked="{Binding IsFieldMode}"
+                          AutomationProperties.Name="Campo de formulario" ToolTip="Arrastra una zona para crear un campo">
+              <StackPanel>
+                <ui:SymbolIcon Symbol="Form24" FontSize="22" HorizontalAlignment="Center" />
+                <TextBlock Style="{StaticResource RibbonLabel}" Text="Campo" />
+              </StackPanel>
+            </ToggleButton>
+            <Button Style="{StaticResource RibbonButton}"
+                    Command="{Binding SignWithDrawingCommand}"
+                    AutomationProperties.Name="Firma dibujada" ToolTip="Dibujar la firma con el ratón y estamparla">
+              <StackPanel>
+                <ui:SymbolIcon Symbol="DrawShape24" FontSize="22" HorizontalAlignment="Center" />
+                <TextBlock Style="{StaticResource RibbonLabel}" Text="Firma" />
+              </StackPanel>
+            </Button>
+            <Button Style="{StaticResource RibbonButton}"
+                    Command="{Binding FlattenFormCommand}"
+                    AutomationProperties.Name="Aplanar formulario" ToolTip="Convertir los campos en contenido fijo">
+              <StackPanel>
+                <ui:SymbolIcon Symbol="Layer24" FontSize="22" HorizontalAlignment="Center" />
+                <TextBlock Style="{StaticResource RibbonLabel}" Text="Aplanar" />
+              </StackPanel>
+            </Button>
+            <Button Style="{StaticResource RibbonButton}"
+                    Command="{Binding FillFormFieldsCommand}"
+                    AutomationProperties.Name="Rellenar formulario" ToolTip="Rellenar los campos del formulario">
+              <StackPanel>
+                <ui:SymbolIcon Symbol="FormNew24" FontSize="22" HorizontalAlignment="Center" />
+                <TextBlock Style="{StaticResource RibbonLabel}" Text="Rellenar" />
+              </StackPanel>
+            </Button>
+            <Border Style="{StaticResource RibbonSeparator}" />
+            <Button Style="{StaticResource RibbonButton}"
+                    Command="{Binding InsertPagesCommand}"
+                    AutomationProperties.Name="Insertar otro PDF" ToolTip="Insertar las páginas de otro PDF aquí">
+              <StackPanel>
+                <ui:SymbolIcon Symbol="DocumentAdd24" FontSize="22" HorizontalAlignment="Center" />
+                <TextBlock Style="{StaticResource RibbonLabel}" Text="Insertar PDF" />
+              </StackPanel>
+            </Button>
+          </StackPanel>
+
+          <!-- Comentar: anotaciones y firma estampada -->
+          <StackPanel Orientation="Horizontal"
+                      Visibility="{Binding IsCommentSection, Converter={StaticResource BoolToVisibility}}">
+            <ToggleButton Style="{StaticResource RibbonToggle}"
+                          IsChecked="{Binding IsAnnotationHighlight}"
+                          AutomationProperties.Name="Resaltar" ToolTip="Resaltar un texto">
+              <StackPanel>
+                <ui:SymbolIcon Symbol="Highlight24" FontSize="22" HorizontalAlignment="Center" />
+                <TextBlock Style="{StaticResource RibbonLabel}" Text="Resaltar" />
+              </StackPanel>
+            </ToggleButton>
+            <ToggleButton Style="{StaticResource RibbonToggle}"
+                          IsChecked="{Binding IsAnnotationUnderline}"
+                          AutomationProperties.Name="Subrayar" ToolTip="Subrayar un texto">
+              <StackPanel>
+                <ui:SymbolIcon Symbol="TextUnderline24" FontSize="22" HorizontalAlignment="Center" />
+                <TextBlock Style="{StaticResource RibbonLabel}" Text="Subrayar" />
+              </StackPanel>
+            </ToggleButton>
+            <ToggleButton Style="{StaticResource RibbonToggle}"
+                          IsChecked="{Binding IsAnnotationStrike}"
+                          AutomationProperties.Name="Tachar" ToolTip="Tachar un texto">
+              <StackPanel>
+                <ui:SymbolIcon Symbol="TextStrikethrough24" FontSize="22" HorizontalAlignment="Center" />
+                <TextBlock Style="{StaticResource RibbonLabel}" Text="Tachar" />
+              </StackPanel>
+            </ToggleButton>
+            <Border Style="{StaticResource RibbonSeparator}" />
+            <ToggleButton Style="{StaticResource RibbonToggle}"
+                          IsChecked="{Binding IsAnnotationBox}"
+                          AutomationProperties.Name="Recuadro" ToolTip="Dibujar un recuadro">
+              <StackPanel>
+                <ui:SymbolIcon Symbol="Square24" FontSize="22" HorizontalAlignment="Center" />
+                <TextBlock Style="{StaticResource RibbonLabel}" Text="Recuadro" />
+              </StackPanel>
+            </ToggleButton>
+            <ToggleButton Style="{StaticResource RibbonToggle}"
+                          IsChecked="{Binding IsAnnotationNote}"
+                          AutomationProperties.Name="Nota" ToolTip="Dejar una nota con autor y fecha">
+              <StackPanel>
+                <ui:SymbolIcon Symbol="Note24" FontSize="22" HorizontalAlignment="Center" />
+                <TextBlock Style="{StaticResource RibbonLabel}" Text="Nota" />
+              </StackPanel>
+            </ToggleButton>
+            <ToggleButton Style="{StaticResource RibbonToggle}"
+                          IsChecked="{Binding IsAnnotationArrow}"
+                          AutomationProperties.Name="Flecha" ToolTip="Dibujar una flecha">
+              <StackPanel>
+                <ui:SymbolIcon Symbol="ArrowUpRight24" FontSize="22" HorizontalAlignment="Center" />
+                <TextBlock Style="{StaticResource RibbonLabel}" Text="Flecha" />
+              </StackPanel>
+            </ToggleButton>
+            <ToggleButton Style="{StaticResource RibbonToggle}"
+                          IsChecked="{Binding IsAnnotationInk}"
+                          AutomationProperties.Name="Lápiz" ToolTip="Dibujar a mano alzada">
+              <StackPanel>
+                <ui:SymbolIcon Symbol="Pen24" FontSize="22" HorizontalAlignment="Center" />
+                <TextBlock Style="{StaticResource RibbonLabel}" Text="Lápiz" />
+              </StackPanel>
+            </ToggleButton>
+            <Border Style="{StaticResource RibbonSeparator}" />
+            <Button Style="{StaticResource RibbonButton}"
+                    Command="{Binding StampSignatureCommand}"
+                    AutomationProperties.Name="Firmar" ToolTip="Estampar la firma con usuario y fecha">
+              <StackPanel>
+                <ui:SymbolIcon Symbol="Signature24" FontSize="22" HorizontalAlignment="Center" />
+                <TextBlock Style="{StaticResource RibbonLabel}" Text="Firmar" />
+              </StackPanel>
+            </Button>
+            <Border Style="{StaticResource RibbonSeparator}" />
+            <Button Style="{StaticResource RibbonButton}"
+                    Command="{Binding ExportAnnotationsCommand}"
+                    AutomationProperties.Name="Exportar anotaciones" ToolTip="Guardar las anotaciones en un archivo XFDF">
+              <StackPanel>
+                <ui:SymbolIcon Symbol="ArrowExport24" FontSize="22" HorizontalAlignment="Center" />
+                <TextBlock Style="{StaticResource RibbonLabel}" Text="Exportar XFDF" />
+              </StackPanel>
+            </Button>
+            <Button Style="{StaticResource RibbonButton}"
+                    Command="{Binding ImportAnnotationsCommand}"
+                    AutomationProperties.Name="Importar anotaciones" ToolTip="Traer anotaciones de un archivo XFDF">
+              <StackPanel>
+                <ui:SymbolIcon Symbol="ArrowImport24" FontSize="22" HorizontalAlignment="Center" />
+                <TextBlock Style="{StaticResource RibbonLabel}" Text="Importar XFDF" />
+              </StackPanel>
+            </Button>
+            <Button Style="{StaticResource RibbonButton}"
+                    Command="{Binding CopySelectionCommand}"
+                    AutomationProperties.Name="Copiar texto seleccionado" ToolTip="Copiar al portapapeles el texto que hayas seleccionado">
+              <StackPanel>
+                <ui:SymbolIcon Symbol="ClipboardTextLtr24" FontSize="22" HorizontalAlignment="Center" />
+                <TextBlock Style="{StaticResource RibbonLabel}" Text="Copiar texto" />
+              </StackPanel>
+            </Button>
+          </StackPanel>
+
+          <!-- Página: ordenar y recortar -->
+          <StackPanel Orientation="Horizontal"
+                      Visibility="{Binding IsPageSection, Converter={StaticResource BoolToVisibility}}">
+            <ToggleButton Style="{StaticResource RibbonToggle}"
+                          IsChecked="{Binding IsSelectionMode}"
+                          AutomationProperties.Name="Recortar zona" ToolTip="Arrastra sobre la hoja para marcar la etiqueta o la zona">
+              <StackPanel>
+                <ui:SymbolIcon Symbol="Crop24" FontSize="22" HorizontalAlignment="Center" />
+                <TextBlock Style="{StaticResource RibbonLabel}" Text="Recortar" />
+              </StackPanel>
+            </ToggleButton>
+            <Border Style="{StaticResource RibbonSeparator}" />
+            <Button Style="{StaticResource RibbonButton}"
+                    Command="{Binding RotateLeftCommand}"
+                    AutomationProperties.Name="Girar a la izquierda" ToolTip="Girar la página a la izquierda">
+              <StackPanel>
+                <ui:SymbolIcon Symbol="ArrowRotateCounterclockwise24" FontSize="22" HorizontalAlignment="Center" />
+                <TextBlock Style="{StaticResource RibbonLabel}" Text="Girar izq." />
+              </StackPanel>
+            </Button>
+            <Button Style="{StaticResource RibbonButton}"
+                    Command="{Binding RotateRightCommand}"
+                    AutomationProperties.Name="Girar a la derecha" ToolTip="Girar la página a la derecha">
+              <StackPanel>
+                <ui:SymbolIcon Symbol="ArrowRotateClockwise24" FontSize="22" HorizontalAlignment="Center" />
+                <TextBlock Style="{StaticResource RibbonLabel}" Text="Girar der." />
+              </StackPanel>
+            </Button>
+            <Border Style="{StaticResource RibbonSeparator}" />
+            <Button Style="{StaticResource RibbonButton}"
+                    Command="{Binding MovePageBackCommand}"
+                    AutomationProperties.Name="Mover antes" ToolTip="Mover esta página una posición antes">
+              <StackPanel>
+                <ui:SymbolIcon Symbol="ArrowUp24" FontSize="22" HorizontalAlignment="Center" />
+                <TextBlock Style="{StaticResource RibbonLabel}" Text="Subir" />
+              </StackPanel>
+            </Button>
+            <Button Style="{StaticResource RibbonButton}"
+                    Command="{Binding MovePageForwardCommand}"
+                    AutomationProperties.Name="Mover después" ToolTip="Mover esta página una posición después">
+              <StackPanel>
+                <ui:SymbolIcon Symbol="ArrowDown24" FontSize="22" HorizontalAlignment="Center" />
+                <TextBlock Style="{StaticResource RibbonLabel}" Text="Bajar" />
+              </StackPanel>
+            </Button>
+            <Button Style="{StaticResource RibbonButton}"
+                    Command="{Binding DeletePageCommand}"
+                    AutomationProperties.Name="Eliminar página" ToolTip="Eliminar esta página del documento">
+              <StackPanel>
+                <ui:SymbolIcon Symbol="Delete24" FontSize="22" HorizontalAlignment="Center" />
+                <TextBlock Style="{StaticResource RibbonLabel}" Text="Eliminar" />
+              </StackPanel>
+            </Button>
+            <Border Style="{StaticResource RibbonSeparator}" />
+            <Button Style="{StaticResource RibbonButton}"
+                    Command="{Binding ExtractPageCommand}"
+                    AutomationProperties.Name="Extraer página" ToolTip="Guardar esta página en un PDF aparte">
+              <StackPanel>
+                <ui:SymbolIcon Symbol="DocumentTextExtract24" FontSize="22" HorizontalAlignment="Center" />
+                <TextBlock Style="{StaticResource RibbonLabel}" Text="Extraer" />
+              </StackPanel>
+            </Button>
+            <Button Style="{StaticResource RibbonButton}"
+                    Command="{Binding SplitDocumentCommand}"
+                    AutomationProperties.Name="Dividir" ToolTip="Separar el documento en páginas sueltas">
+              <StackPanel>
+                <ui:SymbolIcon Symbol="SplitVertical24" FontSize="22" HorizontalAlignment="Center" />
+                <TextBlock Style="{StaticResource RibbonLabel}" Text="Dividir" />
+              </StackPanel>
+            </Button>
+            <Button Style="{StaticResource RibbonButton}"
+                    Command="{Binding MergeDocumentsCommand}"
+                    AutomationProperties.Name="Unir documentos" ToolTip="Unir este PDF con otros">
+              <StackPanel>
+                <ui:SymbolIcon Symbol="Merge24" FontSize="22" HorizontalAlignment="Center" />
+                <TextBlock Style="{StaticResource RibbonLabel}" Text="Unir" />
+              </StackPanel>
+            </Button>
+          </StackPanel>
+
+          <!-- Proteger: contraseña y redacción -->
+          <StackPanel Orientation="Horizontal"
+                      Visibility="{Binding IsProtectSection, Converter={StaticResource BoolToVisibility}}">
+            <Button Style="{StaticResource RibbonButton}"
+                    Command="{Binding ProtectDocumentCommand}"
+                    AutomationProperties.Name="Proteger con contraseña" ToolTip="Cifrar el documento con AES-256 y permisos">
+              <StackPanel>
+                <ui:SymbolIcon Symbol="LockClosed24" FontSize="22" HorizontalAlignment="Center" />
+                <TextBlock Style="{StaticResource RibbonLabel}" Text="Contraseña" />
+              </StackPanel>
+            </Button>
+            <Border Style="{StaticResource RibbonSeparator}" />
+            <ToggleButton Style="{StaticResource RibbonToggle}"
+                          IsChecked="{Binding IsRedactionMode}"
+                          AutomationProperties.Name="Redactar" ToolTip="Arrastra sobre la zona cuyo contenido quieres borrar">
+              <StackPanel>
+                <ui:SymbolIcon Symbol="Eraser24" FontSize="22" HorizontalAlignment="Center" />
+                <TextBlock Style="{StaticResource RibbonLabel}" Text="Redactar" />
+              </StackPanel>
+            </ToggleButton>
+          </StackPanel>
+
+          <!-- Convertir: de PDF a otra cosa y al revés -->
+          <StackPanel Orientation="Horizontal"
+                      Visibility="{Binding IsConvertSection, Converter={StaticResource BoolToVisibility}}">
+            <Button Style="{StaticResource RibbonButton}"
+                    Command="{Binding CompressDocumentCommand}"
+                    AutomationProperties.Name="Comprimir" ToolTip="Reducir el tamaño del archivo">
+              <StackPanel>
+                <ui:SymbolIcon Symbol="ArrowMinimize24" FontSize="22" HorizontalAlignment="Center" />
+                <TextBlock Style="{StaticResource RibbonLabel}" Text="Comprimir" />
+              </StackPanel>
+            </Button>
+            <Button Style="{StaticResource RibbonButton}"
+                    Command="{Binding ImagesToPdfCommand}"
+                    AutomationProperties.Name="Imágenes a PDF" ToolTip="Crear un PDF con varias imágenes">
+              <StackPanel>
+                <ui:SymbolIcon Symbol="ImageMultiple24" FontSize="22" HorizontalAlignment="Center" />
+                <TextBlock Style="{StaticResource RibbonLabel}" Text="Imágenes a PDF" />
+              </StackPanel>
+            </Button>
+            <Border Style="{StaticResource RibbonSeparator}" />
+            <Button Style="{StaticResource RibbonButton}"
+                    Command="{Binding RecognizeTextCommand}"
+                    AutomationProperties.Name="Reconocer texto" ToolTip="OCR: sacar el texto de una página escaneada">
+              <StackPanel>
+                <ui:SymbolIcon Symbol="ScanText24" FontSize="22" HorizontalAlignment="Center" />
+                <TextBlock Style="{StaticResource RibbonLabel}" Text="OCR" />
+              </StackPanel>
+            </Button>
+            <Border Style="{StaticResource RibbonSeparator}" />
+            <Button Style="{StaticResource RibbonButton}"
+                    Command="{Binding ExportPageToPngCommand}"
+                    AutomationProperties.Name="Guardar página como PNG" ToolTip="Guardar esta página como imagen">
+              <StackPanel>
+                <ui:SymbolIcon Symbol="ImageArrowDown24" FontSize="22" HorizontalAlignment="Center" />
+                <TextBlock Style="{StaticResource RibbonLabel}" Text="PNG" />
+              </StackPanel>
+            </Button>
+            <Button Style="{StaticResource RibbonButton}"
+                    Command="{Binding ExportPageTextCommand}"
+                    AutomationProperties.Name="Guardar texto de la página" ToolTip="Guardar el texto de esta página en un archivo">
+              <StackPanel>
+                <ui:SymbolIcon Symbol="DocumentText24" FontSize="22" HorizontalAlignment="Center" />
+                <TextBlock Style="{StaticResource RibbonLabel}" Text="Texto" />
+              </StackPanel>
+            </Button>
+            <Button Style="{StaticResource RibbonButton}"
+                    Command="{Binding CompareWithCommand}"
+                    AutomationProperties.Name="Comparar" ToolTip="Comparar con otra versión del documento">
+              <StackPanel>
+                <ui:SymbolIcon Symbol="DocumentBulletList24" FontSize="22" HorizontalAlignment="Center" />
+                <TextBlock Style="{StaticResource RibbonLabel}" Text="Comparar" />
+              </StackPanel>
+            </Button>
+          </StackPanel>
+
+          <!-- Nube: impresión remota y etiquetas -->
+          <StackPanel Orientation="Horizontal"
+                      Visibility="{Binding IsCloudSection, Converter={StaticResource BoolToVisibility}}">
+            <Button Style="{StaticResource RibbonButton}"
+                    Command="{Binding RequestCloudCommand}"
+                    AutomationProperties.Name="Impresión remota" ToolTip="Enviar el documento a la nube de πDF">
+              <StackPanel>
+                <ui:SymbolIcon Symbol="CloudArrowUp24" FontSize="22" HorizontalAlignment="Center" />
+                <TextBlock Style="{StaticResource RibbonLabel}" Text="Impresión remota" />
+              </StackPanel>
+            </Button>
+            <Button Style="{StaticResource RibbonButton}"
+                    Command="{Binding RequestLabelsCommand}"
+                    AutomationProperties.Name="Etiquetas 4×6" ToolTip="Preparar etiquetas de 4×6 pulgadas (Ctrl+L)">
+              <StackPanel>
+                <ui:SymbolIcon Symbol="Tag24" FontSize="22" HorizontalAlignment="Center" />
+                <TextBlock Style="{StaticResource RibbonLabel}" Text="Etiquetas 4×6" />
+              </StackPanel>
+            </Button>
+          </StackPanel>
+        </Grid>
+      </ScrollViewer>
+    </Border>
+
+    <!-- Buscador -->
+    <Border Grid.Row="4"
             Margin="10,8,10,0"
             Padding="10,6"
-            Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
+            Background="{DynamicResource CardBackgroundFillColorSecondaryBrush}"
             BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
             BorderThickness="1"
             CornerRadius="8"
@@ -307,133 +827,18 @@
       </StackPanel>
     </Border>
 
-    <!-- Contenido: herramientas | miniaturas | documento -->
-    <Grid Grid.Row="3">
+    <!-- Contenido: miniaturas | documento -->
+    <Grid Grid.Row="5">
       <Grid.ColumnDefinitions>
-        <ColumnDefinition Width="Auto" />
         <ColumnDefinition Width="Auto" />
         <ColumnDefinition Width="*" />
       </Grid.ColumnDefinitions>
 
-      <!-- Columna de herramientas -->
-      <Border Grid.Column="0"
-              Padding="4,8"
-              Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
-              BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
-              BorderThickness="0,0,1,0">
-        <StackPanel>
-          <ToggleButton Style="{StaticResource ToolToggle}"
-                        IsChecked="{Binding IsSelectionMode}"
-                        AutomationProperties.Name="Recortar zona" ToolTip="Recortar una zona de la hoja">
-            <ui:SymbolIcon Symbol="Crop24" FontSize="20" />
-          </ToggleButton>
-          <ToggleButton Style="{StaticResource ToolToggle}"
-                        IsChecked="{Binding IsRedactionMode}"
-                        AutomationProperties.Name="Redactar" ToolTip="Borrar el contenido de una zona de la página">
-            <ui:SymbolIcon Symbol="Eraser24" FontSize="20" />
-          </ToggleButton>
-          <ToggleButton Style="{StaticResource ToolToggle}"
-                        IsChecked="{Binding IsFieldMode}"
-                        AutomationProperties.Name="Campo de formulario" ToolTip="Crear un campo de formulario en una zona de la página">
-            <ui:SymbolIcon Symbol="Form24" FontSize="20" />
-          </ToggleButton>
-
-          <Border Height="1"
-                  Width="24"
-                  Margin="0,8"
-                  Background="{DynamicResource CardStrokeColorDefaultBrush}" />
-
-          <Button Style="{StaticResource ToolButton}"
-                  Command="{Binding AddWatermarkCommand}"
-                  AutomationProperties.Name="Marca de agua" ToolTip="Escribir una marca de agua en las páginas">
-            <ui:SymbolIcon Symbol="TextFont24" FontSize="20" />
-          </Button>
-          <Button Style="{StaticResource ToolButton}"
-                  Command="{Binding AddPageNumbersCommand}"
-                  AutomationProperties.Name="Numerar páginas" ToolTip="Numerar las páginas del documento">
-            <ui:SymbolIcon Symbol="NumberSymbol24" FontSize="20" />
-          </Button>
-          <Button Style="{StaticResource ToolButton}"
-                  Command="{Binding InsertImageCommand}"
-                  AutomationProperties.Name="Insertar imagen" ToolTip="Insertar una imagen en la página">
-            <ui:SymbolIcon Symbol="Image24" FontSize="20" />
-          </Button>
-          <Button Style="{StaticResource ToolButton}"
-                  Command="{Binding ProtectDocumentCommand}"
-                  AutomationProperties.Name="Proteger con contraseña" ToolTip="Cifrar el documento con AES-256">
-            <ui:SymbolIcon Symbol="LockClosed24" FontSize="20" />
-          </Button>
-
-          <Border Height="1"
-                  Width="24"
-                  Margin="0,8"
-                  Background="{DynamicResource CardStrokeColorDefaultBrush}" />
-
-          <ToggleButton Style="{StaticResource ToolToggle}"
-                        IsChecked="{Binding IsAnnotationHighlight}"
-                        AutomationProperties.Name="Resaltar" ToolTip="Resaltar texto">
-            <ui:SymbolIcon Symbol="Highlight24" FontSize="20" />
-          </ToggleButton>
-          <ToggleButton Style="{StaticResource ToolToggle}"
-                        IsChecked="{Binding IsAnnotationUnderline}"
-                        AutomationProperties.Name="Subrayar" ToolTip="Subrayar texto">
-            <ui:SymbolIcon Symbol="TextUnderline24" FontSize="20" />
-          </ToggleButton>
-          <ToggleButton Style="{StaticResource ToolToggle}"
-                        IsChecked="{Binding IsAnnotationStrike}"
-                        AutomationProperties.Name="Tachar" ToolTip="Tachar texto">
-            <ui:SymbolIcon Symbol="TextStrikethrough24" FontSize="20" />
-          </ToggleButton>
-          <ToggleButton Style="{StaticResource ToolToggle}"
-                        IsChecked="{Binding IsAnnotationBox}"
-                        AutomationProperties.Name="Recuadro" ToolTip="Dibujar un recuadro">
-            <ui:SymbolIcon Symbol="Square24" FontSize="20" />
-          </ToggleButton>
-          <ToggleButton Style="{StaticResource ToolToggle}"
-                        IsChecked="{Binding IsAnnotationNote}"
-                        AutomationProperties.Name="Nota" ToolTip="Dejar una nota con autor y fecha">
-            <ui:SymbolIcon Symbol="Note24" FontSize="20" />
-          </ToggleButton>
-          <ToggleButton Style="{StaticResource ToolToggle}"
-                        IsChecked="{Binding IsAnnotationArrow}"
-                        AutomationProperties.Name="Flecha" ToolTip="Dibujar una flecha">
-            <ui:SymbolIcon Symbol="ArrowUpRight24" FontSize="20" />
-          </ToggleButton>
-          <ToggleButton Style="{StaticResource ToolToggle}"
-                        IsChecked="{Binding IsAnnotationInk}"
-                        AutomationProperties.Name="Lápiz" ToolTip="Dibujar a mano alzada">
-            <ui:SymbolIcon Symbol="Pen24" FontSize="20" />
-          </ToggleButton>
-
-          <Button Style="{StaticResource ToolButton}"
-                  Command="{Binding StampSignatureCommand}"
-                  AutomationProperties.Name="Firmar" ToolTip="Estampar la firma con usuario y fecha">
-            <ui:SymbolIcon Symbol="Signature24" FontSize="20" />
-          </Button>
-          <Button Style="{StaticResource ToolButton}"
-                  Command="{Binding SignWithDrawingCommand}"
-                  AutomationProperties.Name="Firma dibujada" ToolTip="Dibujar la firma con el ratón y estamparla">
-            <ui:SymbolIcon Symbol="DrawShape24" FontSize="20" />
-          </Button>
-
-          <Border Height="1"
-                  Width="24"
-                  Margin="0,8"
-                  Background="{DynamicResource CardStrokeColorDefaultBrush}" />
-
-          <Button Style="{StaticResource ToolButton}"
-                  Command="{Binding ToggleThumbnailsCommand}"
-                  AutomationProperties.Name="Miniaturas" ToolTip="Mostrar u ocultar las miniaturas">
-            <ui:SymbolIcon Symbol="Grid24" FontSize="20" />
-          </Button>
-        </StackPanel>
-      </Border>
-
       <!-- Miniaturas -->
-      <Border Grid.Column="1"
+      <Border Grid.Column="0"
               Width="132"
               Padding="6"
-              Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
+              Background="{DynamicResource SolidBackgroundFillColorSecondaryBrush}"
               BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
               BorderThickness="0,0,1,0"
               Visibility="{Binding IsThumbnailsVisible, Converter={StaticResource BoolToVisibility}}">
@@ -467,7 +872,7 @@
       </Border>
 
       <!-- Documento -->
-      <Grid Grid.Column="2" Background="{DynamicResource ApplicationBackgroundBrush}">
+      <Grid Grid.Column="1" Background="{DynamicResource ApplicationBackgroundBrush}">
         <ScrollViewer x:Name="Viewport"
                       Padding="0,16"
                       CanContentScroll="True"
@@ -521,98 +926,92 @@
                      Text="Arrastra un PDF aquí o pulsa Abrir" />
         </StackPanel>
 
-        <!-- Acciones de la zona recortada -->
-        <Border Margin="16,10,16,0"
-                Padding="12"
-                HorizontalAlignment="Center"
-                VerticalAlignment="Top"
-                Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
-                BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
-                BorderThickness="1"
-                CornerRadius="8"
-                Visibility="{Binding HasPendingCrop, Converter={StaticResource BoolToVisibility}}">
-          <StackPanel Orientation="Horizontal">
-            <TextBlock Margin="0,0,14,0"
-                       VerticalAlignment="Center"
-                       FontWeight="SemiBold"
-                       Text="{Binding PendingCropText}"
-                       TextTrimming="CharacterEllipsis" />
-            <Button Padding="12,6"
-                    Command="{Binding PrintCropCommand}"
-                    Content="Imprimir etiqueta" />
-            <Button Margin="6,0,0,0"
-                    Padding="12,6"
-                    Command="{Binding SaveCropCommand}"
-                    Content="Guardar PDF…" />
-            <Button Margin="6,0,0,0"
-                    Padding="12,6"
-                    Command="{Binding CopyCropCommand}"
-                    Content="Copiar" />
-            <Button Margin="10,0,0,0"
-                    Padding="10,4"
-                    Command="{Binding ClearCropCommand}"
-                    Content="Quitar" />
-          </StackPanel>
-        </Border>
+        <!-- Avisos de la zona marcada: recorte, redacción y campo, apilados arriba -->
+        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Top">
+          <Border Margin="16,10,16,0"
+                  Padding="12"
+                  Background="{DynamicResource CardBackgroundFillColorSecondaryBrush}"
+                  BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+                  BorderThickness="1"
+                  CornerRadius="8"
+                  Visibility="{Binding HasPendingCrop, Converter={StaticResource BoolToVisibility}}">
+            <StackPanel Orientation="Horizontal">
+              <TextBlock Margin="0,0,14,0"
+                         VerticalAlignment="Center"
+                         FontWeight="SemiBold"
+                         Text="{Binding PendingCropText}"
+                         TextTrimming="CharacterEllipsis" />
+              <Button Padding="12,6"
+                      Command="{Binding PrintCropCommand}"
+                      Content="Imprimir etiqueta" />
+              <Button Margin="6,0,0,0"
+                      Padding="12,6"
+                      Command="{Binding SaveCropCommand}"
+                      Content="Guardar PDF…" />
+              <Button Margin="6,0,0,0"
+                      Padding="12,6"
+                      Command="{Binding CopyCropCommand}"
+                      Content="Copiar" />
+              <Button Margin="10,0,0,0"
+                      Padding="10,4"
+                      Command="{Binding ClearCropCommand}"
+                      Content="Quitar" />
+            </StackPanel>
+          </Border>
+
+          <Border Margin="16,8,16,0"
+                  Padding="12"
+                  Background="{DynamicResource CardBackgroundFillColorSecondaryBrush}"
+                  BorderBrush="#66E81123"
+                  BorderThickness="1"
+                  CornerRadius="8"
+                  Visibility="{Binding HasPendingRedaction, Converter={StaticResource BoolToVisibility}}">
+            <StackPanel Orientation="Horizontal">
+              <TextBlock Margin="0,0,14,0"
+                         VerticalAlignment="Center"
+                         FontWeight="SemiBold"
+                         Text="{Binding PendingRedactionText}"
+                         TextTrimming="CharacterEllipsis" />
+              <Button Padding="12,6"
+                      Command="{Binding ApplyRedactionCommand}"
+                      Content="Redactar" />
+              <Button Margin="10,0,0,0"
+                      Padding="10,4"
+                      Command="{Binding ClearRedactionCommand}"
+                      Content="Quitar" />
+            </StackPanel>
+          </Border>
+
+          <Border Margin="16,8,16,0"
+                  Padding="12"
+                  Background="{DynamicResource CardBackgroundFillColorSecondaryBrush}"
+                  BorderBrush="#6642A5F5"
+                  BorderThickness="1"
+                  CornerRadius="8"
+                  Visibility="{Binding HasPendingField, Converter={StaticResource BoolToVisibility}}">
+            <StackPanel Orientation="Horizontal">
+              <TextBlock Margin="0,0,14,0"
+                         VerticalAlignment="Center"
+                         FontWeight="SemiBold"
+                         Text="{Binding PendingFieldText}"
+                         TextTrimming="CharacterEllipsis" />
+              <Button Padding="12,6"
+                      Command="{Binding CreateFieldCommand}"
+                      Content="Crear campo" />
+              <Button Margin="10,0,0,0"
+                      Padding="10,4"
+                      Command="{Binding ClearFieldCommand}"
+                      Content="Quitar" />
+            </StackPanel>
+          </Border>
+        </StackPanel>
       </Grid>
     </Grid>
 
-    <!-- Acciones de la zona marcada para redactar -->
-    <Border Margin="16,72,16,0"
-            Padding="12"
-            HorizontalAlignment="Center"
-            VerticalAlignment="Top"
-            Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
-            BorderBrush="#66E81123"
-            BorderThickness="1"
-            CornerRadius="8"
-            Visibility="{Binding HasPendingRedaction, Converter={StaticResource BoolToVisibility}}">
-      <StackPanel Orientation="Horizontal">
-        <TextBlock Margin="0,0,14,0"
-                   VerticalAlignment="Center"
-                   FontWeight="SemiBold"
-                   Text="{Binding PendingRedactionText}"
-                   TextTrimming="CharacterEllipsis" />
-        <Button Padding="12,6"
-                Command="{Binding ApplyRedactionCommand}"
-                Content="Redactar" />
-        <Button Margin="10,0,0,0"
-                Padding="10,4"
-                Command="{Binding ClearRedactionCommand}"
-                Content="Quitar" />
-      </StackPanel>
-    </Border>
-
-    <!-- Acciones de la zona marcada para crear un campo -->
-    <Border Margin="16,134,16,0"
-            Padding="12"
-            HorizontalAlignment="Center"
-            VerticalAlignment="Top"
-            Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
-            BorderBrush="#6642A5F5"
-            BorderThickness="1"
-            CornerRadius="8"
-            Visibility="{Binding HasPendingField, Converter={StaticResource BoolToVisibility}}">
-      <StackPanel Orientation="Horizontal">
-        <TextBlock Margin="0,0,14,0"
-                   VerticalAlignment="Center"
-                   FontWeight="SemiBold"
-                   Text="{Binding PendingFieldText}"
-                   TextTrimming="CharacterEllipsis" />
-        <Button Padding="12,6"
-                Command="{Binding CreateFieldCommand}"
-                Content="Crear campo" />
-        <Button Margin="10,0,0,0"
-                Padding="10,4"
-                Command="{Binding ClearFieldCommand}"
-                Content="Quitar" />
-      </StackPanel>
-    </Border>
-
     <!-- Barra de estado -->
-    <Border Grid.Row="4"
+    <Border Grid.Row="6"
             Padding="12,6"
-            Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
+            Background="{DynamicResource SolidBackgroundFillColorBaseBrush}"
             BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
             BorderThickness="0,1,0,0">
       <DockPanel LastChildFill="True">

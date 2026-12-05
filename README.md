@@ -139,17 +139,20 @@ Documentación: [catálogo de funciones](docs/funciones.md) · [herramientas del
 
 ## La interfaz de Windows
 
-Una barra de acciones con iconos Fluent, una columna lateral de herramientas y una barra de estado. Todo lo que no es de uso diario está en **Herramientas ▾**, agrupado por temas.
+Arriba, una barra con lo de todos los días y **siete pestañas** al estilo de un editor moderno: **Ver**, **Editar**, **Comentar**, **Página**, **Proteger**, **Convertir** y **Nube**. Cada pestaña descubre debajo sus herramientas con icono grande y etiqueta, así que nada queda escondido en un menú. Abajo, una barra de estado con la página y el mensaje del momento.
 
 | Acción | Cómo |
 |---|---|
 | Abrir, guardar, imprimir | Botones de la barra superior · Ctrl+O, Ctrl+S, Ctrl+P |
-| Buscar | Botón de la lupa · Ctrl+F · Intro y Mayús+Intro para navegar |
+| Buscar | Lupa de la barra superior · Ctrl+F · Intro y Mayús+Intro para navegar |
 | Cambiar de página | Ctrl+RePág / Ctrl+AvPág · Ctrl+Inicio / Ctrl+Fin · o el número en la barra de estado |
 | Zoom | Ctrl + rueda · `+` / `−` · Ctrl+0 para el 100 % |
-| Anotar | Iconos de la columna izquierda: se quedan activos y dibujas sobre la página |
-| Recortar una zona | Icono de recorte y arrastra sobre la hoja |
-| Todo lo demás | Menú **Herramientas ▾** |
+| Anotar | Pestaña **Comentar**: la herramienta se queda activa y dibujas sobre la página |
+| Editar el contenido | Pestaña **Editar**: imagen, marca de agua, numeración, campos, firma |
+| Recortar una zona | Pestaña **Página** → Recortar, y arrastra sobre la hoja |
+| Contraseña o redacción | Pestaña **Proteger** |
+| OCR, comprimir, exportar | Pestaña **Convertir** |
+| Impresión remota y etiquetas | Pestaña **Nube** |
 
 ## Herramientas de línea de comandos
 
