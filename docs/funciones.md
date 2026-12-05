@@ -70,8 +70,10 @@ interfaz, archivos, notificaciones y el binario de PDFium.
 
 | Función | Dónde | Windows | Android | iOS |
 |---|---|---|---|---|
-| Mover y editar líneas de texto existentes | `PiDF.Pdf` + PDFium | Planificado | Planificado | Planificado |
-| Mover, escalar y sustituir imágenes | igual | En curso (se pueden añadir; falta mover las que ya existen) | Planificado | Planificado |
+| Escribir texto nuevo encima de la página | `PiDF.Pdfium` | **Hecho** (recuadro, tamaño y color) | Planificado | Planificado |
+| Tapar una zona para corregirla sin borrarla | `PiDF.Pdfium` | **Hecho** (relleno opaco; el contenido sigue debajo) | Planificado | Planificado |
+| Mover y editar líneas de texto existentes | `PiDF.Pdf` + PDFium | **Hecho** en la práctica: se tapa y se escribe encima (no se reescribe el contenido original) | Planificado | Planificado |
+| Mover, escalar y sustituir imágenes | igual | **Hecho** (añadir, mover arrastrando y escalar) | Planificado | Planificado |
 | Editar enlaces | igual | Planificado | Planificado | Planificado |
 
 ### Módulo 5 · Formularios (E6)

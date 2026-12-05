@@ -87,7 +87,7 @@
     <!-- Botón grande de la barra contextual: icono encima y etiqueta debajo -->
     <Style x:Key="RibbonButton" TargetType="Button">
       <Setter Property="Width" Value="76" />
-      <Setter Property="Height" Value="66" />
+      <Setter Property="Height" Value="70" />
       <Setter Property="Margin" Value="0,0,4,0" />
       <Setter Property="Padding" Value="4" />
       <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
@@ -119,7 +119,7 @@
 
     <Style x:Key="RibbonToggle" TargetType="ToggleButton">
       <Setter Property="Width" Value="76" />
-      <Setter Property="Height" Value="66" />
+      <Setter Property="Height" Value="70" />
       <Setter Property="Margin" Value="0,0,4,0" />
       <Setter Property="Padding" Value="4" />
       <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
@@ -155,7 +155,7 @@
       <Setter Property="Width" Value="68" />
       <Setter Property="Margin" Value="0,5,0,0" />
       <Setter Property="HorizontalAlignment" Value="Center" />
-      <Setter Property="FontSize" Value="10.5" />
+      <Setter Property="FontSize" Value="10" />
       <Setter Property="TextAlignment" Value="Center" />
       <Setter Property="TextTrimming" Value="CharacterEllipsis" />
       <Setter Property="TextWrapping" Value="Wrap" />

@@ -16,12 +16,33 @@ mezclado.
 | Pestaña | Qué hay |
 |---|---|
 | **Ver** | Buscar, miniaturas, ajustar al ancho, página anterior/siguiente, propiedades |
-| **Editar** | Imagen, marca de agua, numerar páginas, campo de formulario, firma dibujada, aplanar, insertar PDF |
+| **Editar** | Texto, tapar, mover imagen, insertar imagen, marca de agua, numerar, campo, firma, aplanar, rellenar, insertar PDF |
 | **Comentar** | Resaltar, subrayar, tachar, recuadro, nota, flecha, lápiz, firmar, exportar e importar XFDF |
 | **Página** | Recortar zona, girar a izquierda y derecha, subir, bajar, eliminar, extraer, dividir, unir |
 | **Proteger** | Contraseña (AES-256 con permisos), redactar, firmar con certificado |
 | **Convertir** | Comprimir, imágenes a PDF, OCR, guardar como PNG, guardar texto, comparar |
 | **Nube** | Impresión remota, etiquetas 4×6 |
+
+## Editar el contenido
+
+Editar un PDF de verdad es difícil: el texto no está guardado como palabras sueltas, sino como
+dibujos en un flujo de datos. Por eso πDF hace lo mismo que se ha hecho siempre en papel:
+**tapa y escribe encima**.
+
+| Herramienta | Qué hace |
+|---|---|
+| **Texto** | Arrastra el recuadro y escribe. Eliges tamaño y color, y puedes poner varias líneas |
+| **Tapar** | Cubre el recuadro con blanco. No borra lo que hay debajo (para eso está **Redactar**) |
+| **Mover imagen** | Arrastra una imagen que ya está en la página y se queda donde la sueltes |
+| **Imagen** | Inserta una imagen nueva (logotipo, firma escaneada, sello) |
+
+El orden natural para corregir un dato es: **Tapar** el texto viejo y luego **Texto** encima. El
+resultado se guarda como contenido real del archivo: lo ven todos los lectores y el texto nuevo se
+puede buscar y copiar.
+
+- Tapar **no** elimina nada: si alguien extrae el texto del PDF, el original sigue ahí. Para que
+  desaparezca de verdad hay que usar **Proteger → Redactar**, que sí borra.
+- Al mover una imagen, la herramienta se apaga sola para no arrastrar otras sin querer.
 
 ## Reconocer texto (OCR)
 
