@@ -164,9 +164,8 @@ interfaz: marcar la casilla de una persona crea la fila en `printer_shares`.
       petición recibe 401, se reintenta una vez tras renovar. Verificado con el
       servidor oculto en la bandeja: un trabajo enviado en ese momento se imprimió.
 - [x] **Auditoría** de cada cambio de estado en `job_events` (`003_audit.sql`).
-- [ ] Compartir impresoras con usuarios concretos (las tablas y políticas ya existen,
-      falta la interfaz).
-
+- [x] **Compartir impresoras** con las personas de la cuenta: cada impresora lista a
+      quién puede usarla y se marca o desmarca desde la ventana de la nube.
 ### Android
 
 - [ ] Iniciar sesión / restablecer contraseña con código.

@@ -58,7 +58,7 @@ El detalle función a función, con la columna de iOS para cuando toque, está e
 - **Imágenes a PDF** con una página por imagen.
 - **Nube**: sesión, impresión remota, historial de 30 días, licencias y dispositivos.
 
-**Lo que ya funciona en Android:** entrar con correo, continuar la sesión, enviar un PDF (con detección y recorte de etiquetas 4×6), historial con descarga y borrado, visor, buscar, girar, extraer, dividir, borrar, mover e insertar páginas, unir, guardar PNG y texto, anotar (resaltar, recuadro, flecha, lápiz, nota), sello de firma, **firma dibujada con el dedo**, escribir texto, tapar zonas, **recortar una zona de la hoja** y **convertir fotos en un PDF tamaño carta**.
+**Lo que ya funciona en Android:** entrar con correo, continuar la sesión, enviar un PDF (con detección y recorte de etiquetas 4×6), historial con descarga y borrado, visor, buscar, girar, extraer, dividir, borrar, mover e insertar páginas, unir, guardar PNG y texto, anotar (resaltar, recuadro, flecha, lápiz, nota), sello de firma, **firma dibujada con el dedo** (y recordada para reutilizarla), escribir texto, tapar zonas, **recortar una zona de la hoja** y **convertir fotos en un PDF tamaño carta**.
 
 **Lo que falta** está en la [hoja de ruta](#hoja-de-ruta). Las dos piezas grandes —editar texto e insertar imágenes— y el **cifrado AES-256** necesitan escribir objetos nuevos dentro del PDF: PDFium genera el *content stream* y aplica bien el texto y las anotaciones, pero no añade XObjects nuevos ([comprobado y documentado](docs/funciones.md)).
 

@@ -82,7 +82,7 @@ android/
 - [x] Visor propio con PDFium, sin conexión.
 - [x] Herramientas de página en el visor: girar, extraer, borrar, mover, insertar, unir y compartir.
 - [x] Buscar texto, anotar (resaltar, recuadro, flecha, lápiz y nota), escribir texto y tapar zonas.
-- [x] Firmar: sello con usuario y fecha, y **firma dibujada con el dedo**.
+- [x] Firmar: sello con usuario y fecha, y **firma dibujada con el dedo** (se recuerda para reutilizarla).
 - [x] Recortar una zona de la hoja con dos toques (recorte vectorial, sin rasterizar).
 - [x] Crear un PDF tamaño carta a partir de fotos, sin cuenta.
 - [x] Guardar el token de renovación de forma segura (`SecureStorage`).
