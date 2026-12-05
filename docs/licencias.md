@@ -7,18 +7,19 @@ copiar, estudiar y modificar sin pagar nada. Lo que se vende es **el servicio en
 nube**, porque ese no vive en el ordenador del usuario sino en un servidor que hay
 que mantener.
 
-| Función | Gratis | Con licencia |
-|---|---|---|
-| Abrir, ver, buscar texto, miniaturas | ✔ | ✔ |
-| Organizar páginas: mover, borrar, girar, unir, dividir, extraer | ✔ | ✔ |
-| Recortar y detectar etiquetas 4×6 | ✔ | ✔ |
-| Imprimir en las impresoras de tu equipo | ✔ | ✔ |
-| Anotar, firmar, formularios, OCR (cuando lleguen) | ✔ | ✔ |
-| Imprimir a distancia desde otro dispositivo | — | ✔ |
-| Compartir impresoras con otras cuentas | — | ✔ |
-| Misma cuenta en Windows, Android e iOS | — | ✔ |
-| Historial de 30 días en la nube con descarga | — | ✔ |
-| Restablecer contraseña y gestionar dispositivos | — | ✔ |
+| Función | Gratis | Puntos | Ilimitado |
+|---|---|---|---|
+| Abrir, ver, buscar texto, miniaturas | ✔ | ✔ | ✔ |
+| Organizar páginas: mover, borrar, girar, unir, dividir, extraer | ✔ | ✔ | ✔ |
+| Recortar y detectar etiquetas 4×6 | ✔ | ✔ | ✔ |
+| Imprimir en las impresoras de tu equipo | ✔ | ✔ | ✔ |
+| Anotar, firmar, formularios, OCR | ✔ | ✔ | ✔ |
+| Imprimir a distancia desde otro dispositivo | — | ✔ (1 punto) | ✔ |
+| Compartir impresoras con otras cuentas | — | ✔ (2 puntos) | ✔ |
+| Misma cuenta en todos los equipos que quieras | — | ✔ | ✔ |
+| Historial de 30 días en la nube con descarga | — | ✔ | ✔ |
+| Restablecer contraseña y gestionar dispositivos | — | ✔ | ✔ |
+| Tope mensual de páginas | — | según saldo | 2.000 (uso razonable) |
 
 ## Por qué el candado va en el servidor y no en la app
 
@@ -67,9 +68,108 @@ Lo que hay que montar, en orden:
 4. **Activación de la licencia**: un webhook de Stripe escribe en `licenses` con la
    clave de servicio (`service_role`), que **nunca** va en la app.
 
-Precio razonable: suscripción de 2–4 €/mes o 20–30 €/año por cuenta, con la edición
-local siempre gratis. Sirve para pagar el servidor y el certificado sin obligar a nadie
-a pagar para editar sus PDF.
+## Los tres planes
+
+| Plan | Precio | Qué incluye |
+|---|---|---|
+| **Gratis** | 0 € | Todo lo que pasa en tu equipo, sin límite y sin cuenta |
+| **Puntos** | **1,99 €/mes** (19,99 €/año) | 100 puntos al mes que se gastan al usar la nube |
+| **Puntos sueltos** | **4,99 € = 300 puntos** | Compra única, sin suscripción; valen 12 meses |
+| **Ilimitado** | **3,99 €/mes** (29,99 €/año) | Uso razonable: hasta 2.000 páginas al mes |
+
+- Los puntos de la suscripción **no se acumulan** de un mes a otro; los comprados duran un año.
+- El **ilimitado** no es infinito: a partir de 2.000 páginas al mes se avisa y el exceso se cobra
+  en puntos. Así una cuenta que automatiza miles de impresiones no deja sin servicio a las demás.
+- Los precios son por **cuenta**, no por dispositivo: la misma cuenta puede estar abierta en todos
+  los equipos que se quiera.
+
+### Por qué tan barato
+
+Lo que cuesta de verdad el servicio:
+
+| Concepto | Coste |
+|---|---|
+| Supabase Pro (base de datos, archivos y 5 GB de salida) | 25 $/mes ≈ 23 € |
+| Dominio | ~1 €/mes |
+| Cloudflare Workers y Pages | 0 € hasta 100.000 peticiones al día |
+| Correo transaccional | 0 € hasta 3.000 al mes |
+| **Fijo** | **≈ 24 €/mes** |
+| Un trabajo enviado a imprimir (200 KB, 30 días, salida) | **menos de 0,001 €** |
+
+Con la comisión de Stripe (1,5 % + 0,25 € en la UE):
+
+| | Puntos 1,99 € | Ilimitado 3,99 € |
+|---|---|---|
+| Comisión | 0,28 € | 0,31 € |
+| Queda | **1,71 €** | **3,68 €** |
+| Suscriptores para cubrir los 24 € fijos | **15** | **7** |
+
+Con 1.000 suscriptores a 2,99 € de media quedan unos **2.600 €/mes** después de comisiones e
+infraestructura.
+
+### Comparación con lo que hay
+
+| Servicio | Su plan de pago | Al mes |
+|---|---|---|
+| Adobe Acrobat Pro | 27,99 €/mes | ~28 € |
+| Smallpdf Pro | ~9 €/mes | ~9 € |
+| iLovePDF Premium | 4–7 €/mes | ~4–7 € |
+| Sejda | ~5,50 €/mes | ~5,50 € |
+| EaseUS PDF Editor | ~60 €/año | ~5 € |
+| PDF24 | gratis con publicidad | 0 € |
+| **πDF, ilimitado** | 29,99 €/año | **2,50 €** |
+
+Y con una diferencia que los demás no tienen: **la edición en tu equipo es gratis para siempre**;
+solo se paga la nube.
+
+## Puntos: qué cuesta cada cosa
+
+| Acción | Puntos |
+|---|---|
+| Enviar un trabajo a la nube | 1 |
+| Por cada 10 páginas del trabajo | +1 |
+| Imprimir en una impresora compartida por otra cuenta | +1 |
+| Reintento por culpa del servidor | 0 |
+| Reintento porque el equipo estaba apagado | 0 |
+
+- Cada movimiento queda en un libro de cuentas (`credit_ledger`) que **no se puede editar ni
+  borrar**: compras, gastos, devoluciones y caducidades.
+- El saldo no se guarda «a mano»: se calcula sumando el libro, y el gasto se hace en una sola
+  operación con bloqueo, así que dos envíos a la vez no pueden gastar el mismo punto dos veces.
+- Si el servidor rechaza un trabajo después de cobrar los puntos, se **devuelven**.
+
+## Dispositivos: todos los que quieras, pero con control
+
+No hay límite de equipos por cuenta. Lo que sí hay es una lista clara y botones para cerrar:
+
+- En **la web** (panel) y en **la app** (ventana Cuenta) aparecen todos los equipos con la cuenta
+  abierta: nombre, plataforma, última conexión y cuál es el que estás usando.
+- **Cerrar este equipo**: cierra la sesión del equipo seleccionado.
+- **Cerrar las sesiones más recientes**: desde el equipo más antiguo, cierra todas las posteriores.
+  Es lo que hace falta cuando alguien ha entrado en tu cuenta sin permiso: el equipo viejo tiene
+  prioridad.
+- **Cerrar todas menos esta**: el botón de pánico.
+
+Cómo funciona por dentro: cada equipo guarda una clave propia, y la app pregunta al servidor al
+arrancar y cada 15 minutos (`device_heartbeat`). Si esa clave está marcada como revocada, la app
+borra la sesión y vuelve al inicio. Además, una función del servidor cierra los *refresh tokens* de
+Supabase, así que el equipo no puede renovar la sesión ni aunque no abra la app.
+
+## Comprar desde la app
+
+Igual que en la web, sin tener que buscar la página:
+
+1. En la app, **Cuenta → Comprar o renovar**.
+2. Se abre la página de pago de Stripe en el navegador del sistema (la app nunca ve la tarjeta).
+3. Al terminar, el navegador vuelve a la app con un enlace `pidf://licencia` (registrado por el
+   instalador en Windows y por un filtro de intención en Android).
+4. La app consulta su licencia y muestra el plan nuevo.
+5. Si el enlace de vuelta no llega (navegador raro, antivirus…), la ventana de compra **consulta
+   cada 3 segundos** y se cierra sola cuando el pago aparece.
+
+Dentro de la Microsoft Store o de Google Play, la compra tiene que ir por sus compras integradas
+(comisión del 15 %) y el recibo se valida en el servidor; fuera de la tienda, Stripe, que es más
+barato.
 
 ## Legal (mínimo, no es asesoramiento)
 

@@ -15,7 +15,7 @@ El desarrollo va por **E9 de E10**. Hoy hay **57 de 66 funciones hechas en Windo
 | Hechas | **57** | **21** |
 | En curso | 3 | 3 |
 | Pendientes | 9 | 32 (10 no aplican) |
-| Pruebas automáticas | **132**, en verde en cada push | — |
+| Pruebas automáticas | **140**, en verde en cada push | — |
 
 ### Hoja de ruta por módulos
 
@@ -25,7 +25,7 @@ El desarrollo va por **E9 de E10**. Hoy hay **57 de 66 funciones hechas en Windo
 |---|---|---|
 | Visor y lectura (8) | 8 ✅ | 3 ✅ · 1 🚧 · 3 ⬜ · 1 ➖ |
 | Anotar y comentar (5) | 5 ✅ | 3 ✅ · 1 🚧 · 1 ⬜ |
-| Firmar (6) | 2 ✅ · 4 ⬜ | 1 🚧 · 5 ⬜ |
+| Firmar (6) | 3 ✅ · 3 ⬜ | 1 🚧 · 5 ⬜ |
 | Editar texto e imágenes (3) | 1 ✅ · 2 ⬜ | 3 ⬜ |
 | Formularios (4) | 3 ✅ · 1 ⬜ | 3 ⬜ · 1 ➖ |
 | Organizar páginas (5) | 5 ✅ | 3 ✅ · 2 ⬜ |
@@ -37,6 +37,7 @@ El desarrollo va por **E9 de E10**. Hoy hay **57 de 66 funciones hechas en Windo
 | Convertir (3) | 3 ✅ | 2 ✅ · 1 ⬜ |
 | Etiquetas 4×6 (8) | 8 ✅ | 5 ✅ · 1 ⬜ · 2 ➖ |
 | Nube e impresión remota (13) | 11 ✅ · 1 🚧 · 1 ⬜ | 5 ✅ · 3 ⬜ · 5 ➖ |
+| Cuenta, planes y dispositivos (8) | 2 ✅ · 6 ⬜ | 1 ✅ · 7 ⬜ |
 
 El detalle función a función, con la columna de iOS para cuando toque, está en el
 [catálogo completo](docs/funciones.md).
@@ -66,7 +67,24 @@ El detalle función a función, con la columna de iOS para cuando toque, está e
 - **Web oficial:** <https://pidf.app> — descarga de Windows (x64 y ARM64) y Android, cuenta, panel y consola de administración.
 - **Versiones:** <https://github.com/CharlsAlertOK/PiDF/releases>
 
-La app de escritorio es gratis y no necesita cuenta. La **nube** (imprimir desde el móvil en la impresora de tu PC) sí pide una cuenta y una licencia; el plan gratuito permite probarla y el plan pro la desbloquea. Todo el código es GPL-3.0.
+La app de escritorio es gratis y no necesita cuenta. La **nube** (imprimir desde el móvil en la impresora de tu PC) sí pide una cuenta: hay un plan de **puntos** desde 1,99 €/mes y un plan **ilimitado** por 3,99 €/mes. Todo el código es GPL-3.0.
+
+## Precio
+
+Editar, anotar, firmar, pasar OCR y recortar etiquetas 4×6 en tu propio equipo es **gratis para siempre**. Solo se paga el servidor que hace de puente entre tus dispositivos.
+
+| Plan | Precio | Para quién |
+|---|---|---|
+| **Gratis** | 0 € | Todo lo local, sin cuenta y sin límites |
+| **Puntos** | **1,99 €/mes** (19,99 €/año) | 100 puntos al mes; imprimir a distancia gasta 1 por trabajo |
+| **Puntos sueltos** | **4,99 € = 300 puntos** | Compra única para quien no quiere suscripción; valen 12 meses |
+| **Ilimitado** | **3,99 €/mes** (29,99 €/año) | Uso razonable hasta 2.000 páginas al mes |
+
+- Una cuenta vale para **todos los equipos que quieras**: Windows, Android y la web a la vez.
+- En el panel y en la app ves **qué dispositivos tienen la sesión abierta** y puedes cerrar los
+  demás, incluido el truco de cerrar «las sesiones más recientes» desde el equipo más antiguo.
+- Se puede comprar **desde la web y desde la propia aplicación**, sin buscar la página.
+- Los cálculos de coste, margen y punto de equilibrio están en [docs/licencias.md](docs/licencias.md).
 
 ## Firma de código
 
@@ -182,12 +200,13 @@ pidf printers
 | **E2** | Anotar y comentar, XFDF | Hecho |
 | **E3** | Organizar páginas, unir, dividir, insertar, marcas de agua y numeración | Hecho |
 | **E4** | Editar texto, imágenes y enlaces | Pendiente: necesita el reescritor de contenido |
-| **E5** | Firmas dibujada y con certificado (PAdES) | Dibujada hecha; certificado, pendiente |
+| **E5** | Firmas dibujada y con certificado (PAdES) | Dibujada y **con certificado (.pfx, PKCS#7)** hechas; sello de tiempo, pendiente |
 | **E6** | Formularios AcroForm | Hecho (falta importar y exportar FDF) |
 | **E7** | Seguridad y redacción real | Hecho (redacción y cifrado AES-256) |
 | **E8** | OCR y compresión | Hecho en Windows (falta detectar el idioma) |
 | **E9** | Conversión y comparación | Hecho |
 | **E10** | Lanzamiento 1.0: instalador MSIX, winget, accesibilidad, i18n | En curso (cuenta de la Store en verificación) |
+| **E11** | Cuenta, planes de puntos e ilimitado, compra desde la app y control de dispositivos | Pendiente (diseño y precios en [licencias.md](docs/licencias.md)) |
 
 ## Licencia
 
