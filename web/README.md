@@ -1,8 +1,8 @@
 ﻿# Sitio web de πDF (pidf.app)
 
-Sitio estático para `pidf.app`: presentación, descargas y cuenta del usuario. No necesita
-PHP ni base de datos: la sesión, la licencia y el historial salen de **Supabase**, el mismo
-proyecto que usa la app.
+Sitio estático para `pidf.app`: presentación, demos, descargas y cuenta del usuario. No
+necesita PHP ni base de datos: la sesión, la licencia y el historial salen de **Supabase**,
+el mismo proyecto que usa la app.
 
 **En producción:** https://pidf.app (y `https://www.pidf.app`).
 
@@ -10,15 +10,31 @@ proyecto que usa la app.
 
 | Archivo | Qué es |
 |---|---|
-| `index.html` | Portada: qué es πDF, descargas y formulario de entrar/crear cuenta |
-| `panel.html` | Panel del usuario: plan y licencia, dispositivos, últimos envíos |
-| `config.js` | URL del proyecto y clave pública (publishable). **No** contiene secretos |
+| `index.html` | Portada: portada, demos, descargas, precio, preguntas y formulario de cuenta |
+| `panel.html` | Panel del usuario: licencia, dispositivos y últimos envíos |
+| `estilos.css` | Todo el diseño (tema oscuro, rejillas, demos, adaptación a movil) |
+| `app.js` | Aparicion al hacer scroll, demos interactivos y formulario de cuenta |
+| `panel.js` | Carga la licencia, los dispositivos y el historial |
+| `config.js` | URL del proyecto y clave publica (publishable). **No** contiene secretos |
 
-La clave de `config.js` es la **anon/publishable**: está pensada para el navegador. Lo que
-protege los datos son las políticas RLS de Supabase, no esa clave. La clave `service_role`
-**nunca** se pone aquí.
+La clave de `config.js` es la **anon/publishable**: esta pensada para el navegador. Lo que
+protege los datos son las politicas RLS de Supabase, no esa clave. La clave `service_role`
+**nunca** se pone aqui.
 
-## Cómo está publicado (todo gratis)
+Sin dependencias: no hay framework, ni fuentes externas, ni imagenes. Los iconos son SVG en
+linea y las capturas de la app se sustituyeron por demos hechos con HTML y CSS para no
+publicar datos de documentos reales. La unica libreria externa es `supabase-js` (CDN) para
+el formulario de cuenta.
+
+## Demos de la portada
+
+1. **Etiqueta 4x6**: al pulsar «Detectar la etiqueta» el marco de recorte se ajusta a la
+   etiqueta de la hoja y aparece la bandeja de impresion.
+2. **Anotar y firmar**: botones que aplican resaltado, subrayado y una firma dibujada con
+   animacion de trazo (`stroke-dashoffset`).
+3. **Impresion remota**: diagrama movil -> nube -> PC con un punto que viaja.
+
+## Como esta publicado (todo gratis)
 
 ```
 Dynadot  ->  nameservers  ->  Cloudflare (DNS + CDN + SSL)
@@ -33,29 +49,27 @@ Dynadot  ->  nameservers  ->  Cloudflare (DNS + CDN + SSL)
 - **DNS**: Cloudflare, plan Free. Los *nameservers* estan puestos en Dynadot
   (`kareem.ns.cloudflare.com`, `nancy.ns.cloudflare.com`).
 - **Hosting**: Worker con activos estaticos llamado `pidf-web` (Workers & Pages -> pidf-web).
-  Un Worker de solo activos **no** admite "dominios personalizados"; por eso se sirve con
-  **Routes** de la zona (`pidf.app/*` y `www.pidf.app/*`), que exigen que el nombre tenga un
-  registro proxied. Los A `185.53.179.149` que hay en la zona son los del antiguo parking:
-  el proxy los tapa y la Route responde antes, asi que no interfieren.
+  Un Worker de solo activos **no** admite «dominios personalizados»; por eso se sirve con
+  **Routes** de la zona (`pidf.app/*` y `www.pidf.app/*`).
 - **Correo**: Brevo con el dominio `pidf.app` **autenticado** (DKIM + DMARC + brevo-code).
 - **Auth**: Supabase `pidf-cloud`. *Site URL* = `https://pidf.app`,
   *Redirect URLs* = `https://pidf.app/**` y `https://www.pidf.app/**`.
 - **SMTP**: Supabase envia con el relay de Brevo (`smtp-relay.brevo.com:587`) desde
-  `no-reply@pidf.app`, con nombre `πDF`. Sube el limite a 30 correos/hora.
-  La contrasena SMTP vive **solo** en el panel de Supabase; no se versiona aqui.
+  `no-reply@pidf.app`, con nombre `piDF`. Sube el limite a 30 correos/hora.
 
-## Cómo actualizar el sitio
+## Como actualizar el sitio
 
 1. Edita los archivos de esta carpeta.
 2. Cloudflare -> **Workers & Pages** -> `pidf-web` -> **Nueva implementación**.
-3. Arrastra `index.html`, `panel.html` y `config.js` -> **Implementar**.
+3. Arrastra **los seis archivos** (`index.html`, `panel.html`, `estilos.css`, `app.js`,
+   `panel.js`, `config.js`) -> **Implementar**.
 4. Comprueba con `curl -s https://pidf.app/` que aparece el cambio.
 
-> Alternativa con CLI: `npx wrangler deploy` apuntando a esta carpeta.
+> Si olvidas subir un archivo, el Worker lo pierde: la carga reemplaza el contenido entero.
 
 ## Notas
 
 - `InfinityFree` se descarto: la cuenta ya tiene 5 dominios personalizados y el alta de
-  `pidf.app` no se completa (Livewire responde 200 pero no guarda). El Worker es mas rapido,
-  no tiene FTP y despliega en segundos.
-- No hace falta el archivo `CNAME` (era del plan de GitHub Pages).
+  `pidf.app` no se completa (Livewire responde 200 pero no guarda).
+- Los enlaces de descarga apuntan a `releases/latest/download/<archivo>`, asi que siguen
+  funcionando aunque cambie la version.
