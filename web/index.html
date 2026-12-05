@@ -145,6 +145,11 @@
   cliente.auth.getSession().then(({ data }) => {
     if (data.session) location.href = 'panel.html';
   });
+
+  // El enlace del correo vuelve con los tokens en el hash: en cuanto hay sesión, al panel.
+  cliente.auth.onAuthStateChange((evento, sesion) => {
+    if (sesion && (evento === 'SIGNED_IN' || evento === 'INITIAL_SESSION')) location.href = 'panel.html';
+  });
 </script>
 </body>
 </html>
