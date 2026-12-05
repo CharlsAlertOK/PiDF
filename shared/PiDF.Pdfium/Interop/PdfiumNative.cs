@@ -175,6 +175,14 @@ internal static unsafe partial class PdfiumNative
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     internal static partial int FPDFAnnot_GetSubtype(nint annot);
 
+    /// <summary>
+    /// Lee un valor de texto del diccionario de la anotación (clave «T», «V», «FT»…).
+    /// Devuelve una cadena vacía si la clave no está.
+    /// </summary>
+    [LibraryImport(Library)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial uint FPDFAnnot_GetStringValue(nint annot, [MarshalAs(UnmanagedType.LPStr)] string key, nint buffer, uint length);
+
     [LibraryImport(Library)]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     [return: MarshalAs(UnmanagedType.Bool)]

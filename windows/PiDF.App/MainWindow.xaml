@@ -193,6 +193,11 @@
                   ToolTip="Reconocer el texto de un documento escaneado y guardarlo como texto" />
           <Button Margin="6,0,0,0"
                   Padding="10,4"
+                  Command="{Binding FillFormFieldsCommand}"
+                  Content="Formulario…"
+                  ToolTip="Rellenar los campos de un formulario PDF" />
+          <Button Margin="6,0,0,0"
+                  Padding="10,4"
                   Command="{Binding ExportPageToPngCommand}"
                   Content="PNG…"
                   ToolTip="Guardar la página actual como imagen PNG" />

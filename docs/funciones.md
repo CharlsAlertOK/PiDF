@@ -78,10 +78,15 @@ interfaz, archivos, notificaciones y el binario de PDFium.
 
 | Función | Dónde | Windows | Android | iOS |
 |---|---|---|---|---|
-| Rellenar campos (texto, casilla, lista, fecha) | `PiDF.Forms` (nuevo) | Planificado | Planificado | Planificado |
+| Rellenar campos (texto y casilla) | `PiDF.Pdfium` | **Hecho** | Planificado | Planificado |
 | Crear campos nuevos | igual | Planificado | — | — |
 | Aplanar el formulario | igual | Planificado | Planificado | Planificado |
 | Importar / exportar FDF y XFDF | igual | Planificado | Planificado | Planificado |
+
+> Los valores se leen y escriben en el diccionario de cada widget (`/T`, `/V`, `/FT`). Las
+> funciones `FPDFAnnot_GetFormField*` necesitan `FPDFDOC_InitFormFillEnvironment` y sin él el
+> proceso se cae (comprobado); el diccionario hace lo mismo sin ese riesgo. Falta por cubrir la
+> lista desplegable (`/Ch`) con sus opciones, que necesita leer el array `/Opt`.
 
 ### Módulo 6 · Organizar páginas (E3)
 

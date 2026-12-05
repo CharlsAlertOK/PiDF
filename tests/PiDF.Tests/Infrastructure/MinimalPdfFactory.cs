@@ -271,6 +271,26 @@ internal static class MinimalPdfFactory
         return Assemble(objects);
     }
 
+    /// <summary>
+    /// PDF de una página con dos campos de formulario: un campo de texto («nombre») y una
+    /// casilla («acepto»), construidos como AcroForm de verdad.
+    /// </summary>
+    public static byte[] FormDocument()
+    {
+        var bodies = new List<string>
+        {
+            "<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [5 0 R 6 0 R] /DA (/Helv 0 Tf 0 g) /DR << /Font << /Helv 7 0 R >> >> >> >>",
+            "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Annots [5 0 R 6 0 R] /Contents 4 0 R >>",
+            "<< /Length 46 >>\nstream\nBT /Helv 14 Tf 72 740 Td (Formulario de prueba) Tj ET\nendstream",
+            "<< /Type /Annot /Subtype /Widget /FT /Tx /T (nombre) /V (sin valor) /Rect [72 700 300 730] /P 3 0 R /F 4 /DA (/Helv 12 Tf 0 g) >>",
+            "<< /Type /Annot /Subtype /Widget /FT /Btn /T (acepto) /V /Off /Rect [72 650 90 668] /P 3 0 R /F 4 /AS /Off >>",
+            "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>",
+        };
+
+        return Assemble(bodies);
+    }
+
     private static byte[] Assemble(List<string> bodies)
     {
         var builder = new StringBuilder();

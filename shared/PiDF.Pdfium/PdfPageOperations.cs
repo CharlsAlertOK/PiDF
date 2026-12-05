@@ -11,6 +11,57 @@ public static class PdfPageOperations
     public static byte[] Reorder(byte[] source, IReadOnlyList<int> order, string? password = null)
         => Build(source, order, null, password);
 
+    /// <summary>Campos de formulario de todo el documento, en orden de página.</summary>
+    public static IReadOnlyList<PdfFormField> GetFormFields(byte[] source, string? password = null)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+
+        using var document = PdfiumDocument.Load(source, password);
+        var fields = new List<PdfFormField>();
+
+        for (var index = 0; index < document.PageCount; index++)
+        {
+            using var page = document.LoadPage(index);
+            fields.AddRange(page.GetFormFields());
+        }
+
+        return fields;
+    }
+
+    /// <summary>
+    /// Rellena los campos indicados (nombre → valor) y devuelve el documento resultante.
+    /// Solo toca las anotaciones de formulario que ya existen: no crea campos nuevos.
+    /// </summary>
+    /// <returns>Cuántos widgets se actualizaron.</returns>
+    public static byte[] FillForm(
+        byte[] source,
+        IReadOnlyDictionary<string, string> values,
+        out int updated,
+        string? password = null)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+
+        if (values.Count == 0)
+        {
+            throw new ArgumentException("No hay ningún valor que escribir.", nameof(values));
+        }
+
+        using var document = PdfiumDocument.Load(source, password);
+
+        updated = 0;
+        for (var index = 0; index < document.PageCount; index++)
+        {
+            using var page = document.LoadPage(index);
+
+            foreach (var (name, value) in values)
+            {
+                updated += page.SetFormFieldValue(name, value);
+            }
+        }
+
+        return document.SaveBytes();
+    }
+
     /// <summary>Extrae las páginas indicadas a un documento nuevo.</summary>
     public static byte[] Extract(byte[] source, IReadOnlyList<int> pages, string? password = null)
         => Build(source, pages, null, password);

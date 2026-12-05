@@ -1,0 +1,77 @@
+<Window x:Class="PiDF.App.Views.FormFieldsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Rellenar formulario"
+        Width="560"
+        Height="520"
+        MinWidth="420"
+        MinHeight="320"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource ApplicationBackgroundBrush}">
+  <Grid Margin="20">
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="*" />
+      <RowDefinition Height="Auto" />
+    </Grid.RowDefinitions>
+
+    <TextBlock Grid.Row="0"
+               Margin="0,0,0,12"
+               Opacity="0.75"
+               TextWrapping="Wrap"
+               Text="Escribe el valor de cada campo. En las casillas, escribe «sí» para marcarla y «no» para dejarla vacía." />
+
+    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+      <ItemsControl ItemsSource="{Binding Fields}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate>
+            <Border Margin="0,0,0,8"
+                    Padding="12,10"
+                    Background="{DynamicResource ApplicationBackgroundBrush}"
+                    BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+                    BorderThickness="1"
+                    CornerRadius="8">
+              <Grid>
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*" />
+                  <ColumnDefinition Width="8" />
+                  <ColumnDefinition Width="200" />
+                </Grid.ColumnDefinitions>
+
+                <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                  <TextBlock FontWeight="SemiBold" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                  <TextBlock Opacity="0.6" FontSize="11">
+                    <Run Text="{Binding KindName}" />
+                    <Run Text="· página" />
+                    <Run Text="{Binding PageLabel}" />
+                  </TextBlock>
+                </StackPanel>
+
+                <TextBox Grid.Column="2"
+                         Height="32"
+                         VerticalContentAlignment="Center"
+                         IsEnabled="{Binding CanEdit}"
+                         Text="{Binding Value, UpdateSourceTrigger=PropertyChanged}"
+                         ToolTip="{Binding Hint}" />
+              </Grid>
+            </Border>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </ScrollViewer>
+
+    <StackPanel Grid.Row="2"
+                Margin="0,16,0,0"
+                HorizontalAlignment="Right"
+                Orientation="Horizontal">
+      <Button MinWidth="96"
+              Margin="0,0,8,0"
+              Click="OnCancel"
+              Content="Cancelar" />
+      <Button MinWidth="110"
+              Click="OnAccept"
+              Content="Rellenar"
+              IsDefault="True" />
+    </StackPanel>
+  </Grid>
+</Window>

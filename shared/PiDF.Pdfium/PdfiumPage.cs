@@ -1,4 +1,5 @@
-﻿using PiDF.Pdfium.Interop;
+﻿using System.Runtime.InteropServices;
+using PiDF.Pdfium.Interop;
 namespace PiDF.Pdfium;
 
 /// <summary>PÃ¡gina cargada del motor. Se usa para consultar tamaÃ±o y renderizar regiones.</summary>
@@ -346,6 +347,151 @@ public sealed unsafe class PdfiumPage : IDisposable
         }
 
         return tipos;
+    }
+
+    // --- Formularios ----------------------------------------------------------
+
+    private const int WidgetSubtype = 20;
+
+    /// <summary>
+    /// Campos de formulario (AcroForm) que hay en esta página. Se leen del diccionario de
+    /// cada widget: las funciones de «form fill» de PDFium necesitan un entorno aparte y
+    /// revientan al usarlas sin él.
+    /// </summary>
+    public IReadOnlyList<PdfFormField> GetFormFields()
+    {
+        ObjectDisposedException.ThrowIf(_disposed != 0, this);
+
+        var total = AnnotationCount;
+        var fields = new List<PdfFormField>();
+
+        for (var index = 0; index < total; index++)
+        {
+            var annot = PdfiumNative.FPDFPage_GetAnnot(_page, index);
+            if (annot == 0 || PdfiumNative.FPDFAnnot_GetSubtype(annot) != WidgetSubtype)
+            {
+                continue;
+            }
+
+            var name = ReadEntry(annot, "T");
+            if (name.Length == 0)
+            {
+                continue;
+            }
+
+            var kind = KindFromType(ReadEntry(annot, "FT"));
+            var value = ReadEntry(annot, "V");
+
+            if (kind == PdfFormFieldKind.CheckBox && value.Length == 0)
+            {
+                value = ReadEntry(annot, "AS");
+            }
+
+            fields.Add(new PdfFormField(Index, name, kind, value));
+        }
+
+        return fields;
+    }
+
+    /// <summary>
+    /// Escribe el valor de un campo por su nombre. Devuelve cuántos widgets se
+    /// actualizaron: un mismo campo puede tener varios (una casilla, una opción…).
+    /// En las casillas se escribe también el estado de apariencia, que es lo que hace
+    /// que se vea marcada.
+    /// </summary>
+    public int SetFormFieldValue(string name, string value)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(name);
+        ArgumentNullException.ThrowIfNull(value);
+        ObjectDisposedException.ThrowIf(_disposed != 0, this);
+
+        var updated = 0;
+        var total = AnnotationCount;
+
+        for (var index = 0; index < total; index++)
+        {
+            var annot = PdfiumNative.FPDFPage_GetAnnot(_page, index);
+            if (annot == 0 || PdfiumNative.FPDFAnnot_GetSubtype(annot) != WidgetSubtype)
+            {
+                continue;
+            }
+
+            if (!string.Equals(ReadEntry(annot, "T"), name, StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            var isButton = ReadEntry(annot, "FT") == "Btn";
+            var final = isButton ? NormalizeCheckBoxValue(value) : value;
+
+            if (WriteEntry(annot, "V", final))
+            {
+                updated++;
+            }
+
+            if (isButton)
+            {
+                _ = WriteEntry(annot, "AS", final);
+            }
+        }
+
+        return updated;
+    }
+
+    /// <summary>«sí», «true», «1» o «x» marcan la casilla; el resto la deja en Off.</summary>
+    private static string NormalizeCheckBoxValue(string value)
+    {
+        var normalized = value.Trim();
+
+        return normalized.ToLowerInvariant() switch
+        {
+            "1" or "si" or "sí" or "s" or "true" or "verdadero" or "x" or "yes" or "on" or "marcado" => "Yes",
+            "" or "0" or "no" or "false" or "falso" or "off" => "Off",
+            _ => normalized,
+        };
+    }
+
+    private static PdfFormFieldKind KindFromType(string type) => type switch
+    {
+        "Tx" => PdfFormFieldKind.TextField,
+        "Btn" => PdfFormFieldKind.CheckBox,
+        "Ch" => PdfFormFieldKind.ComboBox,
+        "Sig" => PdfFormFieldKind.Signature,
+        _ => PdfFormFieldKind.Unknown,
+    };
+
+    private static string ReadEntry(nint annot, string key)
+    {
+        var bytes = PdfiumNative.FPDFAnnot_GetStringValue(annot, key, 0, 0);
+        if (bytes <= 2)
+        {
+            return string.Empty;
+        }
+
+        var buffer = (nint)NativeMemory.Alloc(bytes);
+        try
+        {
+            return PdfiumNative.FPDFAnnot_GetStringValue(annot, key, buffer, bytes) == 0
+                ? string.Empty
+                : Marshal.PtrToStringUni(buffer) ?? string.Empty;
+        }
+        finally
+        {
+            NativeMemory.Free((void*)buffer);
+        }
+    }
+
+    private static bool WriteEntry(nint annot, string key, string value)
+    {
+        var pointer = Marshal.StringToCoTaskMemUni(value);
+        try
+        {
+            return PdfiumNative.FPDFAnnot_SetStringValue(annot, key, pointer);
+        }
+        finally
+        {
+            Marshal.FreeCoTaskMem(pointer);
+        }
     }
 
     /// <summary>

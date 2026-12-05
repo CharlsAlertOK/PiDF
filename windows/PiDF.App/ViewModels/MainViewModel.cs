@@ -907,6 +907,60 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         }
     }
 
+    /// <summary>
+    /// Lista los campos de formulario del documento y deja rellenarlos. Los valores se
+    /// escriben como anotaciones de formulario reales: los ve cualquier lector de PDF.
+    /// </summary>
+    [RelayCommand]
+    private async Task FillFormFields()
+    {
+        var content = _content;
+        if (content is null)
+        {
+            return;
+        }
+
+        IReadOnlyList<PdfFormField> fields;
+
+        try
+        {
+            fields = await Task.Run(() => PdfPageOperations.GetFormFields(content, _password));
+        }
+        catch (Exception exception) when (exception is InvalidOperationException or PdfiumException)
+        {
+            StatusText = $"No se pudieron leer los campos del formulario: {exception.Message}";
+            return;
+        }
+
+        if (fields.Count == 0)
+        {
+            StatusText = "Este documento no tiene campos de formulario que rellenar.";
+            return;
+        }
+
+        var window = new FormFieldsWindow(fields)
+        {
+            Owner = Application.Current?.MainWindow,
+        };
+
+        if (window.ShowDialog() != true)
+        {
+            return;
+        }
+
+        var values = window.ChangedValues;
+        if (values.Count == 0)
+        {
+            StatusText = "No has cambiado ningún campo.";
+            return;
+        }
+
+        await ApplyEditAsync(
+            actual => PdfPageOperations.FillForm(actual, values, out _, _password),
+            $"Formulario rellenado: {values.Count} campo(s). Guarda para conservarlo.",
+            keepPage: CurrentPage);
+    }
+
     /// <summary>Guarda la página actual como imagen PNG a 150 ppp.</summary>
     [RelayCommand]
     private Task ExportPageToPng()

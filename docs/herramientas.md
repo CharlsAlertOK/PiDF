@@ -1,6 +1,6 @@
-# OCR y comprimir
+# OCR, comprimir y formularios
 
-Dos herramientas que trabajan sobre el documento abierto. Están en la barra del editor de
+Tres herramientas que trabajan sobre el documento abierto. Están en la barra del editor de
 Windows, junto a «Dividir…».
 
 ## Reconocer texto (OCR)
@@ -27,3 +27,24 @@ calidad 55) y reconstruyendo el PDF con el tamaño de página original.
   archivo de trabajo. El original no se toca; se guarda un archivo nuevo (`-comprimido.pdf`).
 - Si el resultado pesa más que el original, el programa lo dice y no lo disimula: ese documento
   ya estaba optimizado y comprimirlo solo empeora la calidad.
+
+## Rellenar un formulario
+
+Pulsa **Formulario…** y aparece la lista de campos del documento con su nombre, su tipo y la
+página en la que están. Escribes los valores y pulsas «Rellenar».
+
+- Los valores se guardan como anotaciones de formulario reales (`/V` en el widget), así que los
+  ve cualquier lector: Acrobat, Edge, Chrome, Foxit.
+- En las casillas escribe **sí** para marcarla y **no** para dejarla vacía. También acepta
+  `1`/`0`, `true`/`false`, `x` y `on`/`off`.
+- Solo se rellenan los campos que ya existen. Crear campos nuevos, o firmar un campo de firma,
+  es otra cosa y todavía no está.
+- El documento se guarda cuando tú guardas: rellenar no cambia el archivo hasta entonces.
+
+Detalle de implementación: los campos se leen del diccionario de cada widget (`/T`, `/V`, `/FT`)
+en lugar de usar `FPDFAnnot_GetFormField*`. Esas funciones necesitan un entorno de formularios
+(`FPDFDOC_InitFormFillEnvironment`) y sin él el proceso revienta; se comprobó en ejecución. El
+recorrido por el diccionario no necesita nada de eso y hace lo mismo para leer y escribir.
+
+Comprobado de punta a punta: se rellena un PDF de prueba, se guarda con `FPDF_SaveAsCopy` y, al
+volver a abrirlo, los valores siguen ahí (`nombre = 'Carlos prueba'`, `acepto = 'Yes'`).
