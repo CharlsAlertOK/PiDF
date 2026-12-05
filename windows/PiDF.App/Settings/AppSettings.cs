@@ -37,6 +37,12 @@ public sealed class AppSettings
     /// <summary>Token de renovación, para no pedir la contraseña cada vez.</summary>
     public string? CloudRefreshToken { get; set; }
 
+    /// <summary>
+    /// Clave propia de este equipo, para poder cerrarle la sesión desde otro sitio.
+    /// Se genera la primera vez y no cambia.
+    /// </summary>
+    public string? CloudDeviceKey { get; set; }
+
     /// <summary>Servidor de impresión activo al arrancar.</summary>
     public bool CloudServerEnabled { get; set; }
 

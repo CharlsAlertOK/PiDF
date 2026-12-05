@@ -131,6 +131,16 @@ public sealed partial class CloudViewModel : ObservableObject, IDisposable
     /// <summary>Cuentas a las que puedo enviar: la mía y las que me comparten.</summary>
     public ObservableCollection<CloudAccountInfo> Accounts { get; } = [];
 
+    /// <summary>Cliente autenticado, para que la ventana de la cuenta consulte saldo y equipos.</summary>
+    public SupabaseClient? Client => _client;
+
+    /// <summary>Clave propia de este equipo, para saber cuál es en la lista.</summary>
+    public string DeviceKey => _settings.CloudDeviceKey ?? string.Empty;
+
+    public string ProjectUrl => CloudUrl;
+
+    public string ProjectKey => AnonKey;
+
     [ObservableProperty]
     private CloudAccountInfo? _selectedAccount;
 
@@ -885,21 +895,57 @@ public sealed partial class CloudViewModel : ObservableObject, IDisposable
         });
     }
 
+    /// <summary>
+    /// Da de alta este equipo y devuelve su identificador. Si alguien cerró su sesión
+    /// desde otro sitio, se lanza un error para no dejar entrar al equipo.
+    /// </summary>
     private async Task<Guid> RegisterDeviceAsync(CancellationToken cancellationToken)
     {
         var result = await _client!.RpcAsync(
             "register_device",
-            new { p_name = Environment.MachineName, p_platform = "windows" },
+            new
+            {
+                p_key = EnsureDeviceKey(),
+                p_name = Environment.MachineName,
+                p_platform = "windows",
+                p_version = typeof(CloudViewModel).Assembly.GetName().Version?.ToString(3) ?? "dev",
+            },
             cancellationToken).ConfigureAwait(true);
 
-        var text = result.ValueKind switch
+        var row = result.ValueKind switch
         {
-            JsonValueKind.String => result.GetString(),
-            JsonValueKind.Object when result.TryGetProperty("register_device", out var value) => value.GetString(),
-            _ => null,
+            JsonValueKind.Array when result.GetArrayLength() > 0 => result[0],
+            JsonValueKind.Object when result.TryGetProperty("register_device", out var inner) => inner,
+            _ => default,
         };
 
-        return Guid.TryParse(text, out var id) ? id : Guid.Empty;
+        if (row.ValueKind != JsonValueKind.Object)
+        {
+            return Guid.Empty;
+        }
+
+        if (row.TryGetProperty("revoked", out var revocado) && revocado.ValueKind == JsonValueKind.True)
+        {
+            throw new InvalidOperationException(
+                "La sesión de este equipo se cerró desde otro dispositivo. Vuelve a entrar para continuar.");
+        }
+
+        return row.TryGetProperty("device_id", out var id) && Guid.TryParse(id.GetString(), out var guid)
+            ? guid
+            : Guid.Empty;
+    }
+
+    /// <summary>Clave propia y estable de este equipo, para poder cerrarle la sesión.</summary>
+    private string EnsureDeviceKey()
+    {
+        if (!string.IsNullOrWhiteSpace(_settings.CloudDeviceKey))
+        {
+            return _settings.CloudDeviceKey;
+        }
+
+        _settings.CloudDeviceKey = Guid.NewGuid().ToString("n");
+        _settings.Save();
+        return _settings.CloudDeviceKey;
     }
 
     private async Task PublishPrintersAsync(Guid accountId, CancellationToken cancellationToken)

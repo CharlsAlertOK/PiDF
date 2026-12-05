@@ -99,8 +99,12 @@ El catálogo ya está creado en la cuenta **Pidf.app (Tech Solutions LLC)**, en 
 | Ilimitado | 3,99 $/mes · 29,99 $/año | `price_1UjR0XItT0zQfkmZyYRZytrz` · `price_1UjR0XItT0zQfkmZC10IK7L3` |
 
 Los identificadores viven en la tabla `plans` (migración `007_plans.sql`), así que
-cambiar un precio es cambiar una fila, no recompilar. Los pasos que quedan (clave
-secreta, webhook, portal de cliente y despliegue de las funciones) están en
+cambiar un precio es cambiar una fila, no recompilar.
+
+La conexión está hecha y probada de punta a punta: la clave secreta y el `whsec_`
+del webhook están guardados en Supabase, el webhook está activo con los cinco
+eventos, y una compra de prueba de 300 puntos creó su lote y su movimiento en el
+libro (y un reintento del mismo aviso no duplicó nada). Los detalles, en
 [`supabase/README.md`](../supabase/README.md).
 
 ## Los tres planes

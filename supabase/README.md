@@ -16,6 +16,8 @@ dispositivos. Las migraciones ya están aplicadas en el proyecto `pidf-cloud`
 | `006_admin.sql` | Pedidos, devoluciones y panel de administración |
 | `007_plans.sql` | `plans` (los 5 precios de Stripe), puntos por lotes, `stripe_events` |
 | `008_devices.sql` | `devices`, `register_device`, `device_heartbeat`, cierres de sesión |
+| `009_grants.sql` | Permisos de las tablas nuevas para `service_role` y `authenticated` |
+| `010_ledger_admin.sql` | El libro de puntos no bloquea el borrado de una cuenta |
 
 ## Funciones (Edge Functions)
 
@@ -71,12 +73,14 @@ en la tabla `plans`, así que ni la web ni la app llevan precios escritos a mano
 
 ### Webhook
 
-1. Stripe → **Developers → Webhooks → Add endpoint**.
-2. URL: `https://gyzzubmlwlgjmvzdbmvi.supabase.co/functions/v1/stripe-webhook`.
-3. Eventos: `checkout.session.completed`, `invoice.paid`,
-   `invoice.payment_failed`, `customer.subscription.updated`,
-   `customer.subscription.deleted`.
-4. Copiar el `whsec_…` y guardarlo con `supabase secrets set`.
+Ya está creado y activo (`we_1UjRVQItT0zQfkmZXCU1LDBN`), apuntando a
+`https://gyzzubmlwlgjmvzdbmvi.supabase.co/functions/v1/stripe-webhook` con los
+cinco eventos: `checkout.session.completed`, `invoice.paid`,
+`invoice.payment_failed`, `customer.subscription.updated` y
+`customer.subscription.deleted`.
+
+Si hay que rehacerlo: Stripe → **Developers → Webhooks → Add endpoint**, misma
+URL y mismos eventos; después copiar el `whsec_…` con `supabase secrets set`.
 
 ### Panel de cliente
 
@@ -88,3 +92,21 @@ aparecer disponibles para cambiar.
 
 Los precios están en modo real. Para probar, crear los mismos precios en modo
 de prueba (Stripe permite copiarlos) y usar la tarjeta **4242 4242 4242 4242**.
+
+## Estado (5 de diciembre de 2026)
+
+Comprobado de punta a punta con un usuario de prueba, que luego se borró:
+
+| Paso | Resultado |
+|---|---|
+| Alta de usuario | la cuenta y el miembro se crean solos (`on_auth_user_created_account`) |
+| `checkout` con sesión real | devuelve una URL de `checkout.stripe.com` |
+| `stripe-webhook` con un evento firmado | responde 200 y apunta el evento |
+| Puntos de una compra de 300 | lote de 300 y movimiento con saldo 300 |
+| Reenvío del mismo evento | `{"repetido":true}` y **no** duplica los puntos |
+| Webhook sin firma | 400 |
+| `checkout`, `portal` y `session-revoke` sin sesión | 401 |
+
+Queda pendiente activar el **portal de cliente** en Stripe
+(**Settings → Billing → Customer portal**) para que «Cambiar tarjeta o
+cancelar» funcione.
