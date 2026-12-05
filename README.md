@@ -71,7 +71,7 @@ La app de escritorio es gratis y no necesita cuenta. La **nube** (imprimir desde
 
 ## Precio
 
-Editar, anotar, firmar, pasar OCR y recortar etiquetas 4×6 en tu propio equipo es **gratis para siempre**. Solo se paga el servidor que hace de puente entre tus dispositivos.
+Editar, anotar, firmar, pasar OCR y recortar etiquetas 4×6 en tu propio equipo es **gratis para siempre**. Solo se paga el servidor que hace de puente entre tus dispositivos. Precios **con IVA incluido**.
 
 | Plan | Precio | Para quién |
 |---|---|---|

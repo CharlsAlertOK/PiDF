@@ -89,38 +89,69 @@ Lo que cuesta de verdad el servicio:
 
 | Concepto | Coste |
 |---|---|
-| Supabase Pro (base de datos, archivos y 5 GB de salida) | 25 $/mes ≈ 23 € |
+| Supabase **gratis** (1 GB de archivos, 5 GB de salida, 50.000 usuarios) | **0 €** hasta unos 25.000 trabajos al mes |
+| Supabase **Pro**, cuando se llena | 25 $/mes ≈ 23 € (100 GB de archivos, 250 GB de salida) |
+| Cloudflare Workers y Pages | 0 € hasta 100.000 peticiones al día (5 $/mes cuando se pasa) |
+| Correo transaccional (Resend) | 0 € hasta 3.000 al mes |
 | Dominio | ~1 €/mes |
-| Cloudflare Workers y Pages | 0 € hasta 100.000 peticiones al día |
-| Correo transaccional | 0 € hasta 3.000 al mes |
-| **Fijo** | **≈ 24 €/mes** |
-| Un trabajo enviado a imprimir (200 KB, 30 días, salida) | **menos de 0,001 €** |
+| **Fijo al empezar** | **≈ 1 €/mes** (solo el dominio) |
+| **Fijo con Supabase Pro** | **≈ 24–29 €/mes** |
+| Un trabajo enviado a imprimir (200 KB, 30 días, salida) | **~0,00002 €** |
 
-Con la comisión de Stripe (1,5 % + 0,25 € en la UE):
+Es decir: **el servicio puede arrancar sin coste fijo** y solo pasar a Supabase Pro cuando el uso
+lo pida. Cada trabajo cuesta veinte milésimas de céntimo, así que el precio no lo marca el consumo,
+lo marca el servidor encendido.
+
+Comisiones de cobrar y lo que se queda Hacienda (Stripe 1,5 % + 0,25 €, más Billing 0,7 % y Tax
+0,5 %, con el IVA español del 21 % incluido en el precio, como hace Adobe):
 
 | | Puntos 1,99 € | Ilimitado 3,99 € |
 |---|---|---|
-| Comisión | 0,28 € | 0,31 € |
-| Queda | **1,71 €** | **3,68 €** |
-| Suscriptores para cubrir los 24 € fijos | **15** | **7** |
+| Precio con IVA | 1,99 € | 3,99 € |
+| IVA que no es tuyo | 0,35 € | 0,69 € |
+| Ingreso real | 1,64 € | 3,30 € |
+| Comisiones de Stripe | 0,30 € | 0,36 € |
+| **Queda** | **1,35 €** | **2,94 €** |
+| Para cubrir los 24–29 € de Supabase Pro | **18–22 suscriptores** | **8–10 suscriptores** |
 
-Con 1.000 suscriptores a 2,99 € de media quedan unos **2.600 €/mes** después de comisiones e
-infraestructura.
+Con 1.000 suscriptores a 2,99 € de media (IVA incluido) quedan unos **2.140 €/mes** después de IVA,
+comisiones (~270 €) e infraestructura (~29 €).
+
+> **Truco de coste:** los PDFs se pueden mover a **Cloudflare R2** (0,015 $/GB al mes y **salida
+> gratis**) cuando el egreso de Supabase empiece a pesar. Ahí el coste por descarga desaparece.
 
 ### Comparación con lo que hay
 
+Precios consultados en las páginas oficiales el 5 de diciembre de 2026 (iLovePDF, Smallpdf, Sejda y
+Foxit los muestran en USD según el país desde el que se mire).
+
 | Servicio | Su plan de pago | Al mes |
 |---|---|---|
-| Adobe Acrobat Pro | 27,99 €/mes | ~28 € |
-| Smallpdf Pro | ~9 €/mes | ~9 € |
-| iLovePDF Premium | 4–7 €/mes | ~4–7 € |
-| Sejda | ~5,50 €/mes | ~5,50 € |
-| EaseUS PDF Editor | ~60 €/año | ~5 € |
-| PDF24 | gratis con publicidad | 0 € |
+| Adobe Acrobat Pro | 24,19 €/mes anual · 36,29 €/mes suelto | **24–36 €** |
+| Smallpdf Pro | 15 US$/mes · 10 US$/mes anual | 10–15 $ |
+| Foxit PDF Editor | 10,99 US$/mes · 129,99 US$/año | ~11 $ |
+| iLovePDF Premium | 9 US$/mes · 5 US$/mes anual | 5–9 $ |
+| Sejda | 7,50 US$/mes · 63 US$/año | ~5–7,5 $ |
+| PDF‑XChange Editor | 62 US$ una vez | ~5 $ el primer año |
+| Stirling PDF (autoalojado) | 1 US$/usuario/mes | 1 $ + tu servidor |
+| PDF24 · PDFgear | gratis | 0 € |
+| **πDF, puntos** | 1,99 €/mes | **1,99 €** |
 | **πDF, ilimitado** | 29,99 €/año | **2,50 €** |
 
-Y con una diferencia que los demás no tienen: **la edición en tu equipo es gratis para siempre**;
-solo se paga la nube.
+**Y ojo con los «ilimitados» de los demás**, que sí tienen trampa escrita en la letra pequeña:
+
+| Servicio | Dice | En realidad |
+|---|---|---|
+| iLovePDF Premium | «procesamiento ilimitado» | tope de **4 GB por archivo** y la IA en **2.000 créditos** |
+| Smallpdf Pro | «descargas ilimitadas» | la IA, a **50 MB / 100.000 palabras** |
+| Sejda | «sin límite de páginas ni de horas» | **100 páginas de OCR**, 500 MB por archivo, 21 min por tarea |
+| Foxit | — | IA en **300 créditos al mes** |
+
+πDF también tiene un tope (2.000 páginas al mes en el ilimitado), pero **está escrito y no se
+esconde**: pasado ese punto se avisa y el exceso se cobra en puntos, en vez de bloquear la cuenta.
+
+Y con una diferencia que ninguno de los de pago tiene: **la edición en tu equipo es gratis para
+siempre**; solo se paga la nube.
 
 ## Puntos: qué cuesta cada cosa
 
