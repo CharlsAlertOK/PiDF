@@ -29,7 +29,7 @@
   var dia = function (v) {
     return v ? new Date(v).toLocaleDateString('es-ES') : '—';
   };
-  var euros = function (centimos) {
+  var dolares = function (centimos) {
     return ((Number(centimos) || 0) / 100).toLocaleString('en-US', { style: 'currency', currency: 'USD' });
   };
   var chipEstado = function (estado) {
@@ -118,7 +118,7 @@
     var tarjetas = [
       ['Usuarios', d.usuarios, ''],
       ['Con licencia', d.pro, 'destacada'],
-      ['Ingresos', euros(d.ingresos_centimos), ''],
+      ['Ingresos', dolares(d.ingresos_centimos), ''],
       ['Tickets abiertos', d.tickets_abiertos, ''],
       ['Pedidos pendientes', d.pedidos_pendientes, ''],
       ['Devoluciones', d.devoluciones_abiertas, ''],
@@ -220,7 +220,7 @@
         '<td>' + esc(p.invoice_number || '—') + '</td>' +
         '<td>' + esc(p.email) + '</td>' +
         '<td>' + esc(p.concept) + '</td>' +
-        '<td>' + euros(p.amount_cents) + '</td>' +
+        '<td>' + dolares(p.amount_cents) + '</td>' +
         '<td>' + chipEstado(p.status) + '</td>' +
         '<td>' + dia(p.created_at) + '</td>' +
         '<td><div class="acciones-fila">' + (acciones || '—') + '</div></td>' +
@@ -259,7 +259,7 @@
 
     cuerpo.querySelectorAll('[data-devolver]').forEach(function (b) {
       b.addEventListener('click', async function () {
-        if (!window.confirm('¿Registrar una devolución de ' + euros(b.dataset.importe) + ' para ' + b.dataset.email + '?')) return;
+        if (!window.confirm('¿Registrar una devolución de ' + dolares(b.dataset.importe) + ' para ' + b.dataset.email + '?')) return;
         var motivo = window.prompt('Motivo de la devolución:', 'Solicitud del cliente') || 'Solicitud del cliente';
         var r = await cliente.from('refunds').insert({
           order_id: b.dataset.devolver, email: b.dataset.email,
@@ -295,7 +295,7 @@
       } else if (d.status === 'approved') {
         acciones = '<button class="boton mini" data-hecha="' + d.id + '">Marcar devuelta</button>';
       }
-      return '<tr><td>' + esc(d.email) + '</td><td>' + euros(d.amount_cents) + '</td><td>' + esc(d.reason) +
+      return '<tr><td>' + esc(d.email) + '</td><td>' + dolares(d.amount_cents) + '</td><td>' + esc(d.reason) +
         '</td><td>' + chipEstado(d.status) + '</td><td>' + dia(d.created_at) + '</td>' +
         '<td><div class="acciones-fila">' + (acciones || '—') + '</div></td></tr>';
     }).join('');

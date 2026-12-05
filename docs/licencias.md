@@ -134,7 +134,7 @@ Lo que cuesta de verdad el servicio:
 | Un trabajo enviado a imprimir (200 KB, 30 días, salida) | **~0,00002 $** |
 
 Es decir: **el servicio puede arrancar sin coste fijo** y solo pasar a Supabase Pro cuando el uso
-lo pida. Cada trabajo cuesta veinte milésimas de céntimo, así que el precio no lo marca el consumo,
+lo pida. Cada trabajo cuesta veinte milésimas de centavo, así que el precio no lo marca el consumo,
 lo marca el servidor encendido.
 
 Comisiones de cobrar (Stripe 2,9 % + 0,30 $ por tarjeta, más Billing 0,7 % y Tax 0,5 %; el sales
@@ -155,20 +155,21 @@ Con 1.000 suscriptores a 2,99 $ de media quedan unos **2.540 $/mes** después de
 
 > **Impuestos**: en EE. UU. el sales tax se suma al precio y solo se cobra donde la empresa tiene
 > presencia o supera el umbral del estado; Stripe Tax lo calcula y avisa de dónde hay que
-> registrarse. A la UE no se cobra IVA hasta pasar los 10.000 € al año de ventas y darse de alta en
-> el OSS.
+> registrarse. A la UE no se cobra IVA hasta pasar los 10.000 € al año de ventas (unos 11.000 $)
+> y darse de alta en el OSS.
 
 > **Truco de coste:** los PDFs se pueden mover a **Cloudflare R2** (0,015 $/GB al mes y **salida
 > gratis**) cuando el egreso de Supabase empiece a pesar. Ahí el coste por descarga desaparece.
 
 ### Comparación con lo que hay
 
-Precios consultados en las páginas oficiales el 5 de diciembre de 2026 (iLovePDF, Smallpdf, Sejda y
-Foxit los muestran en USD según el país desde el que se mire).
+Precios consultados en las páginas oficiales el 5 de diciembre de 2026. Como la cuenta que cobra
+está en EE. UU., todo va en dólares; los que la competencia publica en euros van pasados a dólares
+al cambio del día y marcados como aproximados.
 
 | Servicio | Su plan de pago | Al mes |
 |---|---|---|
-| Adobe Acrobat Pro | 24,19 €/mes anual · 36,29 €/mes suelto | **24–36 €** |
+| Adobe Acrobat Pro | ≈ 26–39 $/mes | **26–39 $** |
 | Smallpdf Pro | 15 US$/mes · 10 US$/mes anual | 10–15 $ |
 | Foxit PDF Editor | 10,99 US$/mes · 129,99 US$/año | ~11 $ |
 | iLovePDF Premium | 9 US$/mes · 5 US$/mes anual | 5–9 $ |
@@ -248,8 +249,8 @@ barato.
 - **Términos del servicio** y **política de privacidad** en la web (RGPD: datos de la
   cuenta y los PDF que pasan por la nube; los documentos se borran a los 30 días).
 - La empresa que cobra es **Tech Solutions LLC (Florida, EE. UU.)**: facturación con Stripe y
-  sales tax solo donde haya que registrarse. Si las ventas a la UE pasan de 10.000 € al año, toca
-  darse de alta en el **OSS** para el IVA europeo.
+  sales tax solo donde haya que registrarse. Si las ventas a la UE pasan de 10.000 € al año
+  (≈ 11.000 $), toca darse de alta en el **OSS** para el IVA europeo.
 - La GPL-3.0 obliga a publicar el código de la app, no el de la web ni el del servidor:
   el servicio puede ser privado.
 

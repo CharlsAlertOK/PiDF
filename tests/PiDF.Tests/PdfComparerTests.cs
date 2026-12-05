@@ -10,15 +10,15 @@ public sealed class PdfComparerTests
     [Fact]
     public void Compare_SenalaLasLineasQueCambian()
     {
-        var antes = MinimalPdfFactory.TextDocument("Presupuesto", "Total: 100 EUR");
-        var despues = MinimalPdfFactory.TextDocument("Presupuesto", "Total: 120 EUR");
+        var antes = MinimalPdfFactory.TextDocument("Presupuesto", "Total: 100 USD");
+        var despues = MinimalPdfFactory.TextDocument("Presupuesto", "Total: 120 USD");
 
         var diferencias = PdfComparer.Compare(antes, despues);
 
         var pagina = Assert.Single(diferencias);
         Assert.Equal(1, pagina.PageNumber);
-        Assert.Contains("Total: 100 EUR", pagina.Removed);
-        Assert.Contains("Total: 120 EUR", pagina.Added);
+        Assert.Contains("Total: 100 USD", pagina.Removed);
+        Assert.Contains("Total: 120 USD", pagina.Added);
         Assert.DoesNotContain("Presupuesto", pagina.Removed);
     }
 
