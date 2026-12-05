@@ -542,7 +542,39 @@ public partial class MainWindow : Window
                 _ = ViewModel.SelectAllTextAsync();
                 e.Handled = true;
                 return;
+
+            case Key.PageDown when control:
+                GoToPage(ViewModel.CurrentPage + 1);
+                e.Handled = true;
+                return;
+
+            case Key.PageUp when control:
+                GoToPage(ViewModel.CurrentPage - 1);
+                e.Handled = true;
+                return;
+
+            case Key.Home when control && !inTextBox:
+                GoToPage(1);
+                e.Handled = true;
+                return;
+
+            case Key.End when control && !inTextBox:
+                GoToPage(ViewModel.Session?.PageCount ?? 1);
+                e.Handled = true;
+                return;
         }
+    }
+
+    /// <summary>Salta a una página concreta, sin salirse del documento.</summary>
+    private void GoToPage(int page)
+    {
+        var total = ViewModel.Session?.PageCount ?? 0;
+        if (total <= 0)
+        {
+            return;
+        }
+
+        ViewModel.CurrentPage = Math.Clamp(page, 1, total);
     }
 
     private async void PrintCurrentDocument()
