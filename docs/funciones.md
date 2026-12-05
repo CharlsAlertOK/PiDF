@@ -116,12 +116,19 @@ interfaz, archivos, notificaciones y el binario de PDFium.
 | Marcar zonas y eliminar el contenido de verdad | `PiDF.Pdfium` | Planificado | Planificado | Planificado |
 | Comprobar que no queda recuperable | `PiDF.Pdfium` | Planificado | Planificado | Planificado |
 
-> **Comprobado el 4 de diciembre de 2026.** `FPDFPage_RemoveObject` de PDFium 160 no
-> funciona: devuelve `false` con índices válidos, tanto en un PDF generado a mano como en
-> uno creado por el propio PDFium con `FPDF_PageObj_NewTextObj`. El objeto sigue en la
-> página y el texto se sigue extrayendo. Por eso la redacción no puede apoyarse en esa API:
-> hace falta un reescritor propio del *content stream*, que es la pieza que falta para
-> cerrar E7. No se publica un botón que prometa borrar y solo tape.
+> **Comprobado el 4 de diciembre de 2026.** La API de edición de contenido de PDFium 160 no
+> aplica los cambios que dice aceptar:
+>
+> - `FPDFPage_RemoveObject` devuelve `false` con índices válidos (PDF generado a mano y PDF
+>   creado por el propio PDFium). El objeto sigue en la página y el texto se sigue extrayendo.
+> - `FPDFPage_InsertObject` devuelve `true`, pero el objeto insertado no aparece al renderizar
+>   la página: la marca de agua no se ve.
+>
+> Las **anotaciones** sí funcionan (`FPDFPage_CreateAnnot`, `FPDFAnnot_AddInkStroke`), y son
+> las que usa hoy «Resaltar», «Lápiz», «Flecha», etc. Lo que no funciona es tocar el contenido
+> de la página. Por eso redacción, marcas de agua fundidas y edición de texto necesitan un
+> reescritor propio del *content stream*: es la pieza que falta para cerrar E4 y E7. No se
+> publica un botón que prometa borrar y solo tape.
 
 ### Módulo 10 · Comprimir y optimizar (E8)
 
