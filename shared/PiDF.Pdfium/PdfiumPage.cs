@@ -574,6 +574,70 @@ public sealed unsafe class PdfiumPage : IDisposable
     /// Lee las anotaciones que hay en la página, con su tipo, caja, color, texto, autor y
     /// trazos. Es lo que necesita la exportación a XFDF.
     /// </summary>
+    /// <summary>Quita la anotación indicada de la página.</summary>
+    public bool RemoveAnnotation(int index)
+    {
+        ObjectDisposedException.ThrowIf(_disposed != 0, this);
+
+        if (index < 0 || index >= AnnotationCount)
+        {
+            return false;
+        }
+
+        return PdfiumNative.FPDFPage_RemoveAnnot(_page, index);
+    }
+
+    /// <summary>
+    /// Anotación que cae en un punto (en puntos del PDF, desde arriba), priorizando las
+    /// notas y los comentarios, que son las que llevan texto que leer.
+    /// </summary>
+    public PdfAnnotData? FindAnnotationAt(double x, double y)
+    {
+        ObjectDisposedException.ThrowIf(_disposed != 0, this);
+
+        var pdfY = Height - y;
+        PdfAnnotData? encontrada = null;
+
+        foreach (var anotacion in ReadAnnotations())
+        {
+            if (x < anotacion.Left || x > anotacion.Right || pdfY < anotacion.Bottom || pdfY > anotacion.Top)
+            {
+                continue;
+            }
+
+            encontrada = anotacion;
+
+            if (anotacion.Subtype is "Text" or "FreeText" && !string.IsNullOrWhiteSpace(anotacion.Contents))
+            {
+                return anotacion;
+            }
+        }
+
+        return encontrada;
+    }
+
+    /// <summary>Quita la anotación que cae en un punto; devuelve cuántas se quitaron.</summary>
+    public bool RemoveAnnotationAt(double x, double y)
+    {
+        ObjectDisposedException.ThrowIf(_disposed != 0, this);
+
+        var pdfY = Height - y;
+        var anotaciones = ReadAnnotations();
+        var count = AnnotationCount;
+
+        for (var index = 0; index < anotaciones.Count && index < count; index++)
+        {
+            var anotacion = anotaciones[index];
+
+            if (x >= anotacion.Left && x <= anotacion.Right && pdfY >= anotacion.Bottom && pdfY <= anotacion.Top)
+            {
+                return RemoveAnnotation(index);
+            }
+        }
+
+        return false;
+    }
+
     public IReadOnlyList<PdfAnnotData> ReadAnnotations()
     {
         ObjectDisposedException.ThrowIf(_disposed != 0, this);

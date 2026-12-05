@@ -256,6 +256,26 @@ public static unsafe class PdfPageContent
         return removed;
     }
 
+    /// <summary>Quita un objeto de contenido concreto de la página.</summary>
+    public static bool RemoveObject(PdfiumPage page, int index)
+    {
+        ArgumentNullException.ThrowIfNull(page);
+
+        if (index < 0 || index >= CountObjects(page))
+        {
+            return false;
+        }
+
+        var pageObject = PdfiumNative.FPDFPage_GetObject(page.Handle, index);
+        if (pageObject == 0 || !PdfiumNative.FPDFPage_RemoveObject(page.Handle, pageObject))
+        {
+            return false;
+        }
+
+        PdfiumNative.FPDFPageObj_Destroy(pageObject);
+        return PdfiumNative.FPDFPage_GenerateContent(page.Handle);
+    }
+
     /// <summary>
     /// Pinta un rectángulo relleno. Sirve para tapar un texto o una imagen antes de escribir
     /// encima: es la forma de «corregir» un PDF sin reescribir su contenido original.
@@ -289,6 +309,138 @@ public static unsafe class PdfPageContent
         }
 
         PdfiumNative.FPDFPageObj_SetFillColor(pathObject, red, green, blue, alpha);
+
+        // Sin fijar el modo de dibujo el rectángulo se inserta pero no se pinta.
+        _ = PdfiumNative.FPDFPath_SetDrawMode(pathObject, PdfiumNative.FPDF_FILLMODE_ALTERNATE, false);
+
+        if (!PdfiumNative.FPDFPage_InsertObject(page.Handle, pathObject))
+        {
+            PdfiumNative.FPDFPageObj_Destroy(pathObject);
+            return false;
+        }
+
+        return PdfiumNative.FPDFPage_GenerateContent(page.Handle);
+    }
+
+    /// <summary>
+    /// Pinta un rectángulo translúcido con mezcla multiplicar: el texto de debajo se sigue
+    /// leyendo. Es lo que se usa para resaltar, y se ve en cualquier lector porque queda
+    /// dentro del contenido de la página (PDFium no genera la apariencia de la anotación).
+    /// </summary>
+    public static bool HighlightArea(
+        PdfiumPage page,
+        double left,
+        double bottom,
+        double right,
+        double top,
+        byte red = 255,
+        byte green = 212,
+        byte blue = 0,
+        byte alpha = 110)
+    {
+        ArgumentNullException.ThrowIfNull(page);
+
+        var width = right - left;
+        var height = top - bottom;
+        if (width < 0.5 || height < 0.5)
+        {
+            return false;
+        }
+
+        var pathObject = PdfiumNative.FPDFPageObj_CreateNewRect(
+            (float)left, (float)bottom, (float)width, (float)height);
+
+        if (pathObject == 0)
+        {
+            return false;
+        }
+
+        PdfiumNative.FPDFPageObj_SetFillColor(pathObject, red, green, blue, alpha);
+
+        // El modo de mezcla «Multiply» no se aplica sin un grupo de transparencia y deja el
+        // objeto sin pintar; con alfa baja se lee igual el texto que queda debajo.
+        _ = PdfiumNative.FPDFPath_SetDrawMode(pathObject, PdfiumNative.FPDF_FILLMODE_ALTERNATE, false);
+        if (!PdfiumNative.FPDFPage_InsertObject(page.Handle, pathObject))
+        {
+            PdfiumNative.FPDFPageObj_Destroy(pathObject);
+            return false;
+        }
+
+        return PdfiumNative.FPDFPage_GenerateContent(page.Handle);
+    }
+
+    /// <summary>Dibuja el borde de un rectángulo con el color y el grosor indicados.</summary>
+    public static bool StrokeRectangle(
+        PdfiumPage page,
+        double left,
+        double bottom,
+        double right,
+        double top,
+        byte red,
+        byte green,
+        byte blue,
+        double strokeWidth = 1.5)
+    {
+        ArgumentNullException.ThrowIfNull(page);
+
+        var width = right - left;
+        var height = top - bottom;
+        if (width < 0.5 || height < 0.5)
+        {
+            return false;
+        }
+
+        var pathObject = PdfiumNative.FPDFPageObj_CreateNewRect(
+            (float)left, (float)bottom, (float)width, (float)height);
+
+        if (pathObject == 0)
+        {
+            return false;
+        }
+
+        PdfiumNative.FPDFPageObj_SetFillColor(pathObject, 0, 0, 0, 0);
+        PdfiumNative.FPDFPageObj_SetStrokeColor(pathObject, red, green, blue, 255);
+        PdfiumNative.FPDFPageObj_SetStrokeWidth(pathObject, (float)Math.Clamp(strokeWidth, 0.1, 40));
+        _ = PdfiumNative.FPDFPath_SetDrawMode(pathObject, PdfiumNative.FPDF_FILLMODE_NONE, true);
+
+        if (!PdfiumNative.FPDFPage_InsertObject(page.Handle, pathObject))
+        {
+            PdfiumNative.FPDFPageObj_Destroy(pathObject);
+            return false;
+        }
+
+        return PdfiumNative.FPDFPage_GenerateContent(page.Handle);
+    }
+
+    /// <summary>Dibuja una línea (subrayado o tachado) con el color y el grosor indicados.</summary>
+    public static bool StrokeLine(
+        PdfiumPage page,
+        double startX,
+        double startY,
+        double endX,
+        double endY,
+        byte red,
+        byte green,
+        byte blue,
+        double strokeWidth = 1.5)
+    {
+        ArgumentNullException.ThrowIfNull(page);
+
+        var pathObject = PdfiumNative.FPDFPageObj_CreateNewRect(
+            (float)Math.Min(startX, endX),
+            (float)Math.Min(startY, endY),
+            (float)Math.Max(1e-3, Math.Abs(endX - startX)),
+            (float)Math.Max(1e-3, Math.Abs(endY - startY)));
+
+        if (pathObject == 0)
+        {
+            return false;
+        }
+
+        PdfiumNative.FPDFPageObj_SetFillColor(pathObject, 0, 0, 0, 0);
+        PdfiumNative.FPDFPageObj_SetStrokeColor(pathObject, red, green, blue, 255);
+        PdfiumNative.FPDFPageObj_SetStrokeWidth(pathObject, (float)Math.Clamp(strokeWidth, 0.1, 40));
+        _ = PdfiumNative.FPDFPath_SetDrawMode(pathObject, PdfiumNative.FPDF_FILLMODE_NONE, true);
 
         if (!PdfiumNative.FPDFPage_InsertObject(page.Handle, pathObject))
         {

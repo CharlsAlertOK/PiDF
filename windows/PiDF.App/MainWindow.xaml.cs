@@ -295,7 +295,14 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
             e.X + e.Width,
             alto - e.Y);
 
-        ViewModel.ClearAnnotationTool();
+        // La herramienta se queda activa para poder marcar varias zonas seguidas;
+        // se apaga volviendo a pulsar su botón. En las notas sí se apaga, porque cada
+        // una abre su propio diálogo.
+        if (tipo == PiDF.Annotations.AnnotationKind.Note)
+        {
+            ViewModel.ClearAnnotationTool();
+        }
+
         await ViewModel.AddAnnotationAsync(e.PageIndex, tipo.Value, rect, contents);
     }
 
@@ -422,6 +429,108 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
 
         // Al terminar, la herramienta se apaga para no arrastrar sin querer.
         ViewModel.IsImageMoveMode = false;
+    }
+
+    private void OnPageObjectMoveRequested(object? sender, PageObjectEventArgs e)
+        => _ = ViewModel.MoveObjectAsync(e.PageIndex, e.ObjectIndex, e.OffsetX, e.OffsetY);
+
+    /// <summary>
+    /// Menú del botón derecho: lo que se puede hacer con lo que hay bajo el cursor.
+    /// </summary>
+    private void OnPageContextRequested(object? sender, PageContextEventArgs e)
+    {
+        var objeto = ViewModel.HitTestObject(e.PageIndex, e.X, e.Y);
+
+        var menu = new ContextMenu
+        {
+            PlacementTarget = sender as UIElement,
+            Placement = System.Windows.Controls.Primitives.PlacementMode.MousePoint,
+        };
+
+        var copiar = new MenuItem
+        {
+            Header = "Copiar el texto seleccionado",
+            Command = ViewModel.CopySelectionCommand,
+            IsEnabled = ViewModel.SelectedText.Length > 0,
+        };
+
+        menu.Items.Add(copiar);
+
+        var anotacion = ViewModel.FindAnnotationAt(e.PageIndex, e.X, e.Y);
+
+        if (anotacion is { } nota && !string.IsNullOrWhiteSpace(nota.Contents))
+        {
+            var leer = new MenuItem { Header = "Leer la nota" };
+            leer.Click += (_, _) => MessageBox.Show(
+                this,
+                nota.Contents,
+                $"Nota de la página {e.PageIndex + 1}",
+                MessageBoxButton.OK,
+                MessageBoxImage.Information);
+            menu.Items.Add(leer);
+        }
+
+        if (anotacion is not null)
+        {
+            var quitarNota = new MenuItem { Header = "Quitar esta nota" };
+            quitarNota.Click += (_, _) => _ = ViewModel.RemoveAnnotationAtAsync(e.PageIndex, e.X, e.Y);
+            menu.Items.Add(quitarNota);
+        }
+
+        if (objeto is { } encontrado)
+        {
+            var mover = new MenuItem { Header = "Mover este objeto" };
+
+            foreach (var (titulo, dx, dy) in new (string, double, double)[]
+            {
+                ("10 pt a la izquierda", -10, 0),
+                ("10 pt a la derecha", 10, 0),
+                ("10 pt arriba", 0, -10),
+                ("10 pt abajo", 0, 10),
+            })
+            {
+                var elemento = new MenuItem { Header = titulo };
+                elemento.Click += (_, _) => _ = ViewModel.MoveObjectAsync(e.PageIndex, encontrado.Index, dx, dy);
+                mover.Items.Add(elemento);
+            }
+
+            menu.Items.Add(mover);
+
+            var quitar = new MenuItem { Header = "Quitar este objeto" };
+            quitar.Click += (_, _) => _ = ViewModel.RemoveObjectAsync(e.PageIndex, encontrado.Index);
+            menu.Items.Add(quitar);
+        }
+        else
+        {
+            var quitarZona = new MenuItem { Header = "Quitar lo que hay en este punto" };
+            quitarZona.Click += (_, _) => _ = ViewModel.RemoveObjectAtAsync(e.PageIndex, e.X, e.Y);
+            menu.Items.Add(quitarZona);
+        }
+
+        menu.Items.Add(new Separator());
+
+        var mano = new MenuItem
+        {
+            Header = "Herramienta de mano",
+            IsCheckable = true,
+            IsChecked = ViewModel.IsHandMode,
+        };
+        mano.Click += (_, _) => ViewModel.IsHandMode = !ViewModel.IsHandMode;
+        menu.Items.Add(mano);
+
+        var ajustar = new MenuItem { Header = "Ajustar al ancho", Command = ViewModel.FitWidthCommand };
+        menu.Items.Add(ajustar);
+
+        var girar = new MenuItem { Header = "Girar la página a la derecha", Command = ViewModel.RotateRightCommand };
+        menu.Items.Add(girar);
+
+        menu.Items.Add(new Separator());
+
+        var imprimir = new MenuItem { Header = "Imprimir…" };
+        imprimir.Click += (_, _) => PrintCurrentDocument();
+        menu.Items.Add(imprimir);
+
+        menu.IsOpen = true;
     }
 
     private void OnPageTextSelectionChanged(object? sender, PageTextSelectionEventArgs e)
@@ -596,19 +705,35 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
 
         try
         {
+            // El diálogo de impresión es de WPF y tiene que abrirse en el hilo de la ventana;
+            // dentro de Task.Run fallaba con «el subproceso debe ser STA».
+            var dialog = new System.Windows.Controls.PrintDialog();
+            if (dialog.ShowDialog() != true)
+            {
+                ViewModel.StatusText = "Impresión cancelada.";
+                return;
+            }
+
+            var cola = dialog.PrintQueue;
+            var ticket = dialog.PrintTicket;
+
+            ViewModel.StatusText = $"Enviando a «{cola?.FullName}»…";
+
             var result = await Task.Run(() => PdfPrinter.Print(
                 content,
                 new PrintOptions
                 {
-                    ShowDialog = true,
+                    PrinterName = cola?.FullName,
+                    Ticket = ticket,
                     DocumentName = ViewModel.DocumentName,
-                    Password = null,
                 })).ConfigureAwait(true);
 
             ViewModel.StatusText = result.Message;
         }
-        catch (Exception exception) when (exception is InvalidOperationException or IOException)
+        catch (Exception exception)
         {
+            // Cualquier fallo de impresión se cuenta en la barra de estado; nunca se deja
+            // escapar, porque el manejador es «async void» y cerraría la aplicación.
             ViewModel.StatusText = $"No se pudo imprimir: {exception.Message}";
         }
     }

@@ -190,6 +190,30 @@ internal static unsafe partial class PdfiumNative
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     internal static partial void FPDFPageObj_SetFillColor(nint pageObject, uint red, uint green, uint blue, uint alpha);
 
+    [LibraryImport(Library)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial void FPDFPageObj_SetStrokeColor(nint pageObject, uint red, uint green, uint blue, uint alpha);
+
+    [LibraryImport(Library)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial void FPDFPageObj_SetStrokeWidth(nint pageObject, float width);
+
+    /// <summary>Modo de relleno del trazado: 0 ninguna, 1 alternativo, 2 por devanado.</summary>
+    internal const int FPDF_FILLMODE_NONE = 0;
+    internal const int FPDF_FILLMODE_ALTERNATE = 1;
+    internal const int FPDF_FILLMODE_WINDING = 2;
+
+    [LibraryImport(Library)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool FPDFPath_SetDrawMode(nint pathObject, int fillMode, [MarshalAs(UnmanagedType.Bool)] bool stroke);
+
+    /// <summary>Modo de mezcla del objeto: «Multiply» deja leer el texto que queda debajo.</summary>
+    [LibraryImport(Library)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool FPDFPageObj_SetBlendMode(nint pageObject, [MarshalAs(UnmanagedType.LPStr)] string blendMode);
+
 
 
     [LibraryImport(Library)]

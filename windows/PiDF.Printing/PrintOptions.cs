@@ -1,4 +1,5 @@
 using PiDF.Labels;
+using System.Printing;
 
 namespace PiDF.Printing;
 
@@ -7,6 +8,12 @@ public sealed class PrintOptions
 {
     /// <summary>Impresora destino. Vacío usa la predeterminada de Windows.</summary>
     public string? PrinterName { get; set; }
+
+    /// <summary>
+    /// Configuración elegida en el diálogo de Windows (papel, orientación, copias…).
+    /// Si se indica, se usa tal cual en lugar de la que se deduce de la página.
+    /// </summary>
+    public PrintTicket? Ticket { get; set; }
 
     /// <summary>
     /// Tamaño de etiqueta al que ajustar cada página. Si es <c>null</c> se usa el

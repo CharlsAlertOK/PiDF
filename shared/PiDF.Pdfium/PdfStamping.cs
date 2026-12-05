@@ -248,6 +248,220 @@ public static class PdfStamping
         return document.SaveBytes();
     }
 
+    /// <summary>Qué se pinta sobre la zona marcada.</summary>
+    public enum PageMark
+    {
+        /// <summary>Relleno translúcido que deja leer el texto.</summary>
+        Highlight,
+
+        /// <summary>Línea por debajo del texto.</summary>
+        Underline,
+
+        /// <summary>Línea que tacha el texto.</summary>
+        StrikeOut,
+
+        /// <summary>Borde de un rectángulo, con el color y el grosor indicados.</summary>
+        Box,
+    }
+
+    /// <summary>
+    /// Pinta una marca dentro del contenido de la página: se ve en cualquier lector y no
+    /// depende de que el motor genere la apariencia de una anotación.
+    /// </summary>
+    public static byte[] Mark(
+        byte[] source,
+        EditArea area,
+        PageMark mark,
+        byte red,
+        byte green,
+        byte blue,
+        double strokeWidth = 1.5,
+        string? password = null)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+
+        using var document = PdfiumDocument.Load(source, password);
+
+        if (area.PageIndex < 0 || area.PageIndex >= document.PageCount)
+        {
+            throw new ArgumentOutOfRangeException(nameof(area), "La página indicada no existe.");
+        }
+
+        using var page = document.LoadPage(area.PageIndex);
+
+        var alto = page.Height;
+        var izquierda = Math.Min(area.Left, area.Right);
+        var derecha = Math.Max(area.Left, area.Right);
+        var arriba = Math.Min(area.Top, area.Bottom);
+        var abajo = Math.Max(area.Top, area.Bottom);
+
+        var abajoPdf = alto - abajo;
+        var arribaPdf = alto - arriba;
+
+        var hecho = mark switch
+        {
+            PageMark.Highlight => PdfPageContent.HighlightArea(
+                page, izquierda, abajoPdf, derecha, arribaPdf, red, green, blue),
+            PageMark.Box => PdfPageContent.StrokeRectangle(
+                page, izquierda, abajoPdf, derecha, arribaPdf, red, green, blue, strokeWidth),
+            PageMark.Underline => PdfPageContent.StrokeLine(
+                page, izquierda, abajoPdf, derecha, abajoPdf, red, green, blue, strokeWidth),
+            _ => PdfPageContent.StrokeLine(
+                page,
+                izquierda,
+                (abajoPdf + arribaPdf) / 2,
+                derecha,
+                (abajoPdf + arribaPdf) / 2,
+                red,
+                green,
+                blue,
+                strokeWidth),
+        };
+
+        if (!hecho)
+        {
+            throw new InvalidOperationException("No se pudo pintar la marca en la página.");
+        }
+
+        return document.SaveBytes();
+    }
+
+    /// <summary>
+    /// Busca el objeto de contenido que hay en un punto y devuelve sus límites en puntos del
+    /// PDF (origen abajo a la izquierda), o <c>null</c> si no hay nada ahí.
+    /// </summary>
+    public static int FindObjectAt(
+        byte[] source,
+        int pageIndex,
+        double x,
+        double y,
+        out (double Left, double Bottom, double Right, double Top) bounds,
+        string? password = null)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        bounds = default;
+
+        using var document = PdfiumDocument.Load(source, password);
+        if (pageIndex < 0 || pageIndex >= document.PageCount)
+        {
+            return -1;
+        }
+
+        using var page = document.LoadPage(pageIndex);
+
+        var height = page.Height;
+        var pdfY = height - y;
+        var total = PdfPageContent.CountObjects(page);
+
+        // De arriba abajo: el último objeto dibujado es el que se ve encima.
+        for (var index = total - 1; index >= 0; index--)
+        {
+            if (PdfPageContent.GetObjectBounds(page, index) is not { } limites)
+            {
+                continue;
+            }
+
+            if (x >= limites.Left && x <= limites.Right && pdfY >= limites.Bottom && pdfY <= limites.Top)
+            {
+                bounds = limites;
+                return index;
+            }
+        }
+
+        return -1;
+    }
+
+    /// <summary>Desplaza un objeto de contenido concreto y devuelve el PDF resultante.</summary>
+    public static byte[] MoveObject(
+        byte[] source,
+        int pageIndex,
+        int objectIndex,
+        double offsetX,
+        double offsetY,
+        string? password = null)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+
+        using var document = PdfiumDocument.Load(source, password);
+
+        if (pageIndex < 0 || pageIndex >= document.PageCount)
+        {
+            throw new ArgumentOutOfRangeException(nameof(pageIndex), "La página indicada no existe.");
+        }
+
+        using var page = document.LoadPage(pageIndex);
+
+        if (objectIndex < 0 || objectIndex >= PdfPageContent.CountObjects(page))
+        {
+            throw new ArgumentOutOfRangeException(nameof(objectIndex), "El objeto indicado no existe.");
+        }
+
+        // El desplazamiento llega en coordenadas de pantalla (y hacia abajo).
+        _ = PdfPageContent.MoveObject(page, objectIndex, offsetX, -offsetY);
+        return document.SaveBytes();
+    }
+
+    /// <summary>Quita el objeto de contenido indicado y devuelve el PDF resultante.</summary>
+    public static byte[] RemoveObject(byte[] source, int pageIndex, int objectIndex, string? password = null)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+
+        using var document = PdfiumDocument.Load(source, password);
+
+        if (pageIndex < 0 || pageIndex >= document.PageCount)
+        {
+            throw new ArgumentOutOfRangeException(nameof(pageIndex), "La página indicada no existe.");
+        }
+
+        using var page = document.LoadPage(pageIndex);
+
+        if (objectIndex < 0 || objectIndex >= PdfPageContent.CountObjects(page))
+        {
+            throw new ArgumentOutOfRangeException(nameof(objectIndex), "El objeto indicado no existe.");
+        }
+
+        _ = PdfPageContent.RemoveObject(page, objectIndex);
+        return document.SaveBytes();
+    }
+
+    /// <summary>
+    /// Borra el contenido que haya en la franja donde se escribió una numeración anterior.
+    /// Sirve para cambiarla sin que queden dos números encima.
+    /// </summary>
+    /// <returns>Cuántos objetos se quitaron.</returns>
+    public static byte[] RemovePageNumberArea(
+        byte[] source,
+        PageNumberOptions options,
+        out int removed,
+        string? password = null)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        ArgumentNullException.ThrowIfNull(options);
+
+        using var document = PdfiumDocument.Load(source, password);
+        removed = 0;
+
+        var altoFranja = Math.Max(18, options.FontSize * 2.4);
+
+        for (var index = 0; index < document.PageCount; index++)
+        {
+            using var page = document.LoadPage(index);
+            var width = page.Width;
+            var height = page.Height;
+
+            var esCabecera = options.Position is PageNumberPosition.TopCenter
+                or PageNumberPosition.TopRight
+                or PageNumberPosition.TopLeft;
+
+            var abajo = esCabecera ? height - altoFranja : 0;
+            var arriba = esCabecera ? height : altoFranja;
+
+            removed += PdfPageContent.RemoveObjectsInArea(page, 0, abajo, width, arriba);
+        }
+
+        return removed > 0 ? document.SaveBytes() : source;
+    }
+
     /// <summary>
     /// Mueve la imagen que hay en el punto indicado. Devuelve el PDF nuevo y el índice del objeto
     /// movido, o <c>-1</c> si ahí no había ninguna imagen.

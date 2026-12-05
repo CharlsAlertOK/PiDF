@@ -13,6 +13,9 @@ public enum PdfFieldKind
 
     /// <summary>Casilla de verificación.</summary>
     CheckBox,
+
+    /// <summary>Zona para firmar (campo de firma digital del estándar).</summary>
+    Signature,
 }
 
 /// <summary>Un campo nuevo que se va a escribir en una página.</summary>
@@ -84,9 +87,12 @@ public static class PdfFormBuilder
 
         foreach (var field in valid)
         {
-            var widget = field.Kind == PdfFieldKind.CheckBox
-                ? CreateCheckBox(document, page, field, font)
-                : CreateTextField(document, page, field, font);
+            var widget = field.Kind switch
+            {
+                PdfFieldKind.CheckBox => CreateCheckBox(document, page, field, font),
+                PdfFieldKind.Signature => CreateSignature(document, page, field),
+                _ => CreateTextField(document, page, field, font),
+            };
 
             var reference = widget.Reference
                 ?? throw new InvalidOperationException("El campo no tiene referencia.");
@@ -146,6 +152,27 @@ public static class PdfFormBuilder
         var appearanceDict = new PdfDictionary(document);
         appearanceDict.Elements["/N"] = states;
         widget.Elements["/AP"] = appearanceDict;
+
+        document.Internals.AddObject(widget);
+        return widget;
+    }
+
+    /// <summary>Crea el campo de firma: no lleva apariencia, el lector dibuja el hueco.</summary>
+    private static PdfDictionary CreateSignature(
+        PdfDocument document,
+        PdfPage page,
+        PdfFieldDefinition field)
+    {
+        var widget = new PdfDictionary(document);
+        widget.Elements.SetName("/Type", "/Annot");
+        widget.Elements.SetName("/Subtype", "/Widget");
+        widget.Elements.SetName("/FT", "/Sig");
+        widget.Elements.SetString("/T", field.Name);
+        widget.Elements.SetInteger("/F", 4);
+        widget.Elements.SetRectangle(
+            "/Rect",
+            new PdfRectangle(new XRect(field.Left, field.Bottom, field.Width, field.Height)));
+        widget.Elements.SetReference("/P", page);
 
         document.Internals.AddObject(widget);
         return widget;

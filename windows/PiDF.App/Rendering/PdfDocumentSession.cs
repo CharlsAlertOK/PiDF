@@ -51,6 +51,65 @@ public sealed class PdfDocumentSession : IDisposable
 
     public IReadOnlyList<PdfPageGeometry> Pages { get; }
 
+    /// <summary>
+    /// Objeto de contenido que hay en un punto de la página (en puntos del PDF, desde
+    /// arriba). Devuelve el índice y sus límites, o <c>null</c> si no hay nada.
+    /// </summary>
+    public (int Index, (double Left, double Bottom, double Right, double Top) Bounds)? FindObjectAt(int pageIndex, double x, double y)
+    {
+        try
+        {
+            var index = PdfStamping.FindObjectAt(Content, pageIndex, x, y, out var bounds, _password);
+            return index < 0 ? null : (index, bounds);
+        }
+        catch (Exception exception) when (exception is PdfiumException or InvalidOperationException or ArgumentException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>Anotación (nota, comentario, resaltado…) que hay en un punto de la página.</summary>
+    public PdfAnnotData? FindAnnotationAt(int pageIndex, double x, double y)
+    {
+        try
+        {
+            using var document = PdfiumDocument.Load(Content, _password);
+
+            if (pageIndex < 0 || pageIndex >= document.PageCount)
+            {
+                return null;
+            }
+
+            using var page = document.LoadPage(pageIndex);
+            return page.FindAnnotationAt(x, y);
+        }
+        catch (Exception exception) when (exception is PdfiumException or InvalidOperationException or ArgumentException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>Quita la anotación que hay en un punto y devuelve el PDF resultante.</summary>
+    public byte[]? RemoveAnnotationAt(int pageIndex, double x, double y)
+    {
+        try
+        {
+            using var document = PdfiumDocument.Load(Content, _password);
+
+            if (pageIndex < 0 || pageIndex >= document.PageCount)
+            {
+                return null;
+            }
+
+            using var page = document.LoadPage(pageIndex);
+            return page.RemoveAnnotationAt(x, y) ? document.SaveBytes() : null;
+        }
+        catch (Exception exception) when (exception is PdfiumException or InvalidOperationException or ArgumentException)
+        {
+            return null;
+        }
+    }
+
     public int PageCount => Pages.Count;
 
     public string DisplayName => FilePath is null ? "Sin título" : Path.GetFileName(FilePath);

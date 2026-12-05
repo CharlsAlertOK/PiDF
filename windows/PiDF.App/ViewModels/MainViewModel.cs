@@ -93,6 +93,13 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     private bool _isLinkMode;
 
+    /// <summary>Herramienta de mano: seleccionar y arrastrar objetos de la página.</summary>
+    [ObservableProperty]
+    private bool _isHandMode;
+
+    /// <summary>Última numeración aplicada en esta sesión, para poder cambiarla sin duplicarla.</summary>
+    private PageNumberOptions? _lastPageNumbers;
+
     /// <summary>Dirección web que se va a poner en el enlace pendiente.</summary>
     [ObservableProperty]
     private string _pendingLinkUri = string.Empty;
@@ -588,7 +595,60 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             ? Session.Pages[pageIndex].Height
             : 0;
 
-    /// <summary>Pide la dirección y deja marcado el modo para arrastrar la zona del enlace.</summary>
+    /// <summary>Mueve el objeto de contenido indicado (desplazamiento en puntos, Y hacia abajo).</summary>
+    public Task MoveObjectAsync(int pageIndex, int objectIndex, double offsetX, double offsetY)
+        => ApplyEditAsync(
+            content => PdfStamping.MoveObject(content, pageIndex, objectIndex, offsetX, offsetY, _password),
+            $"Objeto movido en la página {pageIndex + 1}. Guarda para conservarlo.",
+            keepPage: pageIndex + 1);
+
+    /// <summary>Quita el objeto de contenido indicado.</summary>
+    public Task RemoveObjectAsync(int pageIndex, int objectIndex)
+        => ApplyEditAsync(
+            content => PdfStamping.RemoveObject(content, pageIndex, objectIndex, _password),
+            $"Objeto quitado de la página {pageIndex + 1}. Guarda para conservarlo.",
+            keepPage: pageIndex + 1);
+
+    /// <summary>Datos del objeto que hay en un punto, para el menú del botón derecho.</summary>
+    public (int Index, (double Left, double Bottom, double Right, double Top) Bounds)? HitTestObject(int pageIndex, double x, double y)
+        => Session is { } session ? session.FindObjectAt(pageIndex, x, y) : null;
+
+    /// <summary>Quita el objeto de contenido que hay en un punto de la página.</summary>
+    public async Task RemoveObjectAtAsync(int pageIndex, double x, double y)
+    {
+        if (HitTestObject(pageIndex, x, y) is { } encontrado)
+        {
+            await RemoveObjectAsync(pageIndex, encontrado.Index);
+        }
+        else
+        {
+            StatusText = "Ahí no hay ningún objeto que quitar.";
+        }
+    }
+
+    /// <summary>Anotación que hay en un punto (para leer o quitar una nota).</summary>
+    public PdfAnnotData? FindAnnotationAt(int pageIndex, double x, double y)
+        => Session is { } session ? session.FindAnnotationAt(pageIndex, x, y) : null;
+
+    /// <summary>Quita la anotación que hay en un punto de la página.</summary>
+    public Task RemoveAnnotationAtAsync(int pageIndex, double x, double y)
+        => ApplyEditAsync(
+            content =>
+            {
+                using var documento = PdfiumDocument.Load(content, _password);
+
+                if (pageIndex < 0 || pageIndex >= documento.PageCount)
+                {
+                    return content;
+                }
+
+                using var pagina = documento.LoadPage(pageIndex);
+                return pagina.RemoveAnnotationAt(x, y) ? documento.SaveBytes() : content;
+            },
+            $"Nota quitada de la página {pageIndex + 1}. Guarda para conservarlo.",
+            keepPage: pageIndex + 1);
+
+
     [RelayCommand]
     private void StartLink()
     {
@@ -670,6 +730,18 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     private bool _isAnnotationArrow;
 
+    /// <summary>Color del resaltado (cualquier valor <c>#RRGGBB</c>).</summary>
+    [ObservableProperty]
+    private string _highlightColor = "#FFD400";
+
+    /// <summary>Color del recuadro, el subrayado y el tachado.</summary>
+    [ObservableProperty]
+    private string _markColor = "#E53935";
+
+    /// <summary>Grosor del trazo del recuadro, el subrayado y el tachado, en puntos.</summary>
+    [ObservableProperty]
+    private double _markStrokeWidth = 1.5;
+
     /// <summary>Herramienta activa para la vista, o vacío si no hay ninguna.</summary>
     public string AnnotationTool => CurrentAnnotationKind?.ToString() ?? string.Empty;
 
@@ -742,6 +814,48 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     /// <summary>Añade una anotación a la página indicada (0-based) y marca el documento.</summary>
     public Task AddAnnotationAsync(int pageIndex, AnnotationKind kind, AnnotationRect rect, string? contents)
     {
+        // Las marcas (resaltar, subrayar, tachar y recuadro) se pintan dentro del contenido:
+        // así se ven siempre, porque PDFium no genera la apariencia de esas anotaciones.
+        if (kind is AnnotationKind.Highlight or AnnotationKind.Underline or AnnotationKind.StrikeOut or AnnotationKind.Square)
+        {
+            var alto = GetPageHeightPoints(pageIndex);
+            if (alto <= 0)
+            {
+                return Task.CompletedTask;
+            }
+
+            var marca = kind switch
+            {
+                AnnotationKind.Highlight => PdfStamping.PageMark.Highlight,
+                AnnotationKind.Square => PdfStamping.PageMark.Box,
+                AnnotationKind.Underline => PdfStamping.PageMark.Underline,
+                _ => PdfStamping.PageMark.StrikeOut,
+            };
+
+            var color = kind == AnnotationKind.Highlight ? HighlightColor : MarkColor;
+            var (rojo, verde, azul) = ParseColor(color, kind);
+
+            var area = new EditArea(
+                pageIndex,
+                rect.Left,
+                alto - rect.Top,
+                rect.Right,
+                alto - rect.Bottom);
+
+            return ApplyEditAsync(
+                content => PdfStamping.Mark(
+                    content,
+                    area,
+                    marca,
+                    rojo,
+                    verde,
+                    azul,
+                    kind == AnnotationKind.Highlight ? 1 : MarkStrokeWidth,
+                    _password),
+                $"{DescribirMarca(kind)} en la página {pageIndex + 1}. Guarda para conservarla.",
+                keepPage: pageIndex + 1);
+        }
+
         // El autor va en /T y, en las notas, también en el texto: así se ve al abrir el
         // comentario en cualquier lector, sin depender de que muestre el panel de anotaciones.
         var author = Environment.UserName;
@@ -771,6 +885,30 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             },
             $"{(kind == AnnotationKind.Note ? "Nota" : "Anotación")} añadida en la página {pageIndex + 1}. Guarda para conservarla.",
             keepPage: pageIndex + 1);
+    }
+
+    private static string DescribirMarca(AnnotationKind kind) => kind switch
+    {
+        AnnotationKind.Highlight => "Resaltado",
+        AnnotationKind.Square => "Recuadro",
+        AnnotationKind.Underline => "Subrayado",
+        _ => "Tachado",
+    };
+
+    /// <summary>Color de la marca en curso; si no se entiende, el de siempre para ese tipo.</summary>
+    private static (byte Red, byte Green, byte Blue) ParseColor(string? color, AnnotationKind kind)
+    {
+        var texto = string.IsNullOrWhiteSpace(color) ? ColorFor(kind) : color.Trim();
+
+        if (texto.StartsWith('#') && texto.Length == 7
+            && byte.TryParse(texto.AsSpan(1, 2), System.Globalization.NumberStyles.HexNumber, null, out var rojo)
+            && byte.TryParse(texto.AsSpan(3, 2), System.Globalization.NumberStyles.HexNumber, null, out var verde)
+            && byte.TryParse(texto.AsSpan(5, 2), System.Globalization.NumberStyles.HexNumber, null, out var azul))
+        {
+            return (rojo, verde, azul);
+        }
+
+        return (229, 57, 53);
     }
 
     /// <summary>
@@ -1158,7 +1296,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             return Task.CompletedTask;
         }
 
-        var dialog = new PageNumbersDialog
+        var dialog = new PageNumbersDialog(Session?.PageCount ?? 1, _lastPageNumbers)
         {
             Owner = Application.Current?.MainWindow,
         };
@@ -1169,9 +1307,23 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         }
 
         var options = dialog.Options;
+        var anterior = _lastPageNumbers;
+        var reemplazar = dialog.ReplacePrevious && anterior is not null;
+        _lastPageNumbers = options;
+
         return ApplyEditAsync(
-            content => PdfStamping.AddPageNumbers(content, options, _password),
-            "Páginas numeradas.");
+            content =>
+            {
+                var trabajo = content;
+
+                if (reemplazar)
+                {
+                    trabajo = PdfStamping.RemovePageNumberArea(trabajo, anterior!, out _, _password);
+                }
+
+                return PdfStamping.AddPageNumbers(trabajo, options, _password);
+            },
+            reemplazar ? "Numeración actualizada." : "Páginas numeradas.");
     }
 
     [RelayCommand]
@@ -3035,20 +3187,19 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             return Task.CompletedTask;
         }
 
-        var definition = new PdfFieldDefinition(
-            dialog.FieldName,
-            dialog.Kind,
+        var definiciones = dialog.BuildFields(
             pending.Rect.X,
             pending.Rect.Y,
-            pending.Rect.X + pending.Rect.Width,
-            pending.Rect.Y + pending.Rect.Height,
-            dialog.Kind == PdfFieldKind.CheckBox ? "true" : dialog.Value);
+            pending.Rect.Width,
+            pending.Rect.Height);
 
         ClearField();
 
         return ApplyEditAsync(
-            content => PdfFormBuilder.AddFields(content, pending.PageIndex, [definition], _password),
-            $"Campo «{definition.Name}» creado en la página {pending.PageIndex + 1}.",
+            content => PdfFormBuilder.AddFields(content, pending.PageIndex, definiciones, _password),
+            definiciones.Count == 1
+                ? $"Campo «{definiciones[0].Name}» creado en la página {pending.PageIndex + 1}."
+                : $"{definiciones.Count} campos creados en la página {pending.PageIndex + 1}.",
             keepPage: pending.PageIndex + 1);
     }
 

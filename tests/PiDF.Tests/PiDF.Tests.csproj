@@ -18,6 +18,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- PDFium no es seguro entre hilos: las colecciones se ejecutan de una en una. -->
+    <Content Include="xunit.runner.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\shared\PiDF.Annotations\PiDF.Annotations.csproj" />
     <ProjectReference Include="..\..\shared\PiDF.Cloud\PiDF.Cloud.csproj" />
     <ProjectReference Include="..\..\shared\PiDF.Core\PiDF.Core.csproj" />

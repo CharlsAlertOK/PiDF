@@ -53,6 +53,13 @@ public sealed class PdfPagePresenter : FrameworkElement
         typeof(PdfPagePresenter),
         new FrameworkPropertyMetadata(false, OnImageMoveEnabledChanged));
 
+    /// <summary>Activa la herramienta de mano: seleccionar y arrastrar cualquier objeto.</summary>
+    public static readonly DependencyProperty IsHandToolProperty = DependencyProperty.Register(
+        nameof(IsHandTool),
+        typeof(bool),
+        typeof(PdfPagePresenter),
+        new FrameworkPropertyMetadata(false, OnHandToolChanged));
+
     /// <summary>
     /// Herramienta de anotación activa (vacío: ninguna). Con una activa, arrastrar sobre
     /// la página crea la anotación en vez de seleccionar texto.
@@ -78,6 +85,7 @@ public sealed class PdfPagePresenter : FrameworkElement
     private static readonly Pen BorderPen = CreateBorderPen();
     private static readonly Brush SelectionFill = CreateSelectionFill();
     private static readonly Pen SelectionPen = CreateSelectionPen();
+    private static readonly Pen ObjectPen = CreateObjectPen();
     private static readonly Brush HighlightFill = CreateBrush(0x70, 0xFF, 0xD5, 0x2F);
     private static readonly Brush CurrentHighlightFill = CreateBrush(0xC0, 0xFF, 0x9F, 0x1F);
     private static readonly Pen InkPen = CreateInkPen();
@@ -90,9 +98,12 @@ public sealed class PdfPagePresenter : FrameworkElement
     private bool _dragging;
 
     private bool _imageDragging;
-
-    private Point? _imageCurrent;
     private bool _annotating;
+    private int? _handObject;
+    private Point? _handOrigin;
+    private Rect _objectRect;
+    private Vector _objectOffset;
+    private bool _handDragging;
     private PdfTextLayout? _layout;
     private Task<PdfTextLayout>? _layoutTask;
     private int _layoutPageIndex = -1;
@@ -110,6 +121,25 @@ public sealed class PdfPagePresenter : FrameworkElement
         MouseLeftButtonDown += OnMouseDown;
         MouseMove += OnMouseMove;
         MouseLeftButtonUp += OnMouseUp;
+        MouseRightButtonUp += OnMouseRightButtonUp;
+    }
+
+    /// <summary>Botón derecho: se avisa a la ventana para que abra el menú de esa zona.</summary>
+    private void OnMouseRightButtonUp(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        if (Session is null)
+        {
+            return;
+        }
+
+        var punto = e.GetPosition(this);
+        var zoom = Zoom <= 0 ? 1 : Zoom;
+
+        ContextRequested?.Invoke(
+            this,
+            new PageContextEventArgs(PageIndex, punto.X / zoom, punto.Y / zoom, punto));
+
+        e.Handled = true;
     }
 
     /// <summary>
@@ -147,6 +177,18 @@ public sealed class PdfPagePresenter : FrameworkElement
 
     /// <summary>El usuario ha arrastrado una imagen: origen y desplazamiento, en puntos PDF.</summary>
     public event EventHandler<PageImageMoveEventArgs>? ImageMoveRequested;
+
+    /// <summary>El usuario ha arrastrado un objeto con la mano, en puntos PDF.</summary>
+    public event EventHandler<PageObjectEventArgs>? ObjectMoveRequested;
+
+    /// <summary>El usuario ha pulsado con el botón derecho sobre la página.</summary>
+    public event EventHandler<PageContextEventArgs>? ContextRequested;
+
+    public bool IsHandTool
+    {
+        get => (bool)GetValue(IsHandToolProperty);
+        set => SetValue(IsHandToolProperty, value);
+    }
 
     public bool IsImageMoveEnabled
     {
@@ -335,6 +377,18 @@ public sealed class PdfPagePresenter : FrameworkElement
             drawingContext.DrawRectangle(SelectionFill, SelectionPen, _selection);
         }
 
+        if (!_objectRect.IsEmpty)
+        {
+            var contorno = new Rect(
+                _objectRect.X + _objectOffset.X,
+                _objectRect.Y + _objectOffset.Y,
+                _objectRect.Width,
+                _objectRect.Height);
+
+            // Un velo suave dentro del contorno deja claro qué se está moviendo.
+            drawingContext.DrawRectangle(SelectionFill, ObjectPen, contorno);
+        }
+
         if (_stroke is { Count: > 1 })
         {
             var figura = new StreamGeometry();
@@ -453,15 +507,59 @@ public sealed class PdfPagePresenter : FrameworkElement
             return;
         }
 
+        if (IsHandTool)
+        {
+            EmpezarArrastreObjeto(e);
+            return;
+        }
+
+        // Doble clic sobre una nota o un comentario: se abre su menú para poder leerlo.
+        if (e.ClickCount >= 2
+            && string.IsNullOrEmpty(AnnotationTool)
+            && Session is { } sesionDoble)
+        {
+            var puntoDoble = e.GetPosition(this);
+            var zoomDoble = Zoom <= 0 ? 1 : Zoom;
+
+            if (sesionDoble.FindAnnotationAt(PageIndex, puntoDoble.X / zoomDoble, puntoDoble.Y / zoomDoble) is not null)
+            {
+                ContextRequested?.Invoke(
+                    this,
+                    new PageContextEventArgs(PageIndex, puntoDoble.X / zoomDoble, puntoDoble.Y / zoomDoble, puntoDoble));
+
+                e.Handled = true;
+                return;
+            }
+        }
+
         if (IsImageMoveEnabled)
         {
-            _dragOrigin = e.GetPosition(this);
-            _selection = new Rect(_dragOrigin.Value, _dragOrigin.Value);
-            _dragging = true;
+            var punto = e.GetPosition(this);
+            var zoomImagen = Zoom <= 0 ? 1 : Zoom;
+            var encontrada = Session.FindObjectAt(PageIndex, punto.X / zoomImagen, punto.Y / zoomImagen);
+
+            if (encontrada is { } objeto)
+            {
+                var alto = Session.Pages[PageIndex].Height;
+                var limites = objeto.Bounds;
+
+                _objectRect = new Rect(
+                    limites.Left * zoomImagen,
+                    (alto - limites.Top) * zoomImagen,
+                    Math.Max(1, (limites.Right - limites.Left) * zoomImagen),
+                    Math.Max(1, (limites.Top - limites.Bottom) * zoomImagen));
+            }
+
+            _handOrigin = punto;
+            _objectOffset = default;
+            _dragOrigin = punto;
             _imageDragging = true;
+            _dragging = true;
             _annotating = false;
             _stroke = null;
+            _selection = Rect.Empty;
             CaptureMouse();
+            InvalidateVisual();
             e.Handled = true;
             return;
         }
@@ -487,6 +585,49 @@ public sealed class PdfPagePresenter : FrameworkElement
     }
 
     private bool IsInkTool => AnnotationTool is "Ink" or "Arrow";
+
+    /// <summary>
+    /// Herramienta de mano: si hay un objeto bajo el cursor se prepara para arrastrarlo.
+    /// El contorno sigue al ratón y el cambio se aplica al soltar.
+    /// </summary>
+    private void EmpezarArrastreObjeto(System.Windows.Input.MouseButtonEventArgs e)
+    {
+        var punto = e.GetPosition(this);
+        var zoom = Zoom <= 0 ? 1 : Zoom;
+
+        _handObject = null;
+        _objectRect = Rect.Empty;
+        _objectOffset = default;
+
+        if (Session is { } session && PageIndex >= 0 && PageIndex < session.PageCount)
+        {
+            var encontrado = session.FindObjectAt(PageIndex, punto.X / zoom, punto.Y / zoom);
+
+            if (encontrado is { } objeto)
+            {
+                var alto = session.Pages[PageIndex].Height;
+                var limites = objeto.Bounds;
+
+                _handObject = objeto.Index;
+                _objectRect = new Rect(
+                    limites.Left * zoom,
+                    (alto - limites.Top) * zoom,
+                    Math.Max(1, (limites.Right - limites.Left) * zoom),
+                    Math.Max(1, (limites.Top - limites.Bottom) * zoom));
+
+                _handOrigin = punto;
+                _handDragging = true;
+                Cursor = System.Windows.Input.Cursors.SizeAll;
+                CaptureMouse();
+                InvalidateVisual();
+                e.Handled = true;
+                return;
+            }
+        }
+
+        Cursor = System.Windows.Input.Cursors.Hand;
+        InvalidateVisual();
+    }
 
     /// <summary>Selección de texto: arrastrar para marcar, doble clic para una palabra.</summary>
     private void SelectText(System.Windows.Input.MouseButtonEventArgs e)
@@ -544,6 +685,18 @@ public sealed class PdfPagePresenter : FrameworkElement
 
     private void OnMouseMove(object sender, System.Windows.Input.MouseEventArgs e)
     {
+        if (_handDragging && _handOrigin is { } origen)
+        {
+            if (e.LeftButton != System.Windows.Input.MouseButtonState.Pressed)
+            {
+                return;
+            }
+
+            _objectOffset = e.GetPosition(this) - origen;
+            InvalidateVisual();
+            return;
+        }
+
         if (_selecting)
         {
             if (_layout is null || e.LeftButton != System.Windows.Input.MouseButtonState.Pressed)
@@ -569,7 +722,7 @@ public sealed class PdfPagePresenter : FrameworkElement
 
         if (_imageDragging)
         {
-            _imageCurrent = current;
+            _objectOffset = current - (_handOrigin ?? current);
         }
 
         if (_stroke is not null)
@@ -600,6 +753,33 @@ public sealed class PdfPagePresenter : FrameworkElement
 
     private void OnMouseUp(object sender, System.Windows.Input.MouseButtonEventArgs e)
     {
+        if (_handDragging)
+        {
+            _handDragging = false;
+            _handOrigin = null;
+            ReleaseMouseCapture();
+            Cursor = System.Windows.Input.Cursors.Hand;
+
+            var desplazamiento = _objectOffset;
+            _objectOffset = default;
+
+            if (_handObject is { } objeto
+                && (Math.Abs(desplazamiento.X) >= 1 || Math.Abs(desplazamiento.Y) >= 1))
+            {
+                var zoomObjeto = Zoom <= 0 ? 1 : Zoom;
+                _objectRect = Rect.Empty;
+                InvalidateVisual();
+
+                ObjectMoveRequested?.Invoke(
+                    this,
+                    new PageObjectEventArgs(PageIndex, objeto, desplazamiento.X / zoomObjeto, desplazamiento.Y / zoomObjeto));
+                return;
+            }
+
+            InvalidateVisual();
+            return;
+        }
+
         if (_selecting)
         {
             _selecting = false;
@@ -621,28 +801,25 @@ public sealed class PdfPagePresenter : FrameworkElement
         {
             _imageDragging = false;
             _selection = Rect.Empty;
+            _objectRect = Rect.Empty;
+            _handOrigin = null;
             InvalidateVisual();
 
             var zoomActual = Zoom <= 0 ? 1 : Zoom;
-            var hasta = _imageCurrent;
-            _imageCurrent = null;
+            var desplazamiento = _objectOffset;
+            _objectOffset = default;
 
-            if (origenArrastre is { } desde && hasta is { } fin)
+            if (origenArrastre is { } desde
+                && (Math.Abs(desplazamiento.X) >= 1 || Math.Abs(desplazamiento.Y) >= 1))
             {
-                var desplazamientoX = (fin.X - desde.X) / zoomActual;
-                var desplazamientoY = (fin.Y - desde.Y) / zoomActual;
-
-                if (Math.Abs(desplazamientoX) >= 1 || Math.Abs(desplazamientoY) >= 1)
-                {
-                    ImageMoveRequested?.Invoke(
-                        this,
-                        new PageImageMoveEventArgs(
-                            PageIndex,
-                            desde.X / zoomActual,
-                            desde.Y / zoomActual,
-                            desplazamientoX,
-                            desplazamientoY));
-                }
+                ImageMoveRequested?.Invoke(
+                    this,
+                    new PageImageMoveEventArgs(
+                        PageIndex,
+                        desde.X / zoomActual,
+                        desde.Y / zoomActual,
+                        desplazamiento.X / zoomActual,
+                        desplazamiento.Y / zoomActual));
             }
 
             return;
@@ -734,6 +911,39 @@ public sealed class PdfPagePresenter : FrameworkElement
             : presenter.IsSelectionEnabled
                 ? System.Windows.Input.Cursors.Cross
                 : System.Windows.Input.Cursors.IBeam;
+    }
+
+    private static void OnHandToolChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+    {
+        var presenter = (PdfPagePresenter)d;
+        var enabled = e.NewValue is true;
+
+        presenter.Cursor = enabled
+            ? System.Windows.Input.Cursors.Hand
+            : presenter.IsSelectionEnabled
+                ? System.Windows.Input.Cursors.Cross
+                : System.Windows.Input.Cursors.IBeam;
+
+        if (!enabled)
+        {
+            presenter._handObject = null;
+            presenter._objectRect = Rect.Empty;
+            presenter._handDragging = false;
+            presenter.InvalidateVisual();
+        }
+    }
+
+    private static Pen CreateObjectPen()
+    {
+        var brush = new SolidColorBrush(Color.FromRgb(0x2F, 0x6B, 0xFF));
+        brush.Freeze();
+        var pen = new Pen(brush, 1.6)
+        {
+            DashStyle = new DashStyle([5, 3], 0),
+        };
+
+        pen.Freeze();
+        return pen;
     }
 
     private static void OnPageIndexChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)

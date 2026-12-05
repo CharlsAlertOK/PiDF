@@ -62,7 +62,7 @@ public static class PdfPrinter
             return new PrintResult(false, 0, "No hay ninguna impresora disponible.");
         }
 
-        var ticket = BuildTicket(queue, settings);
+        var ticket = settings.Ticket ?? BuildTicket(queue, settings);
         return PrintPages(document, queue, ticket, settings);
     }
 
