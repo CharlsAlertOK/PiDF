@@ -55,6 +55,52 @@ public static class OcrService
         return string.Join(Environment.NewLine, lineas);
     }
 
+    /// <summary>Una palabra detectada, con su caja en píxeles de la imagen (origen arriba-izquierda).</summary>
+    public readonly record struct OcrWordBox(string Text, double Left, double Top, double Width, double Height);
+
+    /// <summary>
+    /// Reconoce el texto y devuelve cada palabra con su posición. Es la base de la capa de
+    /// texto invisible: así el escaneo se puede buscar y seleccionar.
+    /// </summary>
+    public static async Task<IReadOnlyList<OcrWordBox>> RecognizeWordsAsync(
+        byte[] bgra, int width, int height, string? languageTag = null)
+    {
+        ArgumentNullException.ThrowIfNull(bgra);
+
+        if (width <= 0 || height <= 0)
+        {
+            return [];
+        }
+
+        var engine = CreateEngine(languageTag);
+        if (engine is null)
+        {
+            return [];
+        }
+
+        if (width > OcrEngine.MaxImageDimension || height > OcrEngine.MaxImageDimension)
+        {
+            throw new InvalidOperationException(
+                $"La imagen es demasiado grande para el OCR ({width}×{height} px, máximo {OcrEngine.MaxImageDimension}).");
+        }
+
+        using var bitmap = SoftwareBitmap.CreateCopyFromBuffer(
+            bgra.AsBuffer(), BitmapPixelFormat.Bgra8, width, height, BitmapAlphaMode.Premultiplied);
+
+        var result = await engine.RecognizeAsync(bitmap);
+
+        return result.Lines
+            .SelectMany(line => line.Words)
+            .Where(word => !string.IsNullOrWhiteSpace(word.Text))
+            .Select(word => new OcrWordBox(
+                word.Text.Trim(),
+                word.BoundingRect.X,
+                word.BoundingRect.Y,
+                word.BoundingRect.Width,
+                word.BoundingRect.Height))
+            .ToArray();
+    }
+
     /// <summary>
     /// Elige el motor: el idioma pedido, si no el del sistema, y si no el primero
     /// instalado. Devuelve null cuando no hay ningún paquete de idioma de OCR.

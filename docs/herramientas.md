@@ -30,6 +30,14 @@ copiar, buscar o guardar.
   hace falta internet y no añade dependencias al proyecto.
 - Reconoce en los idiomas que tenga instalados el sistema. Si no aparece el español, se añade
   en **Configuración → Hora e idioma → Idioma y región**.
+
+Después de reconocer, ofrece **añadir una capa de texto invisible** al PDF: cada palabra
+reconocida se escribe encima, sin pintar, ajustada a su caja. El documento se puede buscar y
+seleccionar y se sigue viendo igual que el escaneo.
+
+- La capa se escribe en la página donde va (texto invisible), así que la ven todos los lectores.
+- El texto reconocido de cada palabra se escala al ancho exacto de su caja para que la selección
+  con el ratón caiga donde debe.
 - Al pulsar **OCR…**, el programa pregunta si se reconoce solo la página actual o el documento
   completo. Después pide dónde guardar el `.txt` y muestra el texto reconocido.
 - Trabaja a 220 ppp, que es suficiente para texto de 8-9 pt. Si el escaneo está torcido o muy

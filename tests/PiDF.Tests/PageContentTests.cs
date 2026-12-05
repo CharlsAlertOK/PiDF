@@ -54,6 +54,39 @@ public sealed class PageContentTests
     }
 
     [Fact]
+    public void InvisibleTextInABoxCanBeExtractedButDoesNotPaint()
+    {
+        using var documento = PdfiumDocument.Load(MinimalPdfFactory.BlankPage(200, 100));
+        using var pagina = documento.LoadPage(0);
+
+        // Página en blanco: 200×100 pt → 200×100 px a 72 ppp.
+        var antes = new byte[200 * 100 * 4];
+        pagina.RenderPage(antes, 200, 100, 200 * 4);
+
+        Assert.True(PdfPageContent.AddTextInBox(pagina, "Hola mundo", 20, 40, 180, 60));
+
+        var despues = new byte[200 * 100 * 4];
+        pagina.RenderPage(despues, 200, 100, 200 * 4);
+
+        Assert.Equal(antes, despues);
+        Assert.Contains("Hola mundo", documento.GetTextLayout(0).Text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TextInABoxFillsTheWidthAsked()
+    {
+        using var documento = PdfiumDocument.Load(MinimalPdfFactory.BlankPage(400, 200));
+        using var pagina = documento.LoadPage(0);
+
+        Assert.True(PdfPageContent.AddTextInBox(pagina, "Palabra", 50, 100, 350, 130));
+
+        var bounds = PdfPageContent.GetObjectBounds(pagina, 0);
+        Assert.NotNull(bounds);
+        Assert.InRange(bounds.Value.Left, 49, 51);
+        Assert.InRange(bounds.Value.Right, 349, 351);
+    }
+
+    [Fact]
     public void RedactingAnAreaRemovesTheTextInsideIt()
     {
         byte[] guardado;

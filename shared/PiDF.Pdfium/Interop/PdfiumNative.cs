@@ -186,7 +186,7 @@ internal static unsafe partial class PdfiumNative
 
     [LibraryImport(Library)]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial void FPDFPageObj_SetTextRenderMode(nint pageObject, int renderMode);
+    internal static partial void FPDFTextObj_SetTextRenderMode(nint pageObject, int renderMode);
 
     [LibraryImport(Library)]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]

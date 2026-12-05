@@ -7,6 +7,7 @@ using CommunityToolkit.Mvvm.Input;
 using Microsoft.Win32;
 using PiDF.App.Controls;
 using PiDF.App.Labels;
+using PiDF.App.Ocr;
 using PiDF.App.Rendering;
 using PiDF.App.Services;
 using PiDF.App.Settings;
@@ -1063,10 +1064,71 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
             var vista = texto.Length > 1200 ? texto[..1200] + "\n…" : texto;
             MessageBox.Show(vista, "Texto reconocido", MessageBoxButton.OK, MessageBoxImage.Information);
+
+            await OfferTextLayerAsync(soloPagina);
         }
         catch (Exception exception) when (exception is IOException or InvalidOperationException or PdfiumException)
         {
             StatusText = $"No se pudo reconocer el texto: {exception.Message}";
+        }
+    }
+
+    /// <summary>
+    /// Ofrece convertir el escaneo en un PDF con capa de texto: se puede buscar y seleccionar,
+    /// y se sigue viendo igual.
+    /// </summary>
+    private async Task OfferTextLayerAsync(bool onlyCurrentPage)
+    {
+        var content = _content;
+        if (content is null)
+        {
+            return;
+        }
+
+        var respuesta = MessageBox.Show(
+            "¿Añadir una capa de texto invisible al PDF?\n\n" +
+            "Así el escaneo se podrá buscar y seleccionar, y se verá igual que ahora. " +
+            "El archivo original no cambia hasta que guardes.",
+            "Capa de texto buscable",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Question);
+
+        if (respuesta != MessageBoxResult.Yes)
+        {
+            return;
+        }
+
+        var firstPage = onlyCurrentPage ? CurrentPage - 1 : 0;
+        var lastPage = onlyCurrentPage ? CurrentPage - 1 : (Session?.PageCount ?? 1) - 1;
+
+        IsBusy = true;
+        StatusText = "Añadiendo la capa de texto…";
+
+        try
+        {
+            var (updated, result) = await OcrTextLayer
+                .ApplyAsync(content, firstPage, lastPage, _password)
+                .ConfigureAwait(true);
+
+            var newSession = await PdfDocumentSession
+                .OpenAsync(FilePath, updated, _password, _dispatcher)
+                .ConfigureAwait(true);
+
+            _content = updated;
+            ReplaceSession(newSession);
+            IsModified = true;
+
+            StatusText = result.Words == 0
+                ? "No se reconoció texto que añadir. El PDF no ha cambiado."
+                : $"Capa de texto añadida: {result.Words} palabras en {result.Pages} página(s). Guarda para conservarla.";
+        }
+        catch (Exception exception) when (exception is InvalidOperationException or PdfiumException or IOException)
+        {
+            StatusText = $"No se pudo añadir la capa de texto: {exception.Message}";
+        }
+        finally
+        {
+            IsBusy = false;
         }
     }
 

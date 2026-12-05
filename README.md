@@ -8,13 +8,13 @@
 
 ## En qué punto está
 
-El desarrollo va por **E9 de E10**. Hoy hay **46 de 66 funciones hechas en Windows** y **21 en Android**; el detalle función a función está en el [catálogo por plataforma](docs/funciones.md).
+El desarrollo va por **E9 de E10**. Hoy hay **47 de 66 funciones hechas en Windows** y **21 en Android**; el detalle función a función está en el [catálogo por plataforma](docs/funciones.md).
 
 | | Windows | Android |
 |---|---|---|
-| Hechas | **46** | **21** |
+| Hechas | **47** | **21** |
 | En curso | 3 | 3 |
-| Pendientes | 17 | 32 (10 no aplican) |
+| Pendientes | 16 | 32 (10 no aplican) |
 | Pruebas automáticas | **112**, en verde en cada push | — |
 
 ### Hoja de ruta por módulos
@@ -29,7 +29,7 @@ El desarrollo va por **E9 de E10**. Hoy hay **46 de 66 funciones hechas en Windo
 | Editar texto e imágenes (3) | 3 ⬜ | 3 ⬜ |
 | Formularios (4) | 2 ✅ · 2 ⬜ | 3 ⬜ · 1 ➖ |
 | Organizar páginas (5) | 5 ✅ | 3 ✅ · 2 ⬜ |
-| OCR (3) | 1 ✅ · 2 ⬜ | 3 ⬜ |
+| OCR (3) | 2 ✅ · 1 ⬜ | 3 ⬜ |
 | Seguridad (3) | 3 ⬜ | 3 ⬜ |
 | Redacción real (2) | 2 ✅ | 2 ⬜ |
 | Comprimir y optimizar (2) | 1 ✅ · 1 ⬜ | 2 ⬜ |
@@ -48,7 +48,7 @@ El detalle función a función, con la columna de iOS para cuando toque, está e
 - **Organizar**: girar, mover, eliminar, extraer, unir, dividir, **insertar** un PDF en medio de otro, **marcas de agua** y **numeración** de páginas.
 - **Etiquetas 4×6**: detección automática en la hoja, recorte vectorial, recorte manual y **lote**; impresión a tamaño exacto o envío a la nube.
 - **Impresión** con selección de impresora, papel exacto y rotación automática.
-- **OCR** con el motor de Windows (offline): reconoce un escaneo y guarda el texto.
+- **OCR** con el motor de Windows (offline): reconoce un escaneo, guarda el texto y **añade una capa de texto invisible** para que el PDF se pueda buscar y seleccionar.
 - **Redactar**: borra el contenido de una zona de verdad y tapa el hueco con un recuadro negro; el texto deja de poder extraerse.
 - **Comprimir** recomprimiendo las páginas a JPEG sin cambiar el tamaño de página.
 - **Formularios**: lista, rellena y **aplana** los campos de un AcroForm.
@@ -181,7 +181,7 @@ pidf printers
 | **E5** | Firmas dibujada y con certificado (PAdES) | Dibujada hecha; certificado, pendiente |
 | **E6** | Formularios AcroForm | Rellenar y aplanar hechos; crear campos, pendiente |
 | **E7** | Seguridad y redacción real | Redacción hecha; cifrado AES-256, pendiente |
-| **E8** | OCR y compresión | Hecho en Windows |
+| **E8** | OCR y compresión | Hecho en Windows (falta detectar el idioma) |
 | **E9** | Conversión y comparación | Hecho |
 | **E10** | Lanzamiento 1.0: instalador MSIX, winget, accesibilidad, i18n | En curso (cuenta de la Store en verificación) |
 

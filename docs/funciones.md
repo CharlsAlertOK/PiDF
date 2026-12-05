@@ -103,7 +103,7 @@ interfaz, archivos, notificaciones y el binario de PDFium.
 | Función | Dónde | Windows | Android | iOS |
 |---|---|---|---|---|
 | Reconocer texto en un PDF escaneado | `PiDF.App/Ocr` | **Hecho** | Planificado | Planificado |
-| Añadir capa de texto invisible y buscable | igual | Planificado | Planificado | Planificado |
+| Añadir capa de texto invisible y buscable | igual | **Hecho** | Planificado | Planificado |
 | Detectar el idioma | igual | Planificado | Planificado | Planificado |
 
 ### Módulo 8 · Seguridad (E7)

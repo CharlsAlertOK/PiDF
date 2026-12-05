@@ -59,7 +59,7 @@ public static unsafe class PdfPageContent
         PdfiumNative.FPDFPageObj_SetFillColor(textObject, red, green, blue, alpha);
         if (invisible)
         {
-            PdfiumNative.FPDFPageObj_SetTextRenderMode(textObject, PdfiumNative.FPDF_TEXTRENDERMODE_INVISIBLE);
+            PdfiumNative.FPDFTextObj_SetTextRenderMode(textObject, PdfiumNative.FPDF_TEXTRENDERMODE_INVISIBLE);
         }
 
         if (!PdfiumNative.FPDFPage_InsertObject(page.Handle, textObject))
@@ -95,6 +95,87 @@ public static unsafe class PdfPageContent
         var moveY = centerY - ((sin * currentCenterX) + (cos * currentCenterY));
 
         PdfiumNative.FPDFPageObj_Transform(textObject, cos, sin, -sin, cos, moveX, moveY);
+
+        return PdfiumNative.FPDFPage_GenerateContent(page.Handle);
+    }
+
+    /// <summary>
+    /// Escribe texto ajustado a un recuadro: se escala para ocupar el ancho indicado. Es lo que
+    /// necesita la capa de texto del OCR, donde cada palabra tiene su caja.
+    /// </summary>
+    public static bool AddTextInBox(
+        PdfiumPage page,
+        string text,
+        double left,
+        double bottom,
+        double right,
+        double top,
+        bool invisible = true,
+        byte red = 0,
+        byte green = 0,
+        byte blue = 0,
+        string font = "Helvetica")
+    {
+        ArgumentNullException.ThrowIfNull(page);
+        ArgumentException.ThrowIfNullOrWhiteSpace(text);
+
+        var boxWidth = right - left;
+        var boxHeight = top - bottom;
+        if (boxWidth < 1 || boxHeight < 1)
+        {
+            return false;
+        }
+
+        var textObject = PdfiumNative.FPDFPageObj_NewTextObj(page.DocumentHandle, font, (float)boxHeight);
+        if (textObject == 0)
+        {
+            return false;
+        }
+
+        if (!SetWideString(textObject, text))
+        {
+            PdfiumNative.FPDFPageObj_Destroy(textObject);
+            return false;
+        }
+
+        PdfiumNative.FPDFPageObj_SetFillColor(textObject, red, green, blue, 255);
+        if (invisible)
+        {
+            PdfiumNative.FPDFTextObj_SetTextRenderMode(textObject, PdfiumNative.FPDF_TEXTRENDERMODE_INVISIBLE);
+        }
+
+        if (!PdfiumNative.FPDFPage_InsertObject(page.Handle, textObject))
+        {
+            PdfiumNative.FPDFPageObj_Destroy(textObject);
+            return false;
+        }
+
+        if (!PdfiumNative.FPDFPage_GenerateContent(page.Handle))
+        {
+            return false;
+        }
+
+        float measuredLeft, measuredBottom, measuredRight, measuredTop;
+        if (!PdfiumNative.FPDFPageObj_GetBounds(textObject, &measuredLeft, &measuredBottom, &measuredRight, &measuredTop))
+        {
+            return true;
+        }
+
+        var measuredWidth = measuredRight - measuredLeft;
+        if (measuredWidth <= 0)
+        {
+            return true;
+        }
+
+        // Escala uniforme por el ancho para no deformar la letra, y centrado vertical.
+        var scale = boxWidth / measuredWidth;
+        var scaledHeight = (measuredTop - measuredBottom) * scale;
+
+        var offsetX = left - (measuredLeft * scale);
+        var offsetY = bottom + ((boxHeight - scaledHeight) / 2) - (measuredBottom * scale);
+
+        PdfiumNative.FPDFPageObj_Transform(
+            textObject, scale, 0, 0, scale, (float)offsetX, (float)offsetY);
 
         return PdfiumNative.FPDFPage_GenerateContent(page.Handle);
     }
