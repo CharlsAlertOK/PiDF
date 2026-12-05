@@ -8,14 +8,14 @@
 
 ## En qué punto está
 
-El desarrollo va por **E9 de E10**. Hoy hay **62 de 68 funciones hechas en Windows** y **21 en Android**; el detalle función a función está en el [catálogo por plataforma](docs/funciones.md).
+El desarrollo va por **E9 de E10**. Hoy hay **62 de 68 funciones hechas en Windows** y **24 en Android**; el detalle función a función está en el [catálogo por plataforma](docs/funciones.md).
 
 | | Windows | Android |
 |---|---|---|
-| Hechas | **62** | **21** |
+| Hechas | **62** | **24** |
 | En curso | 3 | 3 |
-| Pendientes | 9 | 35 (10 no aplican) |
-| Pruebas automáticas | **154**, en verde en cada push | — |
+| Pendientes | 9 | 32 (10 no aplican) |
+| Pruebas automáticas | **161**, en verde en cada push | — |
 
 ### Hoja de ruta por módulos
 
@@ -25,17 +25,17 @@ El desarrollo va por **E9 de E10**. Hoy hay **62 de 68 funciones hechas en Windo
 |---|---|---|
 | Visor y lectura (8) | 8 ✅ | 3 ✅ · 1 🚧 · 3 ⬜ · 1 ➖ |
 | Anotar y comentar (5) | 5 ✅ | 3 ✅ · 1 🚧 · 1 ⬜ |
-| Firmar (6) | 5 ✅ · 1 ⬜ | 1 🚧 · 5 ⬜ |
-| Editar texto e imágenes (5) | 4 ✅ · 1 ⬜ | 5 ⬜ |
+| Firmar (6) | 5 ✅ · 1 ⬜ | 1 ✅ · 1 🚧 · 4 ⬜ |
+| Editar texto e imágenes (5) | 4 ✅ · 1 ⬜ | 2 ✅ · 3 ⬜ |
 | Formularios (4) | 3 ✅ · 1 ⬜ | 3 ⬜ · 1 ➖ |
-| Organizar páginas (5) | 5 ✅ | 3 ✅ · 2 ⬜ |
+| Organizar páginas (5) | 5 ✅ | 5 ✅ |
 | OCR (3) | 3 ✅ | 3 ⬜ |
 | Seguridad (3) | 3 ✅ | 3 ⬜ |
 | Redacción real (2) | 2 ✅ | 2 ⬜ |
 | Comprimir y optimizar (2) | 1 ✅ · 1 ⬜ | 2 ⬜ |
 | Comparar (1) | 1 ✅ | 1 ➖ |
-| Convertir (3) | 3 ✅ | 2 ✅ · 1 ⬜ |
-| Etiquetas 4×6 (8) | 8 ✅ | 5 ✅ · 1 ⬜ · 2 ➖ |
+| Convertir (3) | 3 ✅ | 3 ✅ |
+| Etiquetas 4×6 (8) | 8 ✅ | 6 ✅ · 2 ➖ |
 | Nube e impresión remota (13) | 11 ✅ · 1 🚧 · 1 ⬜ | 5 ✅ · 3 ⬜ · 5 ➖ |
 | Cuenta, planes y dispositivos (8) | 2 ✅ · 6 ⬜ | 1 ✅ · 7 ⬜ |
 
@@ -58,7 +58,7 @@ El detalle función a función, con la columna de iOS para cuando toque, está e
 - **Imágenes a PDF** con una página por imagen.
 - **Nube**: sesión, impresión remota, historial de 30 días, licencias y dispositivos.
 
-**Lo que ya funciona en Android:** entrar con correo, continuar la sesión, enviar un PDF (con detección y recorte de etiquetas 4×6), historial con descarga y borrado, visor, buscar, girar, extraer, dividir, borrar páginas, unir, guardar PNG y texto, y anotar (resaltar, recuadro, flecha, lápiz, nota) con sello de firma.
+**Lo que ya funciona en Android:** entrar con correo, continuar la sesión, enviar un PDF (con detección y recorte de etiquetas 4×6), historial con descarga y borrado, visor, buscar, girar, extraer, dividir, borrar, mover e insertar páginas, unir, guardar PNG y texto, anotar (resaltar, recuadro, flecha, lápiz, nota), sello de firma, **firma dibujada con el dedo**, escribir texto, tapar zonas, **recortar una zona de la hoja** y **convertir fotos en un PDF tamaño carta**.
 
 **Lo que falta** está en la [hoja de ruta](#hoja-de-ruta). Las dos piezas grandes —editar texto e insertar imágenes— y el **cifrado AES-256** necesitan escribir objetos nuevos dentro del PDF: PDFium genera el *content stream* y aplica bien el texto y las anotaciones, pero no añade XObjects nuevos ([comprobado y documentado](docs/funciones.md)).
 

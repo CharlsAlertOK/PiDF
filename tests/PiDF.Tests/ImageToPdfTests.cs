@@ -42,4 +42,30 @@ public sealed class ImageToPdfTests
     {
         Assert.Throws<ArgumentException>(() => ImageToPdf.FromJpegsWithSize([]));
     }
+
+    [Fact]
+    public void FromJpegsFitToPage_UsaElTamanoCartaYCentraSinDeformar()
+    {
+        // Las dos imágenes son cuadradas de 16×16: en una carta (612×792) deben
+        // quedar de 612×612, es decir, centradas con 90 pt arriba y abajo.
+        var pdf = ImageToPdf.FromJpegsFitToPage([Jpeg, Jpeg], 612, 792);
+
+        using var documento = PdfiumDocument.Load(pdf);
+
+        Assert.Equal(2, documento.PageCount);
+
+        using var pagina = documento.LoadPage(0);
+        Assert.Equal(612, pagina.Width, 1);
+        Assert.Equal(792, pagina.Height, 1);
+
+        // El flujo de contenido va sin comprimir: ahí se comprueba el encaje exacto.
+        var texto = System.Text.Encoding.ASCII.GetString(pdf);
+        Assert.Contains("612 0 0 612 0 90 cm", texto, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void FromJpegsFitToPage_RechazaLaListaVacia()
+    {
+        Assert.Throws<ArgumentException>(() => ImageToPdf.FromJpegsFitToPage([], 612, 792));
+    }
 }

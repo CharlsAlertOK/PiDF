@@ -1,6 +1,7 @@
 using System.Globalization;
 using PiDF.Cloud;
 using PiDF.Labels;
+using PiDF.Pdf;
 using PiDF.Pdfium;
 
 namespace PiDF.Mobile.Views;
@@ -22,7 +23,8 @@ public sealed class MainPage : ContentPage
     private readonly Picker _impresoras = new() { Title = "Impresora", TextColor = Colors.White };
     private readonly Switch _esEtiqueta = new() { IsToggled = true, OnColor = Color.FromArgb("#4CD137") };
     private readonly Button _enviar = new() { Text = "Elegir PDF y enviar", IsVisible = false, BackgroundColor = Color.FromArgb("#4CD137"), TextColor = Colors.Black };
-    private readonly Button _ver = new() { Text = "Abrir y ver un PDF", IsVisible = false, BackgroundColor = Color.FromArgb("#1B2128"), TextColor = Colors.White };
+    private readonly Button _ver = new() { Text = "Abrir y ver un PDF", BackgroundColor = Color.FromArgb("#1B2128"), TextColor = Colors.White };
+    private readonly Button _crear = new() { Text = "Crear un PDF con fotos", BackgroundColor = Color.FromArgb("#1B2128"), TextColor = Colors.White };
     private readonly Button _salir = new() { Text = "Salir", IsVisible = false, BackgroundColor = Color.FromArgb("#1B2128"), TextColor = Colors.White };
     private readonly Button _actualizar = new() { Text = "Actualizar historial", IsVisible = false, BackgroundColor = Color.FromArgb("#1B2128"), TextColor = Colors.White };
     private readonly VerticalStackLayout _historial = new() { Spacing = 8 };
@@ -40,6 +42,7 @@ public sealed class MainPage : ContentPage
 
         _enviar.Clicked += async (_, _) => await EnviarAsync();
         _ver.Clicked += async (_, _) => await VerDocumentoAsync();
+        _crear.Clicked += async (_, _) => await CrearDesdeFotosAsync();
         _salir.Clicked += async (_, _) => await SalirAsync();
         _actualizar.Clicked += async (_, _) => await RefrescarHistorialAsync();
 
@@ -60,7 +63,7 @@ public sealed class MainPage : ContentPage
                 Children =
                 {
                     new Label { Text = "πDF", FontSize = 40, FontAttributes = FontAttributes.Bold, TextColor = Colors.White },
-                    new Label { Text = "Envía documentos y etiquetas 4×6 al PC", TextColor = Color.FromArgb("#A7B0BC") },
+                    new Label { Text = "Edita, firma y recorta en el móvil. Envía a imprimir al PC", TextColor = Color.FromArgb("#A7B0BC") },
                     new BoxView { HeightRequest = 1, Color = Color.FromArgb("#1B2128") },
                     _correo,
                     _clave,
@@ -79,6 +82,7 @@ public sealed class MainPage : ContentPage
                     },
                     _enviar,
                     _ver,
+                    _crear,
                     _salir,
                     new Label { Text = "Historial", FontSize = 18, TextColor = Colors.White },
                     _actualizar,
@@ -443,6 +447,76 @@ public sealed class MainPage : ContentPage
         {
             _estado.Text = $"No se pudo abrir: {exception.Message}";
         }
+    }
+
+    /// <summary>
+    /// Convierte una o varias fotos en un PDF tamaño carta con una página por imagen,
+    /// sin cuenta y sin conexión. Después se puede editar o enviar a imprimir.
+    /// </summary>
+    private async Task CrearDesdeFotosAsync()
+    {
+        try
+        {
+            var archivos = await FilePicker.Default.PickMultipleAsync(new PickOptions
+            {
+                PickerTitle = "Elige las fotos",
+                FileTypes = FilePickerFileType.Images,
+            });
+
+            var elegidas = archivos?.ToList() ?? [];
+            if (elegidas.Count == 0)
+            {
+                return;
+            }
+
+            _estado.Text = "Preparando las fotos…";
+
+            var paginas = new List<byte[]>(elegidas.Count);
+            foreach (var archivo in elegidas)
+            {
+                using var origen = await archivo.OpenReadAsync();
+                paginas.Add(await APdfJpegAsync(origen));
+            }
+
+            _estado.Text = "Montando el PDF…";
+            var pdf = ImageToPdf.FromJpegsFitToPage(paginas, 612, 792);
+
+            _estado.Text = string.Create(
+                CultureInfo.CurrentCulture,
+                $"PDF creado con {paginas.Count} página(s).");
+
+            await Navigation.PushAsync(new ViewerPage("Fotos.pdf", pdf));
+        }
+        catch (Exception exception)
+        {
+            _estado.Text = $"No se pudo crear el PDF: {exception.Message}";
+        }
+    }
+
+    /// <summary>
+    /// Deja cualquier foto como JPEG razonable (máximo 2000 px de lado). Si ya es un
+    /// JPEG pequeño se incrusta tal cual, sin recomprimir.
+    /// </summary>
+    private static async Task<byte[]> APdfJpegAsync(Stream origen)
+    {
+        using var memoria = new MemoryStream();
+        await origen.CopyToAsync(memoria);
+        var datos = memoria.ToArray();
+
+        if (datos.Length > 4 && datos[0] == 0xFF && datos[1] == 0xD8)
+        {
+            var (ancho, alto) = ImageToPdf.ReadJpegSize(datos);
+            if (Math.Max(ancho, alto) <= 2000)
+            {
+                return datos;
+            }
+        }
+
+        using var imagen = Microsoft.Maui.Graphics.Platform.PlatformImage.FromStream(new MemoryStream(datos));
+        using var reducida = imagen.Downsize(2000, disposeOriginal: false);
+        using var salida = new MemoryStream();
+        reducida.Save(salida, ImageFormat.Jpeg, 0.85f);
+        return salida.ToArray();
     }
 
     /// <summary>

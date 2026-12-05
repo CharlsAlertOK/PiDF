@@ -1,6 +1,7 @@
 using System.Globalization;
 using PiDF.Annotations;
 using PiDF.Core.Imaging;
+using PiDF.Labels;
 using PiDF.Pdf;
 using PiDF.Pdfium;
 
@@ -25,6 +26,11 @@ public sealed class ViewerPage : ContentPage
     private ScrollView? _lienzo;
     private string? _clave;
     private AnnotationKind? _pendiente;
+    private string? _modoEdicion;
+    private string _textoPendiente = string.Empty;
+    private double _tamanoPendiente = 12;
+    private Point? _esquinaRecorte;
+    private int _paginaRecorte;
     private readonly List<(int Pagina, AnnotationRect Rect, string Color)> _pintadas = [];
     private readonly Label _estado = new() { TextColor = Color.FromArgb("#A7B0BC") };
     private readonly Label _posicion = new() { TextColor = Colors.White, VerticalTextAlignment = TextAlignment.Center };
@@ -131,12 +137,18 @@ public sealed class ViewerPage : ContentPage
             null,
             "Dividir en páginas",
             "Borrar esta página",
+            "Mover esta página",
             "Unir con otro PDF",
+            "Insertar otro PDF",
             "Guardar como PNG",
             "Guardar texto",
             "Compartir el PDF",
             "Anotar",
-            "Firmar");
+            "Escribir texto",
+            "Tapar una zona",
+            "Recortar zona",
+            "Firmar",
+            "Firmar dibujando");
 
         switch (opcion)
         {
@@ -146,8 +158,14 @@ public sealed class ViewerPage : ContentPage
             case "Borrar esta página":
                 await DeleteAsync();
                 break;
+            case "Mover esta página":
+                await MovePageAsync();
+                break;
             case "Unir con otro PDF":
                 await MergeAsync();
+                break;
+            case "Insertar otro PDF":
+                await InsertAsync();
                 break;
             case "Guardar como PNG":
                 await SharePagePngAsync();
@@ -161,8 +179,20 @@ public sealed class ViewerPage : ContentPage
             case "Anotar":
                 await ChooseAnnotationAsync();
                 break;
+            case "Escribir texto":
+                await PrepareTextAsync();
+                break;
+            case "Tapar una zona":
+                PrepareCover();
+                break;
+            case "Recortar zona":
+                PrepareCrop();
+                break;
             case "Firmar":
                 await StampSignatureAsync();
+                break;
+            case "Firmar dibujando":
+                await DrawSignatureAsync();
                 break;
         }
     }
@@ -329,8 +359,8 @@ public sealed class ViewerPage : ContentPage
     }
 
     private async Task DeleteAsync()
-    {        if (_totalPaginas <= 1)
-        {
+    {
+        if (_totalPaginas <= 1)        {
             _estado.Text = "Un documento no puede quedarse sin páginas.";
             return;
         }
@@ -344,6 +374,87 @@ public sealed class ViewerPage : ContentPage
         if (confirmar)
         {
             Apply("Borrando…", () => PdfPageOperations.Delete(_contenido, [_paginaActual]));
+        }
+    }
+
+    /// <summary>Cambia de sitio la página que se está viendo.</summary>
+    private async Task MovePageAsync()
+    {
+        if (_totalPaginas < 2)
+        {
+            _estado.Text = "El documento tiene una sola página: no hay nada que mover.";
+            return;
+        }
+
+        var respuesta = await DisplayPromptAsync(
+            "Mover página",
+            $"¿A qué posición llevo la página {_paginaActual + 1}? (de 1 a {_totalPaginas})",
+            "Mover",
+            "Cancelar",
+            (_paginaActual + 1).ToString(CultureInfo.CurrentCulture),
+            keyboard: Keyboard.Numeric);
+
+        if (!int.TryParse(respuesta, NumberStyles.Integer, CultureInfo.CurrentCulture, out var posicion)
+            || posicion < 1
+            || posicion > _totalPaginas)
+        {
+            return;
+        }
+
+        try
+        {
+            _estado.Text = "Moviendo…";
+            await Task.Yield();
+
+            _contenido = PdfPageOperations.Move(_contenido, _paginaActual, posicion - 1, _clave);
+            _paginaActual = posicion - 1;
+            _pintadas.Clear();
+
+            await RenderAsync();
+            _estado.Text = $"La página se ha movido a la posición {posicion}.";
+        }
+        catch (Exception exception)
+        {
+            _estado.Text = $"No se pudo mover: {exception.Message}";
+        }
+    }
+
+    /// <summary>Inserta otro PDF justo después de la página que se está viendo.</summary>
+    private async Task InsertAsync()
+    {
+        try
+        {
+            var elegido = await FilePicker.Default.PickAsync(new PickOptions
+            {
+                PickerTitle = "Elige el PDF que quieres insertar",
+                FileTypes = FilePickerFileType.Pdf,
+            });
+
+            if (elegido is null)
+            {
+                return;
+            }
+
+            using var origen = await elegido.OpenReadAsync();
+            using var memoria = new MemoryStream();
+            await origen.CopyToAsync(memoria);
+
+            _estado.Text = "Insertando…";
+            await Task.Yield();
+
+            _contenido = PdfPageOperations.Insert(
+                _contenido,
+                memoria.ToArray(),
+                Math.Min(_paginaActual + 1, _totalPaginas),
+                _clave);
+
+            _pintadas.Clear();
+            await RenderAsync();
+            _estado.Text = $"«{elegido.FileName}» insertado tras la página {_paginaActual + 1}.";
+        }
+        catch (Exception exception)
+        {
+            _estado.Text = $"No se pudo insertar: {exception.Message}";
         }
     }
 
@@ -425,6 +536,248 @@ public sealed class ViewerPage : ContentPage
     }
 
     /// <summary>Coloca la anotación elegida donde se ha tocado la página.</summary>
+    private async Task OnPageTappedAsync(int pageIndex, TappedEventArgs args, Image imagen, int anchoPintado, int altoPintado)
+    {
+        var posicion = args.GetPosition(imagen);
+
+        switch (_modoEdicion)
+        {
+            case "texto":
+                await PlaceTextAsync(pageIndex, posicion, anchoPintado, altoPintado);
+                return;
+            case "tapar":
+                await PlaceCoverAsync(pageIndex, posicion, anchoPintado, altoPintado);
+                return;
+            case "recortar":
+                await PlaceCropAsync(pageIndex, posicion, anchoPintado, altoPintado);
+                return;
+            default:
+                await PlaceAnnotationAsync(pageIndex, posicion, anchoPintado, altoPintado);
+                return;
+        }
+    }
+
+    /// <summary>Pide el texto y su tamaño; después basta con tocar la página.</summary>
+    private async Task PrepareTextAsync()
+    {
+        var texto = await DisplayPromptAsync(
+            "Escribir texto",
+            "¿Qué quieres escribir?",
+            "Siguiente",
+            "Cancelar",
+            "por ejemplo: PAGADO");
+
+        if (string.IsNullOrWhiteSpace(texto))
+        {
+            return;
+        }
+
+        var tamano = await DisplayPromptAsync(
+            "Tamaño",
+            "Altura de la letra, en puntos",
+            "Listo",
+            "Cancelar",
+            "12",
+            keyboard: Keyboard.Numeric);
+
+        _tamanoPendiente = double.TryParse(tamano, NumberStyles.Any, CultureInfo.CurrentCulture, out var valor)
+            && valor is > 2 and < 200
+                ? valor
+                : 12;
+
+        _textoPendiente = texto;
+        _modoEdicion = "texto";
+        _pendiente = null;
+        _estado.Text = "Toca la página donde quieres escribir el texto.";
+    }
+
+    private void PrepareCover()
+    {
+        _modoEdicion = "tapar";
+        _pendiente = null;
+        _estado.Text = "Toca lo que quieras tapar: se cubrirá con un rectángulo blanco.";
+    }
+
+    /// <summary>Recorta la página a la zona marcada con dos toques (esquinas opuestas).</summary>
+    private void PrepareCrop()
+    {
+        _modoEdicion = "recortar";
+        _pendiente = null;
+        _esquinaRecorte = null;
+        _estado.Text = "Toca una esquina de la zona que quieres conservar; después, la esquina opuesta.";
+    }
+
+    private async Task PlaceCropAsync(int pageIndex, Point? posicion, int anchoPintado, int altoPintado)
+    {
+        if (posicion is null || anchoPintado <= 0 || altoPintado <= 0)
+        {
+            return;
+        }
+
+        var x = posicion.Value.X / anchoPintado * 100;
+        var y = posicion.Value.Y / altoPintado * 100;
+
+        if (_esquinaRecorte is null || _paginaRecorte != pageIndex)
+        {
+            _paginaRecorte = pageIndex;
+            _esquinaRecorte = new Point(x, y);
+            _estado.Text = "Primera esquina marcada. Toca la esquina opuesta para cerrar el recorte.";
+            return;
+        }
+
+        var primera = _esquinaRecorte.Value;
+        var izquierda = Math.Min(primera.X, x);
+        var derecha = Math.Max(primera.X, x);
+        var arriba = Math.Min(primera.Y, y);
+        var abajo = Math.Max(primera.Y, y);
+
+        if (derecha - izquierda < 3 || abajo - arriba < 3)
+        {
+            _estado.Text = "La zona es demasiado pequeña. Toca una esquina más alejada.";
+            return;
+        }
+
+        _esquinaRecorte = null;
+        _modoEdicion = null;
+
+        if (_totalPaginas > 1)
+        {
+            var seguir = await DisplayAlertAsync(
+                "Recortar la página",
+                $"Se quedará solo la zona marcada de la página {pageIndex + 1}; el documento abierto pasará a una página. El archivo original no se toca.",
+                "Recortar",
+                "Cancelar");
+
+            if (!seguir)
+            {
+                _estado.Text = "Recorte cancelado.";
+                return;
+            }
+        }
+
+        try
+        {
+            _estado.Text = "Recortando…";
+            await Task.Yield();
+
+            double anchoPagina;
+            double altoPagina;
+            using (var documento = PdfiumDocument.Load(_contenido, _clave))
+            {
+                using var pagina = documento.LoadPage(pageIndex);
+                anchoPagina = pagina.Width;
+                altoPagina = pagina.Height;
+            }
+
+            var zona = new PdfRect(
+                izquierda / 100 * anchoPagina,
+                arriba / 100 * altoPagina,
+                (derecha - izquierda) / 100 * anchoPagina,
+                (abajo - arriba) / 100 * altoPagina);
+
+            _contenido = LabelExtractor.CropPage(_contenido, pageIndex, zona, _clave);
+            _paginaActual = 0;
+            _pintadas.Clear();
+
+            await RenderAsync();
+
+            var anchoIn = zona.Width / LabelSize.PointsPerInch;
+            var altoIn = zona.Height / LabelSize.PointsPerInch;
+            _estado.Text = string.Create(
+                CultureInfo.CurrentCulture,
+                $"Página recortada a {anchoIn:0.##} × {altoIn:0.##} in. Usa «Más → Compartir el PDF» para guardarla.");
+        }
+        catch (Exception exception)
+        {
+            _estado.Text = $"No se pudo recortar: {exception.Message}";
+        }
+    }
+
+    /// <summary>
+    /// Escribe el texto en el punto tocado y, si había algo debajo, lo tapa primero:
+    /// así se corrige el documento sin reescribirlo entero.
+    /// </summary>
+    private async Task PlaceTextAsync(int pageIndex, Point? posicion, int anchoPintado, int altoPintado)
+    {
+        if (posicion is null || anchoPintado <= 0 || altoPintado <= 0)
+        {
+            return;
+        }
+
+        try
+        {
+            _estado.Text = "Escribiendo…";
+            await Task.Yield();
+
+            var lineas = _textoPendiente.Replace("\r", string.Empty).Split('\n');
+            var altoLinea = _tamanoPendiente * 1.25;
+            var altoCaja = Math.Max(altoLinea * lineas.Length, altoLinea) + (_tamanoPendiente * 0.4);
+
+            using var documento = PdfiumDocument.Load(_contenido, _clave);
+            using var pagina = documento.LoadPage(pageIndex);
+
+            var x = posicion.Value.X / anchoPintado * pagina.Width;
+            var yArriba = posicion.Value.Y / altoPintado * pagina.Height;
+
+            var margen = pagina.Width * 0.04;
+            var izquierda = Math.Clamp(x - margen, 0, Math.Max(0, pagina.Width - margen * 2));
+            var derecha = Math.Min(pagina.Width, izquierda + (pagina.Width * 0.6));
+            var arriba = Math.Clamp(yArriba, 0, Math.Max(0, pagina.Height - altoCaja));
+
+            var area = new EditArea(pageIndex, izquierda, arriba, derecha, arriba + altoCaja);
+
+            _contenido = PdfStamping.WriteText(_contenido, area, lineas, _tamanoPendiente, password: _clave);
+            _modoEdicion = null;
+            _textoPendiente = string.Empty;
+
+            await RenderAsync();
+            _estado.Text = $"Texto escrito en la página {pageIndex + 1}. Usa «Más → Compartir el PDF» para guardarlo.";
+        }
+        catch (Exception exception)
+        {
+            _estado.Text = $"No se pudo escribir: {exception.Message}";
+        }
+    }
+
+    /// <summary>Tapa con blanco un recuadro alrededor del punto tocado.</summary>
+    private async Task PlaceCoverAsync(int pageIndex, Point? posicion, int anchoPintado, int altoPintado)
+    {
+        if (posicion is null || anchoPintado <= 0 || altoPintado <= 0)
+        {
+            return;
+        }
+
+        try
+        {
+            _estado.Text = "Tapando…";
+            await Task.Yield();
+
+            using var documento = PdfiumDocument.Load(_contenido, _clave);
+            using var pagina = documento.LoadPage(pageIndex);
+
+            var x = posicion.Value.X / anchoPintado * pagina.Width;
+            var y = posicion.Value.Y / altoPintado * pagina.Height;
+
+            var ancho = Math.Min(pagina.Width * 0.5, 260);
+            var alto = Math.Max(14, ancho * 0.12);
+
+            var izquierda = Math.Clamp(x - (ancho / 2), 0, Math.Max(0, pagina.Width - ancho));
+            var arriba = Math.Clamp(y - (alto / 2), 0, Math.Max(0, pagina.Height - alto));
+
+            var area = new EditArea(pageIndex, izquierda, arriba, izquierda + ancho, arriba + alto);
+
+            _contenido = PdfStamping.Cover(_contenido, area, password: _clave);
+            _modoEdicion = null;
+
+            await RenderAsync();
+            _estado.Text = $"Zona tapada en la página {pageIndex + 1}. Puedes escribir encima con «Más → Escribir texto».";
+        }
+        catch (Exception exception)
+        {
+            _estado.Text = $"No se pudo tapar: {exception.Message}";
+        }
+    }
+
     private async Task PlaceAnnotationAsync(int pageIndex, Point? posicion, int anchoPintado, int altoPintado)
     {
         var tipo = _pendiente;
@@ -540,6 +893,78 @@ public sealed class ViewerPage : ContentPage
             _pintadas.Add((paginaActual, rectGuardado, colorFirma));
             await RenderAsync();
             _estado.Text = $"Firmado en la página {paginaActual + 1}: «{texto}».";
+        }
+        catch (Exception exception)
+        {
+            _estado.Text = $"No se pudo firmar: {exception.Message}";
+        }
+    }
+
+    /// <summary>Abre un recuadro para firmar con el dedo y estampa los trazos en el centro de la página.</summary>
+    private async Task DrawSignatureAsync()
+    {
+        var pad = new SignaturePadPage();
+        await Navigation.PushModalAsync(pad, false);
+
+        if (!await pad.EsperarAsync())
+        {
+            return;
+        }
+
+        var trazos = pad.Trazos.Where(trazo => trazo.Count > 1).ToList();
+        if (trazos.Count == 0)
+        {
+            return;
+        }
+
+        try
+        {
+            _estado.Text = "Firmando…";
+            await Task.Yield();
+
+            var paginaActual = _paginaActual;
+            var puntos = trazos.SelectMany(trazo => trazo).ToList();
+            var minX = puntos.Min(p => p.X);
+            var maxX = puntos.Max(p => p.X);
+            var minY = puntos.Min(p => p.Y);
+            var maxY = puntos.Max(p => p.Y);
+            var anchoTrazos = Math.Max(1f, maxX - minX);
+            var altoTrazos = Math.Max(1f, maxY - minY);
+
+            byte[] actualizado;
+            IReadOnlyList<Annotation> firmas;
+
+            using (var documento = PdfiumDocument.Load(_contenido, _clave))
+            {
+                using var pagina = documento.LoadPage(paginaActual);
+
+                var ancho = Math.Min(pagina.Width * 0.45, 260);
+                var alto = Math.Max(12, ancho * (altoTrazos / anchoTrazos));
+                var izquierda = (pagina.Width - ancho) / 2;
+                var abajo = (pagina.Height - alto) / 2;
+
+                var trazosPdf = trazos
+                    .Select(trazo => (IReadOnlyList<InkPoint>)trazo.Select(p => new InkPoint(p.X, p.Y)).ToList())
+                    .ToList();
+
+                firmas = InkGeometry.Build(paginaActual, trazosPdf, izquierda, abajo, ancho, alto, "#111111");
+
+                if (AnnotationBridge.Apply(documento, firmas) == 0)
+                {
+                    throw new InvalidOperationException("el motor no aceptó la firma.");
+                }
+
+                actualizado = documento.SaveBytes();
+            }
+
+            _contenido = actualizado;
+            foreach (var firma in firmas)
+            {
+                _pintadas.Add((paginaActual, firma.Rect, firma.Color));
+            }
+
+            await RenderAsync();
+            _estado.Text = $"Firma dibujada colocada en la página {paginaActual + 1}. Guarda para conservarla.";
         }
         catch (Exception exception)
         {
@@ -762,7 +1187,7 @@ public sealed class ViewerPage : ContentPage
             var anchoPintado = ancho;
             var altoPintado = alto;
             var toque = new TapGestureRecognizer();
-            toque.Tapped += async (_, args) => await PlaceAnnotationAsync(indicePagina, args.GetPosition(imagen), anchoPintado, altoPintado);
+            toque.Tapped += async (_, args) => await OnPageTappedAsync(indicePagina, args, imagen, anchoPintado, altoPintado);
             imagen.GestureRecognizers.Add(toque);
 
             _paginas.Add(imagen);

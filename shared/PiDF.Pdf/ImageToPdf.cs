@@ -72,6 +72,73 @@ public static class ImageToPdf
     public sealed record JpegPage(byte[] Data, double WidthPt, double HeightPt);
 
     /// <summary>
+    /// Un PDF con una página por imagen, todas del mismo tamaño en puntos
+    /// (por ejemplo carta: 612 × 792) y con la imagen centrada y sin deformar.
+    /// Es lo que se usa para convertir fotos o escaneos en un documento.
+    /// </summary>
+    public static byte[] FromJpegsFitToPage(IEnumerable<byte[]> images, double pageWidthPt, double pageHeightPt)
+    {
+        ArgumentNullException.ThrowIfNull(images);
+
+        var lista = images.ToList();
+        if (lista.Count == 0)
+        {
+            throw new ArgumentException("No hay ninguna imagen.", nameof(images));
+        }
+
+        var anchoPagina = Math.Max(1, pageWidthPt);
+        var altoPagina = Math.Max(1, pageHeightPt);
+
+        var objetos = new List<byte[]>
+        {
+            Encoding.ASCII.GetBytes("<< /Type /Catalog /Pages 2 0 R >>"),
+            Encoding.ASCII.GetBytes(string.Empty), // se rellena al final
+        };
+
+        var hijos = new StringBuilder();
+
+        for (var index = 0; index < lista.Count; index++)
+        {
+            var (anchoPx, altoPx) = ReadJpegSize(lista[index]);
+            var numeroPagina = 3 + (index * 3);
+
+            hijos.Append(numeroPagina.ToString(CultureInfo.InvariantCulture)).Append(" 0 R ");
+
+            // Se encaja la imagen dentro de la página conservando su proporción.
+            var escala = Math.Min(anchoPagina / anchoPx, altoPagina / altoPx);
+            var anchoDibujo = anchoPx * escala;
+            var altoDibujo = altoPx * escala;
+            var x = (anchoPagina - anchoDibujo) / 2;
+            var y = (altoPagina - altoDibujo) / 2;
+
+            var pagina = string.Create(
+                CultureInfo.InvariantCulture,
+                $"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {anchoPagina:0.####} {altoPagina:0.####}] /Resources << /XObject << /Im0 {numeroPagina + 2} 0 R >> >> /Contents {numeroPagina + 1} 0 R >>");
+
+            var flujo = string.Create(
+                CultureInfo.InvariantCulture,
+                $"q {anchoDibujo:0.####} 0 0 {altoDibujo:0.####} {x:0.####} {y:0.####} cm /Im0 Do Q");
+
+            objetos.Add(Encoding.ASCII.GetBytes(pagina));
+            objetos.Add(BuildStream(Encoding.ASCII.GetBytes(flujo)));
+
+            var imagen = new List<byte>();
+            imagen.AddRange(Encoding.ASCII.GetBytes(string.Create(
+                CultureInfo.InvariantCulture,
+                $"<< /Type /XObject /Subtype /Image /Width {anchoPx} /Height {altoPx} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length {lista[index].Length} >>\nstream\n")));
+            imagen.AddRange(lista[index]);
+            imagen.AddRange(Encoding.ASCII.GetBytes("\nendstream"));
+
+            objetos.Add(imagen.ToArray());
+        }
+
+        objetos[1] = Encoding.ASCII.GetBytes(
+            string.Create(CultureInfo.InvariantCulture, $"<< /Type /Pages /Kids [{hijos.ToString().TrimEnd()}] /Count {lista.Count} >>"));
+
+        return Assemble(objetos);
+    }
+
+    /// <summary>
     /// Un PDF con una página por imagen, pero con el tamaño de página indicado en puntos
     /// (la imagen se escala para encajar). Es lo que usa la compresión: la página conserva
     /// sus dimensiones y el contenido pesa menos al ir en JPEG.
@@ -138,7 +205,7 @@ public static class ImageToPdf
     }
 
     /// <summary>Ancho y alto en píxeles, leídos del marcador SOF del JPEG.</summary>
-    internal static (int Width, int Height) ReadJpegSize(byte[] datos)
+    public static (int Width, int Height) ReadJpegSize(byte[] datos)
     {
         ArgumentNullException.ThrowIfNull(datos);
 

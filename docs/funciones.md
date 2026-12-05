@@ -51,7 +51,7 @@ interfaz, archivos, notificaciones y el binario de PDFium.
 |---|---|---|---|---|
 | Resaltar, subrayar, tachar | `PiDF.Annotations` | **Hecho** (arrastrar sobre la página) | Hecho (resaltar) | Planificado |
 | Notas y comentarios con autor y fecha | igual | **Hecho** (pide el texto y guarda autor y fecha) | En curso (nota simple, sin autor) | Planificado |
-| Lápiz, rectángulo, flecha, texto, sello | igual | **Hecho** (lápiz y flecha) | Hecho (lápiz, recuadro, flecha) | Planificado |
+| Lápiz, rectángulo, flecha, texto, sello | igual | **Hecho** (lápiz y flecha) | Hecho (lápiz, recuadro, flecha, texto y tapar) | Planificado |
 | Guardar como anotaciones reales del PDF | `FPDFPage_CreateAnnot` | **Hecho** (probado) | Hecho | Planificado |
 | Importar / exportar XFDF | `PiDF.Annotations` | **Hecho** (lee las anotaciones del PDF y las devuelve al documento) | Planificado | Planificado |
 
@@ -59,7 +59,7 @@ interfaz, archivos, notificaciones y el binario de PDFium.
 
 | Función | Dónde | Windows | Android | iOS |
 |---|---|---|---|---|
-| Firma dibujada con ratón o dedo | `PiDF.Annotations` | **Hecho** | Planificado | Planificado |
+| Firma dibujada con ratón o dedo | `PiDF.Annotations` | **Hecho** | **Hecho** (Más → Firmar dibujando, con el dedo) | Planificado |
 | Sellos de firma reutilizables | igual | **Hecho** (la firma se recuerda en el equipo) | En curso (sello con usuario y fecha) | Planificado |
 | Firma con certificado PKCS#12 (`.pfx`) | `PiDF.PdfWrite` | **Hecho** (PKCS#7 detached, SHA-256, con apariencia propia) | Planificado | Planificado |
 | Certificado del almacén del sistema | `PiDF.PdfWrite` | **Hecho** (archivo `.pfx` o el almacén de Windows) | vía Keystore | vía Keychain |
@@ -70,8 +70,8 @@ interfaz, archivos, notificaciones y el binario de PDFium.
 
 | Función | Dónde | Windows | Android | iOS |
 |---|---|---|---|---|
-| Escribir texto nuevo encima de la página | `PiDF.Pdfium` | **Hecho** (recuadro, tamaño y color) | Planificado | Planificado |
-| Tapar una zona para corregirla sin borrarla | `PiDF.Pdfium` | **Hecho** (relleno opaco; el contenido sigue debajo) | Planificado | Planificado |
+| Escribir texto nuevo encima de la página | `PiDF.Pdfium` | **Hecho** (recuadro, tamaño y color) | **Hecho** (Más → Escribir texto) | Planificado |
+| Tapar una zona para corregirla sin borrarla | `PiDF.Pdfium` | **Hecho** (relleno opaco; el contenido sigue debajo) | **Hecho** (Más → Tapar una zona) | Planificado |
 | Mover y editar líneas de texto existentes | `PiDF.Pdf` + PDFium | **Hecho** en la práctica: se tapa y se escribe encima (no se reescribe el contenido original) | Planificado | Planificado |
 | Mover, escalar y sustituir imágenes | igual | **Hecho** (añadir, mover arrastrando y escalar) | Planificado | Planificado |
 | Editar enlaces | igual | Planificado | Planificado | Planificado |
@@ -100,8 +100,8 @@ interfaz, archivos, notificaciones y el binario de PDFium.
 
 | Función | Dónde | Windows | Android | iOS |
 |---|---|---|---|---|
-| Mover, duplicar y eliminar páginas | `PiDF.Pdf` | Hecho (eliminar, extraer, girar) | Hecho (girar, extraer, borrar) | Planificado |
-| Insertar páginas desde otro PDF | `PiDF.Pdf` | **Hecho** | Hecho (unir con otro PDF) | Planificado |
+| Mover, duplicar y eliminar páginas | `PiDF.Pdf` | Hecho (eliminar, extraer, girar) | Hecho (girar, extraer, borrar, mover) | Planificado |
+| Insertar páginas desde otro PDF | `PiDF.Pdf` | **Hecho** | **Hecho** (unir e insertar tras la página actual) | Planificado |
 | Unir, dividir y extraer rangos | `PiDF.Pdf` | Hecho (CLI: `merge`, `split`, `extract`) | Hecho (unir y extraer) | Planificado |
 | Marcas de agua y numeración | `PiDF.Pdfium` | **Hecho** (texto girado, con opacidad, y numeración por posición) | Planificado | Planificado |
 | Guardado seguro con copia `.bak` | `PiDF.App` | Hecho | Planificado | Planificado |
@@ -178,7 +178,7 @@ interfaz, archivos, notificaciones y el binario de PDFium.
 |---|---|---|---|---|
 | PDF a imagen (PNG, JPEG, TIFF) | `PiDF.Pdfium` | Hecho (`render`) | Hecho (compartir PNG) | Planificado |
 | PDF a texto | `PiDF.Pdfium` | Hecho (`text`) | Hecho (compartir texto) | Planificado |
-| Imagen a PDF | `PiDF.Pdf` | **Hecho** | Planificado | Planificado |
+| Imagen a PDF | `PiDF.Pdf` | **Hecho** | **Hecho** (Crear un PDF con fotos, una página por foto) | Planificado |
 
 ---
 
@@ -190,7 +190,7 @@ interfaz, archivos, notificaciones y el binario de PDFium.
 | Detección por bloques con umbral de estructura | `LabelDetector` | Hecho | Hecho | Planificado |
 | Recorte vectorial sin perder calidad | `LabelExtractor` | Hecho | Hecho | Planificado |
 | Girar para que salga vertical (288×432) | `LabelExportOptions` | Hecho | Hecho | Planificado |
-| Recorte manual arrastrando sobre la hoja | `PiDF.App` | Hecho | Planificado | Planificado |
+| Recorte manual arrastrando sobre la hoja | `PiDF.App` | Hecho | **Hecho** (Más → Recortar zona: dos esquinas) | Planificado |
 | Lote: todas las etiquetas del documento | `LabelAssistantWindow` | Hecho | Hecho (envía todas las que encuentra) | Planificado |
 | Imprimir a tamaño exacto sin escalar | `PiDF.Printing` | Hecho | — | — |
 | Elegir impresora e imprimir | `PiDF.Printing` | Hecho | — | — |

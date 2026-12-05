@@ -87,6 +87,40 @@ public static class LabelExtractor
         return result;
     }
 
+    /// <summary>
+    /// Recorta una página a la zona indicada y devuelve un PDF de una sola página con
+    /// ese recorte, sin rasterizar y a escala 1:1. El rectángulo se mide como se ve en
+    /// pantalla (origen arriba a la izquierda).
+    /// </summary>
+    public static byte[] CropPage(byte[] source, int pageIndex, PdfRect rect, string? password = null)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+
+        if (rect.Width < 1 || rect.Height < 1)
+        {
+            throw new ArgumentException("La zona que se quiere recortar es demasiado pequeña.", nameof(rect));
+        }
+
+        var candidate = new LabelCandidate
+        {
+            PageIndex = pageIndex,
+            CropRect = rect,
+            InkRect = rect,
+            Kind = LabelDetectionKind.Content,
+            Confidence = 1,
+            InkCoverage = 1,
+        };
+
+        return CreateDocument(
+            source,
+            [candidate],
+            new LabelExportOptions
+            {
+                CropMode = LabelCropMode.KeepOriginalScale,
+                Password = password,
+            });
+    }
+
     private static void CopyLabel(
         PdfiumDocument source,
         PdfiumDocument destination,

@@ -150,6 +150,44 @@ public sealed class LabelDetectorTests
     }
 
     [Fact]
+    public void CropPageKeepsExactlyTheMarkedZone()
+    {
+        var source = MinimalPdfFactory.SheetWithLabel(labelWidth: 200, labelHeight: 300);
+
+        var pdf = LabelExtractor.CropPage(source, 0, new PdfRect(90, 110, 200, 300));
+
+        using var result = PdfiumDocument.Load(pdf);
+        Assert.Equal(1, result.PageCount);
+
+        var (width, height) = result.GetPageSize(0);
+        Assert.Equal(200, width, 1);
+        Assert.Equal(300, height, 1);
+
+        using var page = result.LoadPage(0);
+        var pixels = new byte[200 * 300 * 4];
+        page.RenderPage(pixels, 200, 300, 200 * 4);
+
+        var dark = 0;
+        for (var index = 0; index < pixels.Length; index += 4)
+        {
+            if (pixels[index] < 100 && pixels[index + 1] < 100 && pixels[index + 2] < 100)
+            {
+                dark++;
+            }
+        }
+
+        Assert.True(dark > 200, $"Solo {dark} píxeles oscuros: el recorte quedó vacío.");
+    }
+
+    [Fact]
+    public void CropPageRejectsAnEmptyZone()
+    {
+        var source = MinimalPdfFactory.SheetWithLabel();
+
+        Assert.Throws<ArgumentException>(() => LabelExtractor.CropPage(source, 0, new PdfRect(100, 100, 0, 50)));
+    }
+
+    [Fact]
     public void TwoLabelsProduceTwoPagesInOneDocument()
     {
         var source = MinimalPdfFactory.SheetWithTwoLabels();

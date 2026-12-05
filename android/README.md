@@ -80,10 +80,14 @@ android/
 - [x] Detección y recorte de etiquetas antes de enviar.
 - [x] Historial con vista previa y borrado.
 - [x] Visor propio con PDFium, sin conexión.
-- [x] Herramientas de página en el visor: girar, extraer, borrar, unir y compartir.
+- [x] Herramientas de página en el visor: girar, extraer, borrar, mover, insertar, unir y compartir.
+- [x] Buscar texto, anotar (resaltar, recuadro, flecha, lápiz y nota), escribir texto y tapar zonas.
+- [x] Firmar: sello con usuario y fecha, y **firma dibujada con el dedo**.
+- [x] Recortar una zona de la hoja con dos toques (recorte vectorial, sin rasterizar).
+- [x] Crear un PDF tamaño carta a partir de fotos, sin cuenta.
 - [x] Guardar el token de renovación de forma segura (`SecureStorage`).
 - [ ] Restablecer la contraseña con código por correo (pendiente de la clave SMTP).
-- [ ] Buscar texto, anotar y firmar (fases 6–8 del plan, igual que en Windows).
+- [ ] OCR, formularios y compartir impresoras desde el móvil.
 
 Las notas de todas las funciones y el diseño de la nube están en
 [../docs/funciones.md](../docs/funciones.md) y [../docs/nube.md](../docs/nube.md).
