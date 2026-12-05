@@ -40,7 +40,7 @@ public sealed class PdfDigitalSignerTests
     }
 
     [Fact]
-    public void TheDigestInTheCertificateMatchesTheFileContent()
+    public void TheSignatureVerifiesAgainstTheFileContent()
     {
         var original = MinimalPdfFactory.TextDocument("Contrato de servicios");
 
@@ -48,28 +48,33 @@ public sealed class PdfDigitalSignerTests
 
         var signature = ReadSignature(signed);
 
-        using var buffer = new MemoryStream();
-        buffer.Write(signed, signature.FirstOffset, signature.FirstLength);
-        buffer.Write(signed, signature.SecondOffset, signature.SecondLength);
-        var expected = SHA256.HashData(buffer.ToArray());
-
-        var cms = new SignedCms();
+        var cms = new SignedCms(new ContentInfo(SignedContent(signed, signature)), detached: true);
         cms.Decode(signature.Der);
 
+        // Si la firma no cubriera exactamente estos bytes, esto lanzaría CryptographicException.
+        cms.CheckSignature(verifySignatureOnly: true);
+
         var signer = Assert.Single(cms.SignerInfos.Cast<SignerInfo>());
-        var attributes = signer.SignedAttributes?.Cast<CryptographicAttributeObject>().ToList() ?? [];
-        var oids = string.Join(", ", attributes.Select(a => a.Oid.Value));
-        Assert.True(
-            attributes.Any(a => a.Oid.Value == "1.2.840.113549.1.9.4"),
-            $"El CMS no lleva messageDigest. Atributos: {oids}");
+        Assert.NotNull(signer.Certificate);
+    }
 
-        var messageDigest = attributes.First(a => a.Oid.Value == "1.2.840.113549.1.9.4");
+    [Fact]
+    public void TouchingTheFileAfterSigningBreaksTheSignature()
+    {
+        var original = MinimalPdfFactory.TextDocument("Contrato de servicios");
 
-        var reader = new System.Formats.Asn1.AsnReader(
-            messageDigest.Values[0].RawData,
-            System.Formats.Asn1.AsnEncodingRules.DER);
+        var signed = Sign(original, "Conformidad", "Panamá");
 
-        Assert.Equal(expected, reader.ReadOctetString());
+        var signature = ReadSignature(signed);
+
+        // Un solo byte cambiado en la parte cubierta, fuera del hueco del certificado.
+        var manipulado = (byte[])signed.Clone();
+        manipulado[200] = (byte)(manipulado[200] == (byte)'x' ? (byte)'y' : (byte)'x');
+
+        var cms = new SignedCms(new ContentInfo(SignedContent(manipulado, signature)), detached: true);
+        cms.Decode(signature.Der);
+
+        Assert.ThrowsAny<CryptographicException>(() => cms.CheckSignature(verifySignatureOnly: true));
     }
 
     [Fact]
@@ -155,8 +160,16 @@ public sealed class PdfDigitalSignerTests
 
     // --- Ayudas ----------------------------------------------------------------
 
-    private static byte[] Sign(byte[] pdf, string? reason, string? location, X509Certificate2? certificate = null)
+    /// <summary>El contenido que de verdad firma el archivo: los dos rangos, sin el hueco.</summary>
+    private static byte[] SignedContent(byte[] pdf, SignatureLayout signature)
     {
+        var content = new byte[signature.FirstLength + signature.SecondLength];
+        Array.Copy(pdf, signature.FirstOffset, content, 0, signature.FirstLength);
+        Array.Copy(pdf, signature.SecondOffset, content, signature.FirstLength, signature.SecondLength);
+        return content;
+    }
+
+    private static byte[] Sign(byte[] pdf, string? reason, string? location, X509Certificate2? certificate = null)    {
         var details = new PdfSignatureDetails { Reason = reason, Location = location, ContactInfo = "carlos@ejemplo.com" };
         var area = new PdfSignRectangle(72, 640, 220, 70);
 
