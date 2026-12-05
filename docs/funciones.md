@@ -49,10 +49,10 @@ interfaz, archivos, notificaciones y el binario de PDFium.
 
 | Función | Dónde | Windows | Android | iOS |
 |---|---|---|---|---|
-| Resaltar, subrayar, tachar | `PiDF.Annotations` | **Hecho** (arrastrar sobre la página) | Planificado | Planificado |
-| Notas y comentarios con autor y fecha | igual | Planificado | Planificado | Planificado |
-| Lápiz, rectángulo, flecha, texto, sello | igual | Planificado | Planificado | Planificado |
-| Guardar como anotaciones reales del PDF | `FPDFPage_CreateAnnot` | **Hecho** (probado) | Planificado | Planificado |
+| Resaltar, subrayar, tachar | `PiDF.Annotations` | **Hecho** (arrastrar sobre la página) | Hecho (resaltar) | Planificado |
+| Notas y comentarios con autor y fecha | igual | Planificado | En curso (nota simple, sin autor) | Planificado |
+| Lápiz, rectángulo, flecha, texto, sello | igual | **Hecho** (lápiz y flecha) | Hecho (lápiz, recuadro, flecha) | Planificado |
+| Guardar como anotaciones reales del PDF | `FPDFPage_CreateAnnot` | **Hecho** (probado) | Hecho | Planificado |
 | Importar / exportar XFDF | `PiDF.Annotations` | **Hecho** (7 pruebas) | Planificado | Planificado |
 
 ### Módulo 3 · Firmar (E5)
@@ -60,7 +60,7 @@ interfaz, archivos, notificaciones y el binario de PDFium.
 | Función | Dónde | Windows | Android | iOS |
 |---|---|---|---|---|
 | Firma dibujada con ratón o dedo | `PiDF.Annotations` | Planificado | Planificado | Planificado |
-| Sellos de firma reutilizables | igual | Planificado | Planificado | Planificado |
+| Sellos de firma reutilizables | igual | Planificado | En curso (sello con usuario y fecha) | Planificado |
 | Firma con certificado PKCS#12 (`.pfx`) | `PiDF.Signing` (nuevo) | Planificado | Planificado | Planificado |
 | Certificado del almacén del sistema | `PiDF.Signing` | Planificado | vía Keystore | vía Keychain |
 | PAdES B-B / B-T con sello de tiempo RFC 3161 | igual | Planificado | Planificado | Planificado |
@@ -152,8 +152,8 @@ interfaz, archivos, notificaciones y el binario de PDFium.
 
 | Función | Dónde | Windows | Android | iOS |
 |---|---|---|---|---|
-| PDF a imagen (PNG, JPEG, TIFF) | `PiDF.Pdfium` | Hecho (`render`) | Planificado | Planificado |
-| PDF a texto | `PiDF.Pdfium` | Hecho (`text`) | Planificado | Planificado |
+| PDF a imagen (PNG, JPEG, TIFF) | `PiDF.Pdfium` | Hecho (`render`) | Hecho (compartir PNG) | Planificado |
+| PDF a texto | `PiDF.Pdfium` | Hecho (`text`) | Hecho (compartir texto) | Planificado |
 | Imagen a PDF | `PiDF.Pdf` | Planificado | Planificado | Planificado |
 
 ---
@@ -162,12 +162,12 @@ interfaz, archivos, notificaciones y el binario de PDFium.
 
 | Función | Dónde | Windows | Android | iOS |
 |---|---|---|---|---|
-| Detectar etiquetas 4×6 dentro de una hoja | `PiDF.Labels` | Hecho | Planificado | Planificado |
-| Detección por bloques con umbral de estructura | `LabelDetector` | Hecho | Planificado | Planificado |
-| Recorte vectorial sin perder calidad | `LabelExtractor` | Hecho | Planificado | Planificado |
-| Girar para que salga vertical (288×432) | `LabelExportOptions` | Hecho | Planificado | Planificado |
+| Detectar etiquetas 4×6 dentro de una hoja | `PiDF.Labels` | Hecho | Hecho | Planificado |
+| Detección por bloques con umbral de estructura | `LabelDetector` | Hecho | Hecho | Planificado |
+| Recorte vectorial sin perder calidad | `LabelExtractor` | Hecho | Hecho | Planificado |
+| Girar para que salga vertical (288×432) | `LabelExportOptions` | Hecho | Hecho | Planificado |
 | Recorte manual arrastrando sobre la hoja | `PiDF.App` | Hecho | Planificado | Planificado |
-| Lote: todas las etiquetas del documento | `LabelAssistantWindow` | Hecho | Planificado | Planificado |
+| Lote: todas las etiquetas del documento | `LabelAssistantWindow` | Hecho | Hecho (envía todas las que encuentra) | Planificado |
 | Imprimir a tamaño exacto sin escalar | `PiDF.Printing` | Hecho | — | — |
 | Elegir impresora e imprimir | `PiDF.Printing` | Hecho | — | — |
 
@@ -181,17 +181,17 @@ ser idénticos en todas las plataformas.
 
 | Función | Dónde | Windows | Android | iOS |
 |---|---|---|---|---|
-| Entrar con correo y contraseña | `SupabaseClient` | Hecho | Planificado | Planificado |
+| Entrar con correo y contraseña | `SupabaseClient` | Hecho | Hecho | Planificado |
 | Crear cuenta | igual | Hecho | Planificado | Planificado |
 | Crear cuenta y entrar desde la web | `web/` | Hecho (pidf.app) | — | — |
 | Restablecer contraseña con código | igual | Hecho | Planificado | Planificado |
-| Restaurar la sesión sin escribir la contraseña | `ResumeAsync` | Hecho | Planificado | Planificado |
-| Registrar el dispositivo | `register_device` | Hecho | Planificado | Planificado |
+| Restaurar la sesión sin escribir la contraseña | `ResumeAsync` | Hecho | Hecho | Planificado |
+| Registrar el dispositivo | `register_device` | Hecho | Hecho | Planificado |
 | Publicar las impresoras del equipo | `PublishPrintersAsync` | Hecho | — | — |
-| Enviar un documento a imprimir | `CloudPrintService.SendAsync` | Hecho | Planificado | Planificado |
+| Enviar un documento a imprimir | `CloudPrintService.SendAsync` | Hecho | Hecho | Planificado |
 | Cola con reintentos que nunca falla | `PrintQueueAgent` | Hecho | — | — |
 | Servidor en segundo plano con bandeja | `PiDF.App` | En curso (Fase 1) | — | — |
-| Historial de 30 días: ver, descargar, borrar | `CloudPrintService` | Hecho | Planificado | Planificado |
+| Historial de 30 días: ver, descargar, borrar | `CloudPrintService` | Hecho | Hecho | Planificado |
 | Compartir impresoras con otras personas | `printer_shares` | Planificado (Fase 2) | Planificado | Planificado |
 | Auditoría de cada cambio de estado | `job_events` | Planificado (Fase 1) | — | — |
 
