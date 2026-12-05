@@ -1,0 +1,37 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Motor de OCR propio de πDF: Tesseract 5 (Apache-2.0) con Leptonica (BSD-2-Clause).
+    Los binarios nativos vienen dentro del paquete NuGet; los datos de idioma
+    (tessdata) se descargan con build/fetch-tessdata.ps1 y no se versionan.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <Nullable>enable</Nullable>
+    <TessdataDirectory>$(MSBuildThisFileDirectory)..\..\third_party\tessdata\</TessdataDirectory>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Tesseract" Version="5.2.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\shared\PiDF.Ocr\PiDF.Ocr.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="$(TessdataDirectory)**\*.traineddata"
+          Link="tessdata\%(Filename)%(Extension)"
+          Visible="false"
+          CopyToOutputDirectory="PreserveNewest"
+          CopyToPublishDirectory="PreserveNewest"
+          Condition="Exists('$(TessdataDirectory)')" />
+  </ItemGroup>
+
+  <Target Name="PiDFWarnMissingTessdata" BeforeTargets="BeforeBuild" Condition="!Exists('$(TessdataDirectory)')">
+    <Warning Text="Falta $(TessdataDirectory). Ejecuta: pwsh build/fetch-tessdata.ps1" />
+  </Target>
+
+</Project>

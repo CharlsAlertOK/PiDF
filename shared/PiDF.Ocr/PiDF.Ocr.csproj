@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Contrato común de los motores de OCR. Va aparte de la implementación para que cada
+    plataforma pueda traer el suyo: Tesseract en Windows, el del sistema en Android.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+</Project>

@@ -985,7 +985,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
         if (!Ocr.OcrService.IsAvailable)
         {
-            StatusText = "Windows no tiene instalado ningún idioma de reconocimiento. Añádelo en Configuración → Hora e idioma → Idioma.";
+            StatusText = Ocr.OcrService.OwnEngineProblemMessage
+                ?? "No hay ningún motor de OCR disponible. Instala un idioma de reconocimiento en Windows.";
             return;
         }
 

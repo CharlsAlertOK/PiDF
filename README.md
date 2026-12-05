@@ -48,7 +48,7 @@ El detalle función a función, con la columna de iOS para cuando toque, está e
 - **Organizar**: girar, mover, eliminar, extraer, unir, dividir, **insertar** un PDF en medio de otro, **marcas de agua** y **numeración** de páginas.
 - **Etiquetas 4×6**: detección automática en la hoja, recorte vectorial, recorte manual y **lote**; impresión a tamaño exacto o envío a la nube.
 - **Impresión** con selección de impresora, papel exacto y rotación automática.
-- **OCR** con el motor de Windows (offline): reconoce un escaneo, guarda el texto y **añade una capa de texto invisible** para que el PDF se pueda buscar y seleccionar.
+- **OCR propio**: Tesseract 5 viaja con la aplicación (no depende de los paquetes de idioma de Windows), reconoce un escaneo, guarda el texto y **añade una capa de texto invisible** para que el PDF se pueda buscar y seleccionar.
 - **Redactar**: borra el contenido de una zona de verdad y tapa el hueco con un recuadro negro; el texto deja de poder extraerse.
 - **Comprimir** recomprimiendo las páginas a JPEG sin cambiar el tamaño de página.
 - **Formularios**: lista, rellena y **aplana** los campos de un AcroForm.

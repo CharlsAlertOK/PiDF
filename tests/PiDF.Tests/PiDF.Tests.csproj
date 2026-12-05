@@ -1,7 +1,7 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net10.0-windows</TargetFramework>
     <OutputType>Exe</OutputType>
     <IsPackable>false</IsPackable>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
@@ -22,6 +22,8 @@
     <ProjectReference Include="..\..\shared\PiDF.Pdfium\PiDF.Pdfium.csproj" />
     <ProjectReference Include="..\..\shared\PiDF.Pdf\PiDF.Pdf.csproj" />
     <ProjectReference Include="..\..\shared\PiDF.Labels\PiDF.Labels.csproj" />
+    <ProjectReference Include="..\..\shared\PiDF.Ocr\PiDF.Ocr.csproj" />
+    <ProjectReference Include="..\..\windows\PiDF.Ocr.Tesseract\PiDF.Ocr.Tesseract.csproj" />
   </ItemGroup>
 
 </Project>

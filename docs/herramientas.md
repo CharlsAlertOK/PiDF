@@ -26,10 +26,14 @@ El editor de Windows tiene tres zonas fijas:
 Convierte un PDF escaneado (una foto o un escaneo sin capa de texto) en texto que se puede
 copiar, buscar o guardar.
 
-- Usa el motor **Windows.Media.Ocr**, que ya viene con Windows: no hay que instalar nada, no
-  hace falta internet y no añade dependencias al proyecto.
-- Reconoce en los idiomas que tenga instalados el sistema. Si no aparece el español, se añade
-  en **Configuración → Hora e idioma → Idioma y región**.
+- Usa el **motor propio de πDF: Tesseract 5** (Apache-2.0), que viaja con la aplicación. No
+  necesita internet, no depende de los paquetes de idioma de Windows y funciona igual en
+  cualquier equipo.
+- Los datos de idioma están en `tessdata` junto al ejecutable. Se descargan en desarrollo con
+  `pwsh build/fetch-tessdata.ps1` (por defecto español e inglés; se pueden pedir más).
+- Si faltan esos datos, usa el **OCR de Windows** como respaldo, así que la función no se
+  queda sin motor.
+- Reconoce en el idioma del sistema si está instalado; si no, en español y luego en inglés.
 
 Después de reconocer, ofrece **añadir una capa de texto invisible** al PDF: cada palabra
 reconocida se escribe encima, sin pintar, ajustada a su caja. El documento se puede buscar y

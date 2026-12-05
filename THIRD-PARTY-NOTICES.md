@@ -10,10 +10,16 @@ límites de ingresos, usuarios o volumen.
 |---|---|---|---|
 | [PDFium](https://pdfium.googlesource.com/pdfium/) | 160.0.8193 | BSD-3-Clause (con texto Apache-2.0 en el mismo archivo) | Render, texto, objetos y formularios |
 | Binarios de [pdfium-binaries](https://github.com/bblanchon/pdfium-binaries) | compilación semanal | MIT (empaquetado) | Compilaciones Windows x64/ARM64 |
+| [Tesseract 5](https://github.com/tesseract-ocr/tesseract) | 5.2.0 | Apache-2.0 | OCR propio de πDF |
+| [Leptonica](http://www.leptonica.org/) | 1.82.0 | BSD-2-Clause | Procesamiento de imágenes de Tesseract |
+| [tessdata_fast](https://github.com/tesseract-ocr/tessdata_fast) | última | Apache-2.0 | Datos de idioma del OCR (español e inglés) |
 
 El texto completo de las licencias de PDFium y de sus componentes de terceros se
 copia en `third_party/pdfium/<arch>/LICENSE` y `third_party/pdfium/<arch>/licenses/`
 al ejecutar `build/fetch-pdfium.ps1`.
+
+Los datos de idioma del OCR se descargan con `build/fetch-tessdata.ps1` en
+`third_party/tessdata/` y se copian junto al ejecutable.
 
 ## Paquetes .NET
 
@@ -26,13 +32,13 @@ al ejecutar `build/fetch-pdfium.ps1`.
 | BouncyCastle.Cryptography | Licencia estilo MIT | ASN.1, CAdES, sellado de tiempo |
 | DocumentFormat.OpenXml | MIT | Exportación a DOCX/XLSX/PPTX |
 | SkiaSharp | MIT | Procesamiento de imágenes |
+| [Tesseract](https://github.com/charlesw/tesseract) (enlace .NET) | Apache-2.0 | OCR propio |
 | xUnit v3 | Apache-2.0 | Pruebas |
 
 ## Herramientas opcionales (no redistribuidas)
 
 | Componente | Licencia | Uso |
 |---|---|---|
-| [Tesseract 5](https://github.com/tesseract-ocr/tesseract) + tessdata | Apache-2.0 | OCR (se instalará como componente aparte) |
 | [qpdf](https://qpdf.sourceforge.io/) | Apache-2.0 | Reparación y linealización |
 | [LibreOffice](https://www.libreoffice.org/) | MPL-2.0 | Conversión Office → PDF (instalación aparte) |
 | WebView2 Runtime | Gratuito (Microsoft) | Impresión HTML → PDF |

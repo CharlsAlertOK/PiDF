@@ -102,9 +102,15 @@ interfaz, archivos, notificaciones y el binario de PDFium.
 
 | Función | Dónde | Windows | Android | iOS |
 |---|---|---|---|---|
-| Reconocer texto en un PDF escaneado | `PiDF.App/Ocr` | **Hecho** | Planificado | Planificado |
+| Reconocer texto en un PDF escaneado | `PiDF.Ocr` + `PiDF.Ocr.Tesseract` | **Hecho** (motor propio) | Planificado | Planificado |
 | Añadir capa de texto invisible y buscable | igual | **Hecho** | Planificado | Planificado |
 | Detectar el idioma | igual | Planificado | Planificado | Planificado |
+
+> El motor es **Tesseract 5** (Apache-2.0 con Leptonica, BSD-2-Clause): viaja con la
+> aplicación, no depende de los paquetes de idioma de Windows y funciona sin internet. Los
+> datos de idioma (`tessdata_fast`, ~2-4 MB por idioma) se descargan con
+> `build/fetch-tessdata.ps1` y no se versionan. Si faltan, la aplicación sigue funcionando
+> con el OCR de Windows como respaldo.
 
 ### Módulo 8 · Seguridad (E7)
 

@@ -4,12 +4,14 @@
     <Project Path="shared/PiDF.Cloud/PiDF.Cloud.csproj" />
     <Project Path="shared/PiDF.Core/PiDF.Core.csproj" />
     <Project Path="shared/PiDF.Labels/PiDF.Labels.csproj" />
+    <Project Path="shared/PiDF.Ocr/PiDF.Ocr.csproj" />
     <Project Path="shared/PiDF.Pdf/PiDF.Pdf.csproj" />
     <Project Path="shared/PiDF.Pdfium/PiDF.Pdfium.csproj" />
   </Folder>
   <Folder Name="/windows/">
     <Project Path="windows/PiDF.App/PiDF.App.csproj" />
     <Project Path="windows/PiDF.Cli/PiDF.Cli.csproj" />
+    <Project Path="windows/PiDF.Ocr.Tesseract/PiDF.Ocr.Tesseract.csproj" />
     <Project Path="windows/PiDF.Printing/PiDF.Printing.csproj" />
   </Folder>
   <Folder Name="/tests/">

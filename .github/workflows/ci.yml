@@ -39,6 +39,10 @@ jobs:
         shell: pwsh
         run: ./build/fetch-pdfium.ps1
 
+      - name: Descargar datos de idioma del OCR
+        shell: pwsh
+        run: ./build/fetch-tessdata.ps1
+
       - name: Restaurar
         run: dotnet restore
 
