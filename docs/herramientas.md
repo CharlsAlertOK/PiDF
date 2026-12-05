@@ -177,6 +177,18 @@ o GIF) en el centro de la página actual:
 - Va dentro del contenido de la página, así que se imprime y se ve en cualquier lector.
 - El contenido que ya tenía la página se conserva intacto.
 
+## Crear un campo de formulario
+
+El icono **Campo de formulario** (la ficha) sirve para añadir campos a un PDF que no los tiene:
+
+1. Pulsa el icono y arrastra sobre la página para marcar dónde va el campo.
+2. Pulsa **Crear campo** y elige el nombre y el tipo (texto o casilla de verificación).
+3. El campo se escribe como un campo real de AcroForm, con su apariencia, así que se puede
+   rellenar después con **Rellenar formulario…** o con cualquier lector.
+
+- El nombre es la clave con la que se rellena; conviene que no tenga espacios.
+- Los campos de texto llevan Helvetica, que todos los lectores tienen sin incrustar nada.
+
 ## Propiedades del documento
 
 **Herramientas ▾ → Propiedades del documento…** muestra:

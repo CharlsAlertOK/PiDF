@@ -69,6 +69,14 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     private bool _isRedactionMode;
 
+    /// <summary>Modo de selección de una zona para crear un campo de formulario.</summary>
+    [ObservableProperty]
+    private bool _isFieldMode;
+
+    /// <summary>Zona marcada para crear un campo, pendiente de confirmar.</summary>
+    [ObservableProperty]
+    private CropSelection? _pendingField;
+
     /// <summary>Zona marcada para redactar, pendiente de confirmar.</summary>
     [ObservableProperty]
     private CropSelection? _pendingRedaction;
@@ -2149,13 +2157,14 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     // --- Recorte por arrastre ---------------------------------------------------
 
     /// <summary>Se puede arrastrar una zona cuando está activo el recorte o la redacción.</summary>
-    public bool CanSelectArea => IsSelectionMode || IsRedactionMode;
+    public bool CanSelectArea => IsSelectionMode || IsRedactionMode || IsFieldMode;
 
     partial void OnIsSelectionModeChanged(bool value)
     {
         if (value)
         {
             IsRedactionMode = false;
+            IsFieldMode = false;
         }
 
         OnPropertyChanged(nameof(CanSelectArea));
@@ -2166,11 +2175,28 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         if (value)
         {
             IsSelectionMode = false;
+            IsFieldMode = false;
             StatusText = "Arrastra sobre la página para marcar la zona que se va a borrar.";
         }
         else
         {
             ClearRedaction();
+        }
+
+        OnPropertyChanged(nameof(CanSelectArea));
+    }
+
+    partial void OnIsFieldModeChanged(bool value)
+    {
+        if (value)
+        {
+            IsSelectionMode = false;
+            IsRedactionMode = false;
+            StatusText = "Arrastra sobre la página para marcar dónde va el campo de formulario.";
+        }
+        else
+        {
+            ClearField();
         }
 
         OnPropertyChanged(nameof(CanSelectArea));
@@ -2202,6 +2228,23 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             return;
         }
 
+        if (IsFieldMode)
+        {
+            var area = new PdfRect(rect.X, rect.Y, rect.Width, rect.Height);
+            if (area.Width < 8 || area.Height < 8)
+            {
+                return;
+            }
+
+            PendingField = new CropSelection(pageIndex, area);
+            IsFieldMode = false;
+
+            OnPropertyChanged(nameof(HasPendingField));
+            OnPropertyChanged(nameof(PendingFieldText));
+            StatusText = "Zona marcada. Pulsa «Crear campo» para definir el campo.";
+            return;
+        }
+
         var page = session.Pages[pageIndex];
         var drag = new PdfRect(rect.X, rect.Y, rect.Width, rect.Height);
         var crop = LabelSelection.Resolve(
@@ -2224,6 +2267,61 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     }
 
     public bool HasPendingRedaction => PendingRedaction is not null;
+
+    public bool HasPendingField => PendingField is not null;
+
+    public string PendingFieldText => PendingField is not { } pending
+        ? string.Empty
+        : $"Página {pending.PageIndex + 1}: campo de {pending.Rect.Width:0} × {pending.Rect.Height:0} pt.";
+
+    [RelayCommand]
+    private void ClearField()
+    {
+        PendingField = null;
+        OnPropertyChanged(nameof(HasPendingField));
+        OnPropertyChanged(nameof(PendingFieldText));
+    }
+
+    /// <summary>Abre el diálogo y escribe el campo en la zona marcada.</summary>
+    [RelayCommand]
+    private Task CreateField()
+    {
+        var pending = PendingField;
+        if (pending is null)
+        {
+            return Task.CompletedTask;
+        }
+
+        var dialog = new FieldDialog(
+            pending.Rect.Width,
+            pending.Rect.Height,
+            $"campo{CurrentPage}")
+        {
+            Owner = Application.Current?.MainWindow,
+        };
+
+        if (dialog.ShowDialog() != true)
+        {
+            return Task.CompletedTask;
+        }
+
+        var definition = new PdfFieldDefinition(
+            dialog.FieldName,
+            dialog.Kind,
+            pending.Rect.X,
+            pending.Rect.Y,
+            pending.Rect.X + pending.Rect.Width,
+            pending.Rect.Y + pending.Rect.Height,
+            dialog.Kind == PdfFieldKind.CheckBox ? "true" : dialog.Value);
+
+        ClearField();
+
+        return ApplyEditAsync(
+            content => PdfFormBuilder.AddFields(content, pending.PageIndex, [definition], _password),
+            $"Campo «{definition.Name}» creado en la página {pending.PageIndex + 1}.",
+            keepPage: pending.PageIndex + 1);
+    }
+
 
     public string PendingRedactionText => PendingRedaction is not { } pending
         ? string.Empty

@@ -79,7 +79,7 @@ interfaz, archivos, notificaciones y el binario de PDFium.
 | Función | Dónde | Windows | Android | iOS |
 |---|---|---|---|---|
 | Rellenar campos (texto y casilla) | `PiDF.Pdfium` | **Hecho** | Planificado | Planificado |
-| Crear campos nuevos | igual | Bloqueado en PDFium | — | — |
+| Crear campos nuevos | `PiDF.PdfWrite` | **Hecho** (texto y casilla, dibujados a mano) | — | — |
 | Aplanar el formulario | igual | **Hecho** | Planificado | Planificado |
 | Importar / exportar FDF y XFDF | igual | Planificado | Planificado | Planificado |
 
@@ -88,10 +88,11 @@ interfaz, archivos, notificaciones y el binario de PDFium.
 > proceso se cae (comprobado); el diccionario hace lo mismo sin ese riesgo. Falta por cubrir la
 > lista desplegable (`/Ch`) con sus opciones, que necesita leer el array `/Opt`.
 >
-> **Comprobado el 5 de diciembre de 2026:** crear un campo nuevo no es posible con la API
-> pública. `FPDFPage_CreateAnnot(page, 20)` (widget) devuelve `0`, y sin ese objeto no se puede
-> escribir `/FT`, `/T` ni `/V`. Se queda a la espera de poder escribir objetos a mano en el PDF,
-> igual que las imágenes.
+> **Comprobado el 5 de diciembre de 2026:** crear un campo nuevo no se puede con PDFium
+> (`FPDFPage_CreateAnnot(page, 20)` devuelve `0`), pero sí escribiendo el widget a mano con
+> PDFsharp: el objeto `/Widget` con `/FT`, `/T`, `/V`, `/DA`, `/Rect` y su apariencia `/AP`,
+> añadido a `/Annots` de la página y a `/AcroForm /Fields`. PDFium lee el campo resultante y la
+> aplicación puede rellenarlo como cualquier otro.
 
 ### Módulo 6 · Organizar páginas (E3)
 

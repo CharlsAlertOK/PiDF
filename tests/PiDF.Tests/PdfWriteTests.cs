@@ -106,4 +106,61 @@ public sealed class PdfWriteTests
         using var documento = PdfiumDocument.Load(open);
         Assert.Equal(1, documento.PageCount);
     }
+
+    [Fact]
+    public void ANewTextFieldIsReadAndCanBeFilled()
+    {
+        var original = MinimalPdfFactory.BlankPage();
+
+        var result = PdfFormBuilder.AddFields(
+            original,
+            0,
+            [new PdfFieldDefinition("cliente", PdfFieldKind.Text, 100, 600, 320, 630, "Carlos")]);
+
+        using (var documento = PdfiumDocument.Load(result))
+        {
+            var field = Assert.Single(documento.LoadPage(0).GetFormFields());
+            Assert.Equal("cliente", field.Name);
+            Assert.Equal(PdfFormFieldKind.TextField, field.Kind);
+            Assert.Equal("Carlos", field.Value);
+        }
+
+        // Y se puede rellenar con lo que ya tiene la aplicación.
+        var filled = PdfPageOperations.FillForm(
+            result,
+            new Dictionary<string, string> { ["cliente"] = "Ana López" },
+            out var updated);
+
+        Assert.Equal(1, updated);
+        Assert.Equal("Ana López", Assert.Single(PdfPageOperations.GetFormFields(filled)).Value);
+    }
+
+    [Fact]
+    public void ANewCheckBoxIsReadAsACheckBox()
+    {
+        var result = PdfFormBuilder.AddFields(
+            MinimalPdfFactory.BlankPage(),
+            0,
+            [new PdfFieldDefinition("acepto", PdfFieldKind.CheckBox, 100, 500, 118, 518, "true")]);
+
+        using var documento = PdfiumDocument.Load(result);
+        var field = Assert.Single(documento.LoadPage(0).GetFormFields());
+
+        Assert.Equal("acepto", field.Name);
+        Assert.Equal(PdfFormFieldKind.CheckBox, field.Kind);
+    }
+
+    [Fact]
+    public void CreatingFieldsKeepsTheOriginalContent()
+    {
+        var original = MinimalPdfFactory.TextDocument("Contrato de servicios");
+
+        var result = PdfFormBuilder.AddFields(
+            original,
+            0,
+            [new PdfFieldDefinition("firma", PdfFieldKind.Text, 100, 200, 300, 230)]);
+
+        using var documento = PdfiumDocument.Load(result);
+        Assert.Contains("Contrato", documento.GetTextLayout(0).Text, StringComparison.Ordinal);
+    }
 }

@@ -184,6 +184,7 @@
                 <MenuItem Header="Insertar imagen en la página…" Command="{Binding InsertImageCommand}" />
                 <MenuItem Header="Guardar como…" Command="{Binding SaveAsCommand}" />
                 <Separator />
+                <MenuItem Header="Crear campo de formulario…" Command="{Binding CreateFieldCommand}" />
                 <MenuItem Header="Proteger con contraseña (AES-256)…" Command="{Binding ProtectDocumentCommand}" />
                 <Separator />
                 <MenuItem Header="Marca de agua…" Command="{Binding AddWatermarkCommand}" />
@@ -330,6 +331,11 @@
                         IsChecked="{Binding IsRedactionMode}"
                         AutomationProperties.Name="Redactar" ToolTip="Borrar el contenido de una zona de la página">
             <ui:SymbolIcon Symbol="Eraser24" FontSize="20" />
+          </ToggleButton>
+          <ToggleButton Style="{StaticResource ToolToggle}"
+                        IsChecked="{Binding IsFieldMode}"
+                        AutomationProperties.Name="Campo de formulario" ToolTip="Crear un campo de formulario en una zona de la página">
+            <ui:SymbolIcon Symbol="Form24" FontSize="20" />
           </ToggleButton>
 
           <Border Height="1"
@@ -573,6 +579,32 @@
         <Button Margin="10,0,0,0"
                 Padding="10,4"
                 Command="{Binding ClearRedactionCommand}"
+                Content="Quitar" />
+      </StackPanel>
+    </Border>
+
+    <!-- Acciones de la zona marcada para crear un campo -->
+    <Border Margin="16,134,16,0"
+            Padding="12"
+            HorizontalAlignment="Center"
+            VerticalAlignment="Top"
+            Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
+            BorderBrush="#6642A5F5"
+            BorderThickness="1"
+            CornerRadius="8"
+            Visibility="{Binding HasPendingField, Converter={StaticResource BoolToVisibility}}">
+      <StackPanel Orientation="Horizontal">
+        <TextBlock Margin="0,0,14,0"
+                   VerticalAlignment="Center"
+                   FontWeight="SemiBold"
+                   Text="{Binding PendingFieldText}"
+                   TextTrimming="CharacterEllipsis" />
+        <Button Padding="12,6"
+                Command="{Binding CreateFieldCommand}"
+                Content="Crear campo" />
+        <Button Margin="10,0,0,0"
+                Padding="10,4"
+                Command="{Binding ClearFieldCommand}"
                 Content="Quitar" />
       </StackPanel>
     </Border>
