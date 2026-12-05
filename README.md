@@ -1,242 +1,169 @@
 # πDF
 
-**Editor de PDF libre para Windows.** Gratis, sin límites, sin marca de agua, sin cuenta y sin conexión obligatoria.
+**Editor de PDF libre para Windows y Android.** Gratis, sin marca de agua, sin límite de páginas y sin cuenta para lo esencial.
 
-πDF se pronuncia *PiDF*. Está construido sobre [PDFium](https://pdfium.googlesource.com/pdfium/) (el motor de PDF de Chrome y Edge) y una capa documental propia que aporta lo que PDFium no hace: cifrado AES-256 al guardar, creación de formularios, firmas digitales PAdES y reescritura limpia del archivo.
+![La ventana de πDF con un PDF abierto](docs/img/ventana.jpg)
 
-> **Estado: E1 — visor.** El visor ya permite abrir, navegar con miniaturas,
-> seleccionar y copiar texto y buscar en todo el documento. La detección e impresión
-> de etiquetas 4×6 está completa y probada con hardware real. Los módulos de
-> anotación, edición, firma, formularios, seguridad, OCR y conversión están
-> planificados y se implementan en las siguientes entregas (ver [Hoja de ruta](#hoja-de-ruta)).
+πDF se pronuncia *PiDF*. Está construido sobre [PDFium](https://pdfium.googlesource.com/pdfium/) (el motor de PDF de Chrome y Edge) y una capa documental propia para lo que el motor no hace: unir, dividir, insertar, comparar, generar PDF desde imágenes y escribir anotaciones reales.
 
----
+## En qué punto está
 
-## Lo que πDF será (y por qué)
+El desarrollo va por **E9 de E10**. Hoy hay **40 de 66 funciones hechas en Windows** y **21 en Android**; el detalle función a función está en el [catálogo por plataforma](docs/funciones.md).
 
-Los editores de PDF gratuitos suelen limitar lo importante: 3 páginas al convertir, marca de agua en la salida, funciones de formularios y firma detrás de un pago. πDF parte de la premisa contraria:
+| | Windows | Android |
+|---|---|---|
+| Hechas | **40** | **21** |
+| En curso | 3 | 3 |
+| Pendientes | 23 | 32 (10 no aplican) |
+| Pruebas automáticas | **103**, en verde en cada push | — |
 
-- **Sin límites** de páginas, tamaño de archivo, lotes ni marca de agua.
-- **Sin telemetría** ni cuentas: funciona completamente offline.
-- **Firma digital de verdad**: PAdES B-B/B-T/B-LT, certificados PKCS#12 y del almacén de Windows, sellado de tiempo RFC 3161 y validación que dice la verdad (incluido *"válida, firmante no verificado"* cuando el certificado es autofirmado).
-- **Redacción real**: el contenido marcado se elimina del archivo, no se tapa.
-- **Licencia GPL-3.0**: el código y las mejoras siguen siendo libres.
+**Lo que ya funciona en Windows:**
 
-## Estado actual
+- **Visor** con teselas, zoom, miniaturas, ajuste de ancho, PDFs con contraseña, selección de texto, copiar y buscar en todo el documento.
+- **Anotar**: resaltar, subrayar, tachar, recuadro, nota con autor y fecha, flecha, lápiz y sello de firma. Se guardan como anotaciones reales del PDF.
+- **Organizar**: girar, mover, eliminar, extraer, unir, dividir e **insertar** un PDF en medio de otro.
+- **Etiquetas 4×6**: detección automática en la hoja, recorte vectorial, recorte manual y **lote**; impresión a tamaño exacto o envío a la nube.
+- **Impresión** con selección de impresora, papel exacto y rotación automática.
+- **OCR** con el motor de Windows (offline): reconoce un escaneo y guarda el texto.
+- **Comprimir** recomprimiendo las páginas a JPEG sin cambiar el tamaño de página.
+- **Formularios**: lista y rellena los campos de un AcroForm.
+- **Comparar** dos versiones con un informe de líneas añadidas y quitadas.
+- **Imágenes a PDF** con una página por imagen.
+- **Nube**: sesión, impresión remota, historial de 30 días, licencias y dispositivos.
 
-| Módulo | Estado |
-|---|---|
-| Visor: abrir, teselas, zoom, ajuste de ancho, navegación, PDFs con contraseña | **Hecho** |
-| **Visor: selección de texto, copiar, buscar, miniaturas** | **Hecho** |
-| Edición de páginas: girar, mover, eliminar, extraer, guardar con copia `.bak` | **Hecho** |
-| **Etiquetas 4×6**: detección automática, recorte vectorial, impresión directa | **Hecho** |
-| **Recorte manual**: arrastrar una zona sobre la hoja para imprimir o guardar | **Hecho** |
-| **Impresión**: selección de impresora, tamaño exacto, rotación automática | **Hecho** |
-| **Anotar**: resaltar, subrayar, tachar, recuadro, nota, fecha, lápiz y flecha | **Hecho** |
-| **OCR**: reconocer el texto de un escaneo con el motor de Windows y guardarlo | **Hecho** |
-| **Comprimir**: recomprimir las páginas a JPEG conservando el tamaño | **Hecho** |
-| **Formularios**: listar y rellenar los campos de un AcroForm | **Hecho** |
-| **Insertar**, **comparar** versiones e **imágenes a PDF** | **Hecho** |
-| CLI: `info`, `render`, `text`, `find`, `labels`, `diagnose`, `crop`, `print`, `printers` | **Hecho** |
-| **Nube**: sesión, cola de impresión remota, historial con retención de 30 días | **Núcleo hecho**, interfaz en curso (E-nube) |
-| Visor: diseños de página y panel de propiedades | En curso (E1) |
-| App Android (MAUI): nube + visor básico | En curso |
-| Anotar y comentar + XFDF | Anotar **hecho**; XFDF pendiente (E2) |
-| Organizar páginas, unir, dividir, marcas de agua | Organizar **hecho**; marcas de agua pendientes (E3) |
-| Editar texto e imágenes | Planificado (E4) |
-| Firmar (dibujada y con certificado) | Planificado (E5) |
-| Formularios (rellenar y crear) | Rellenar **hecho** (E6); crear, pendiente |
-| Cifrado, permisos y redacción real | Planificado (E7) |
-| Conversión y comparación | **Hecho** (E9) |
-| Lanzamiento 1.0 | Planificado (E10) |
+**Lo que ya funciona en Android:** entrar con correo, continuar la sesión, enviar un PDF (con detección y recorte de etiquetas 4×6), historial con descarga y borrado, visor, buscar, girar, extraer, dividir, borrar páginas, unir, guardar PNG y texto, y anotar (resaltar, recuadro, flecha, lápiz, nota) con sello de firma.
+
+**Lo que falta** está en la [hoja de ruta](#hoja-de-ruta). Las tres piezas grandes —editar texto, redacción real y cifrado AES-256— comparten un mismo trabajo pendiente: un reescritor propio del *content stream*, porque la API de edición de PDFium no aplica los cambios que dice aceptar ([comprobado y documentado](docs/funciones.md)).
+
+## Descargas
+
+- **Web oficial:** <https://pidf.app> — descarga de Windows (x64 y ARM64) y Android, cuenta, panel y consola de administración.
+- **Versiones:** <https://github.com/CharlsAlertOK/PiDF/releases>
+
+La app de escritorio es gratis y no necesita cuenta. La **nube** (imprimir desde el móvil en la impresora de tu PC) sí pide una cuenta y una licencia; el plan gratuito permite probarla y el plan pro la desbloquea. Todo el código es GPL-3.0.
+
+## Firma de código: en qué anda
+
+Windows bloquea los ejecutables sin reputación (SmartScreen) y, con **Smart App Control**, incluso los binarios recién compilados de un certificado propio. La solución es que firme una autoridad de confianza:
+
+1. **Microsoft Store con MSIX** — gratis: Microsoft re-firma el paquete al certificarlo. **Cuenta de desarrollador creada, pendiente de verificación.**
+2. **SignPath Foundation** — se solicitó y **se rechazó** (piden más visibilidad pública: estrellas, colaboradores, menciones). Se puede volver a intentar con más tracción.
+3. **Azure Artifact Signing** (~9,99 $/mes) o un certificado OV (150–300 $/año), si hiciera falta firmar el `.exe` fuera de la Store.
+
+Los detalles, requisitos y cómo comprobarlo están en [docs/firma.md](docs/firma.md).
 
 ## Requisitos
 
-**Para usar la aplicación:** Windows 10 22H2 o Windows 11 (x64 o ARM64), 4 GB de RAM, 500 MB de disco.
+**Para usar la aplicación:** Windows 10 2004 (build 19041) o posterior y Windows 11, x64 o ARM64. 4 GB de RAM y 500 MB de disco.
 
 **Para compilar:** [.NET SDK 10](https://dotnet.microsoft.com/download) y PowerShell 7 (o Windows PowerShell 5.1).
 
-> Windows 7 y 8.1 no están soportados: llevan sin recibir parches de seguridad desde 2020 y 2023, y las pilas modernas (.NET 10, WPF moderno, TLS actual) no funcionan ahí.
+> Windows 7 y 8.1 no están soportados: sin parches de seguridad desde 2020 y 2023, y las pilas modernas (.NET 10, WPF con Mica, TLS actual) no funcionan ahí.
 
-## Compilar y ejecutar
+## Compilar, ejecutar y probar
 
 ```powershell
 # 1. Prepara el entorno (certificado de desarrollo + PDFium)
 pwsh build/new-dev-cert.ps1
 pwsh build/fetch-pdfium.ps1
 
-# 2. Compila, firma y ejecuta
+# 2. Compila, firma y ejecuta con un documento
 pwsh build/build.ps1 -Run -Document "C:\ruta\a\tu.pdf"
+
+# 3. Pruebas (103)
+pwsh build/test.ps1
 ```
 
-Si prefieres el ciclo manual:
+Ciclo manual:
 
 ```powershell
-dotnet build
-pwsh build/sign.ps1 -Path windows/PiDF.App/bin/Debug/net10.0-windows
-dotnet run --project windows/PiDF.App -- "C:\ruta\a\tu.pdf"
+dotnet build windows/PiDF.App/PiDF.App.csproj
+dotnet run --project windows/PiDF.Cli -- info "C:\ruta\a\tu.pdf"
+dotnet run --project tests/PiDF.Tests
 ```
 
-### Smart App Control y firma Authenticode
-
-Windows 11 con **Smart App Control** activo bloquea los ejecutables y DLL que no
-tienen reputación **ni firma válida**. Además, la política solo acepta cadenas de
-confianza que conoce: **un certificado autofirmado instalado únicamente en el
-almacén del usuario no basta**, y el binario sigue bloqueado.
-
-Por eso hay dos pasos:
+Si Windows bloquea el `.exe` recién compilado (`0x800711C7`), ejecuta con el host de .NET, que está firmado por Microsoft:
 
 ```powershell
-# 1. Crear el certificado de desarrollo (una sola vez)
-pwsh build/new-dev-cert.ps1
-
-# 2. Confiarlo en el equipo (pide permiso de administrador, una sola vez)
-pwsh build/trust-dev-cert.ps1
+pwsh build/run.ps1 -Document C:\ruta\documento.pdf
 ```
-
-`trust-dev-cert.ps1` instala **solo la clave pública** en `LocalMachine\Root` y
-`LocalMachine\TrustedPublisher`. No desactiva Smart App Control: únicamente hace que
-Windows acepte los binarios firmados con ese certificado. Se puede deshacer con
-`-Remove`.
-
-Sin ese paso, `dotnet build` funciona pero Windows puede no dejar ejecutar el
-resultado (código `0x800711C7`, «una directiva de Control de aplicaciones bloqueó
-este archivo»).
-
-**Importante, comprobado en un equipo real:** confiar el certificado autofirmado en
-el equipo **no basta**. Smart App Control exige firmas emitidas por una CA pública
-(«Enterprise signing level»), así que un certificado propio, aunque esté en
-`LocalMachine\Root` y `TrustedPublisher` y la firma valide como `Valid`, se sigue
-bloqueando. Además, el bloqueo aparece sobre todo en los binarios recién
-compilados: el mismo archivo puede ejecutarse y, tras una recompilación, quedar
-bloqueado otra vez.
-
-**Decisión del proyecto: firmar con un certificado de CA pública gratuito para
-código abierto.** Los pasos, requisitos y cómo comprobarlo están en
-[docs/firma.md](docs/firma.md) (SignPath Foundation o Certum Open Source). Mientras
-llega el certificado, el desarrollo diario se hace así:
-
-- **Desarrollo diario:** lanzar la aplicación con el host de .NET, que está firmado
-  por Microsoft y sí está permitido:
-
-  ```powershell
-  pwsh build/run.ps1 -Document C:\ruta\documento.pdf
-  # equivale a: dotnet PiDF.dll documento.pdf
-  ```
-
-- Las pruebas cargan las bibliotecas propias desde memoria (`PIDF_LOAD_FROM_MEMORY`,
-  activado por omisión en el proyecto de pruebas) para esquivar la comprobación del
-  cargador de archivos.
-
-- **Publicación:** en cuanto existan los secretos del certificado, CI firma x64 y
-  ARM64 y verifica la firma. No hay que tocar nada más.
-
-El certificado de desarrollo sirve **solo para tu equipo**. No lo uses para
-distribuir πDF: cualquiera con su clave privada podría firmar código en nombre del
-proyecto.
 
 ## Estructura del repositorio
 
 ```
 shared/                  Código reutilizable en todas las plataformas (net10.0)
   PiDF.Core/             Utilidades (escritor PNG, CRC)
-  PiDF.Pdfium/           Interoperabilidad con PDFium: render, texto, objetos
-  PiDF.Pdf/              Capa documental propia: lector/escritor, cifrado, firmas
-  PiDF.Labels/           Detección de etiquetas y recorte vectorial
+  PiDF.Pdfium/           Interoperabilidad con PDFium: render, texto, anotaciones, operaciones de página
+  PiDF.Pdf/              Capa documental: unir, dividir, comparar, imágenes a PDF y anotaciones
+  PiDF.Annotations/      Modelo de anotaciones y XFDF
+  PiDF.Labels/           Detección de etiquetas 4×6 y recorte vectorial
   PiDF.Cloud/            Nube: sesión, impresión remota e historial (Supabase)
-windows/                 Aplicación de escritorio
-  PiDF.App/              WPF (Fluent 2): visor, asistente de etiquetas
+windows/
+  PiDF.App/              WPF + WPF-UI (Fluent 2, Mica): visor y herramientas
   PiDF.Printing/         Impresión a tamaño exacto y selección de impresora
   PiDF.Cli/              Herramientas de línea de comandos
 android/                 App móvil (MAUI) — ver android/README.md
-supabase/                Esquema, políticas y cola de la nube (SQL)
+web/                     La web de pidf.app (Worker de Cloudflare)
+supabase/                Esquema, políticas, cola de impresión y consola de administración
 tests/                   Pruebas (xUnit v3)
 build/                   Scripts de dependencias nativas, firma y empaquetado
 docs/                    Documentación técnica
 third_party/             Binarios descargados (ignorados por git)
 ```
 
-Documentación: [etiquetas 4×6](docs/etiquetas.md) ·
-[nube e impresión remota](docs/nube.md) · [firma de código](docs/firma.md) ·
-[catálogo de funciones por plataforma](docs/funciones.md).
+Documentación: [catálogo de funciones](docs/funciones.md) · [herramientas del editor](docs/herramientas.md) · [etiquetas 4×6](docs/etiquetas.md) · [nube e impresión remota](docs/nube.md) · [consola de administración](docs/admin.md) · [seguridad](docs/seguridad.md) · [firma de código](docs/firma.md).
+
+## La interfaz de Windows
+
+Una barra de acciones con iconos Fluent, una columna lateral de herramientas y una barra de estado. Todo lo que no es de uso diario está en **Herramientas ▾**, agrupado por temas.
+
+| Acción | Cómo |
+|---|---|
+| Abrir, guardar, imprimir | Botones de la barra superior · Ctrl+O, Ctrl+S, Ctrl+P |
+| Buscar | Botón de la lupa · Ctrl+F · Intro y Mayús+Intro para navegar |
+| Cambiar de página | Ctrl+RePág / Ctrl+AvPág · Ctrl+Inicio / Ctrl+Fin · o el número en la barra de estado |
+| Zoom | Ctrl + rueda · `+` / `−` · Ctrl+0 para el 100 % |
+| Anotar | Iconos de la columna izquierda: se quedan activos y dibujas sobre la página |
+| Recortar una zona | Icono de recorte y arrastra sobre la hoja |
+| Todo lo demás | Menú **Herramientas ▾** |
 
 ## Herramientas de línea de comandos
 
 ```powershell
 pidf info documento.pdf
 pidf render documento.pdf salida.png --page 2 --dpi 150
-
-# Etiquetas 4×6: detectar, guardar o imprimir directamente
-pidf labels factura.pdf
+pidf text documento.pdf --out documento.txt
+pidf find documento.pdf "total" --whole
+pidf merge salida.pdf a.pdf b.pdf
+pidf insert salida.pdf a.pdf b.pdf --after 2
+pidf extract entrada.pdf salida.pdf --pages 2-4
+pidf split entrada.pdf --out carpeta --every 2
+pidf compare a.pdf b.pdf
+pidf rotate entrada.pdf salida.pdf --degrees 90 --all
 pidf labels lote.pdf --out salida --separate --png
 pidf labels lote.pdf --print --printer "Zebra ZD421"
-
-# Diagnóstico: por qué una página no se detecta como etiqueta
 pidf diagnose factura.pdf --page 1
-
-# Texto: extraer y buscar
-pidf text factura.pdf --page 1
-pidf text factura.pdf --out factura.txt
-pidf find factura.pdf "total" --whole
-
 pidf printers
 ```
 
-Detalles en [docs/etiquetas.md](docs/etiquetas.md).
-
-## El visor
-
-| Acción | Cómo |
-|---|---|
-| Seleccionar texto | Arrastra con el ratón sobre la página |
-| Seleccionar una palabra | Doble clic sobre ella |
-| Seleccionar todo el texto de la página | Ctrl+A |
-| Copiar la selección | Ctrl+C (fuera de un cuadro de texto) |
-| Buscar | Ctrl+F, escribe y pulsa Intro |
-| Siguiente / anterior coincidencia | F3 / Mayús+F3 |
-| Quitar la selección o cerrar la búsqueda | Esc |
-| Ir a una página | Clic en su miniatura, o el número de página de la barra |
-| Mostrar u ocultar miniaturas | Botón **Miniaturas** |
-| Zoom | Ctrl + rueda, `+` y `−`, o **Ajustar ancho** |
-
-La búsqueda recorre **todas las páginas**, resalta cada coincidencia en ámbar (la
-activa en un tono más fuerte) y salta a la página correspondiente. La extracción de
-texto y la búsqueda las hace PDFium, así que el texto sigue siendo seleccionable
-aunque el PDF venga de un escaneo con capa OCR.
-
 ## Hoja de ruta
 
-| Entrega | Contenido |
-|---|---|
-| **E0** | Fundación: solución, CI, interop PDFium, lienzo por teselas |
-| **E1** | Visor 1.0: búsqueda, paneles, selección de texto, diseños de página — **hecho**: selección, copia, búsqueda y miniaturas |
-| **E2** | Anotación y comentarios, import/export XFDF |
-| **E3** | Núcleo documental propio + organizar páginas |
-| **E4** | Editar texto, imágenes y enlaces existentes |
-| **E5** | Firmas: dibujada y con certificado (PAdES) |
-| **E6** | Formularios AcroForm |
-| **E7** | Seguridad y redacción real |
-| **E8** | OCR offline y compresión |
-| **E9** | Conversión y comparación de documentos |
-| **E10** | Lanzamiento 1.0: instalador, winget, accesibilidad, i18n |
+| Entrega | Contenido | Estado |
+|---|---|---|
+| **E0** | Fundación: solución, CI, interop PDFium, lienzo por teselas | Hecho |
+| **E1** | Visor: búsqueda, miniaturas, selección de texto | Hecho (falta panel de propiedades) |
+| **E2** | Anotar y comentar, XFDF | Anotar hecho; XFDF pendiente |
+| **E3** | Organizar páginas, unir, dividir, insertar | Hecho (faltan marcas de agua) |
+| **E4** | Editar texto, imágenes y enlaces | Pendiente: necesita el reescritor de contenido |
+| **E5** | Firmas dibujada y con certificado (PAdES) | Pendiente |
+| **E6** | Formularios AcroForm | Rellenar hecho; crear y aplanar, pendientes |
+| **E7** | Seguridad y redacción real | Pendiente: cifrado AES-256 y reescritor de contenido |
+| **E8** | OCR y compresión | Hecho en Windows |
+| **E9** | Conversión y comparación | Hecho |
+| **E10** | Lanzamiento 1.0: instalador MSIX, winget, accesibilidad, i18n | En curso (cuenta de la Store en verificación) |
 
 ## Licencia
 
 πDF se distribuye bajo **GNU General Public License v3.0 o posterior** (ver [LICENSE](LICENSE)).
 
 Las dependencias de terceros usan licencias compatibles (BSD-3, MIT, Apache-2.0 y MPL-2.0) y **ninguna requiere pago ni impone límites de uso**. El detalle está en [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
-
----
-
-## Descargas
-
-Las versiones publicadas están en <https://github.com/CharlsAlertOK/PiDF/releases>:
-comprimidos de Windows (x64 y ARM64) y el APK de Android, generados por el flujo de
-publicación del repositorio.
-
-## Firma de código
-
-Los binarios de Windows se firman con **SignPath Foundation**, que ofrece firma
-gratuita a proyectos de código abierto, para que Windows no los bloquee como
-software desconocido. Mientras la solicitud está en trámite, las versiones salen sin
-firmar y Windows Smart App Control puede bloquearlas.
