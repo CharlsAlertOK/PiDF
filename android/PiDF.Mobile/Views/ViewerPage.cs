@@ -1,4 +1,5 @@
 using System.Globalization;
+using PiDF.Annotations;
 using PiDF.Core.Imaging;
 using PiDF.Pdf;
 using PiDF.Pdfium;
@@ -23,6 +24,7 @@ public sealed class ViewerPage : ContentPage
     private readonly List<Image> _imagenes = [];
     private ScrollView? _lienzo;
     private string? _clave;
+    private AnnotationKind? _pendiente;
     private readonly Label _estado = new() { TextColor = Color.FromArgb("#A7B0BC") };
     private readonly Label _posicion = new() { TextColor = Colors.White, VerticalTextAlignment = TextAlignment.Center };
 
@@ -86,7 +88,7 @@ public sealed class ViewerPage : ContentPage
         return barra;
     }
 
-    private static View ActionButton(string icono, string texto, EventHandler clicked)
+    private static VerticalStackLayout ActionButton(string icono, string texto, EventHandler clicked)
     {
         var contenido = new VerticalStackLayout
         {
@@ -131,7 +133,8 @@ public sealed class ViewerPage : ContentPage
             "Unir con otro PDF",
             "Guardar como PNG",
             "Guardar texto",
-            "Compartir el PDF");
+            "Compartir el PDF",
+            "Anotar");
 
         switch (opcion)
         {
@@ -152,6 +155,9 @@ public sealed class ViewerPage : ContentPage
                 break;
             case "Compartir el PDF":
                 await ShareAsync(_contenido, _nombre);
+                break;
+            case "Anotar":
+                await ChooseAnnotationAsync();
                 break;
         }
     }
@@ -365,6 +371,101 @@ public sealed class ViewerPage : ContentPage
         }
     }
 
+    /// <summary>Coloca la anotación elegida donde se ha tocado la página.</summary>
+    private async Task PlaceAnnotationAsync(int pageIndex, Point? posicion, int anchoPintado, int altoPintado)
+    {
+        var tipo = _pendiente;
+        if (tipo is null || posicion is null || anchoPintado <= 0 || altoPintado <= 0)
+        {
+            return;
+        }
+
+        try
+        {
+            _estado.Text = "Anotando…";
+            await Task.Yield();
+
+            byte[] actualizado;
+            using (var documento = PdfiumDocument.Load(_contenido, _clave))
+            {
+                using var pagina = documento.LoadPage(pageIndex);
+
+                var x = posicion.Value.X / anchoPintado * pagina.Width;
+                var y = (1 - (posicion.Value.Y / altoPintado)) * pagina.Height;
+
+                var ancho = tipo.Value is AnnotationKind.Highlight or AnnotationKind.Underline or AnnotationKind.StrikeOut
+                    ? Math.Min(160, pagina.Width * 0.45)
+                    : Math.Min(180, pagina.Width * 0.35);
+
+                var alto = tipo.Value is AnnotationKind.Highlight or AnnotationKind.Underline or AnnotationKind.StrikeOut
+                    ? Math.Max(10, ancho * 0.14)
+                    : Math.Max(40, ancho * 0.35);
+
+                var izquierda = Math.Clamp(x - (ancho / 2), 0, Math.Max(0, pagina.Width - ancho));
+                var abajo = Math.Clamp(y - (alto / 2), 0, Math.Max(0, pagina.Height - alto));
+
+                var anotacion = new Annotation
+                {
+                    Page = pageIndex,
+                    Kind = tipo.Value,
+                    Rect = new AnnotationRect(izquierda, abajo, izquierda + ancho, abajo + alto),
+                    Color = ColorForKind(tipo.Value),
+                    Contents = tipo.Value == AnnotationKind.Note ? "Nota" : null,
+                };
+
+                AnnotationBridge.Apply(documento, [anotacion]);
+                actualizado = documento.SaveBytes();
+            }
+
+            _contenido = actualizado;
+            _pendiente = null;
+
+            await RenderAsync();
+            _estado.Text = $"Anotación añadida en la página {pageIndex + 1}. Usa «Más → Guardar copia» para conservarla.";
+        }
+        catch (Exception exception)
+        {
+            _estado.Text = $"No se pudo anotar: {exception.Message}";
+        }
+    }
+
+    private static string ColorForKind(AnnotationKind kind) => kind switch
+    {
+        AnnotationKind.Highlight => "#FFD400",
+        AnnotationKind.Underline => "#1976D2",
+        AnnotationKind.StrikeOut => "#E53935",
+        AnnotationKind.Note => "#FFB300",
+        _ => "#C2185B",
+    };
+
+    /// <summary>Pregunta qué anotación colocar y espera al siguiente toque.</summary>
+    private async Task ChooseAnnotationAsync()
+    {
+        var opcion = await DisplayActionSheetAsync(
+            "¿Qué quieres añadir? Después toca la página.",
+            "Cancelar",
+            null,
+            "Resaltar",
+            "Recuadro",
+            "Flecha",
+            "Lápiz",
+            "Nota");
+
+        _pendiente = opcion switch
+        {
+            "Resaltar" => AnnotationKind.Highlight,
+            "Recuadro" => AnnotationKind.Square,
+            "Flecha" => AnnotationKind.Arrow,
+            "Lápiz" => AnnotationKind.Ink,
+            "Nota" => AnnotationKind.Note,
+            _ => null,
+        };
+
+        _estado.Text = _pendiente is null
+            ? _estado.Text
+            : $"Toca la página para poner «{opcion}».";
+    }
+
     /// <summary>Comparte la página actual como imagen PNG a 150 ppp.</summary>
     private async Task SharePagePngAsync()
     {
@@ -527,15 +628,23 @@ public sealed class ViewerPage : ContentPage
             PngWriter.WriteFromBgra(memoria, buffer, ancho, alto, ancho * 4);
             var png = memoria.ToArray();
 
-            _paginas.Add(new Image
+            var imagen = new Image
             {
                 Source = ImageSource.FromStream(() => new MemoryStream(png)),
                 Aspect = Aspect.Fill,
                 HorizontalOptions = LayoutOptions.Fill,
                 HeightRequest = alto,
-            });
+            };
 
-            _imagenes.Add((Image)_paginas.Children[^1]);
+            var indicePagina = i;
+            var anchoPintado = ancho;
+            var altoPintado = alto;
+            var toque = new TapGestureRecognizer();
+            toque.Tapped += async (_, args) => await PlaceAnnotationAsync(indicePagina, args.GetPosition(imagen), anchoPintado, altoPintado);
+            imagen.GestureRecognizers.Add(toque);
+
+            _paginas.Add(imagen);
+            _imagenes.Add(imagen);
 
             // Deja respirar a la interfaz entre página y página.
             await Task.Yield();
