@@ -12,10 +12,10 @@ El desarrollo va por **E9 de E10**. Hoy hay **62 de 68 funciones hechas en Windo
 
 | | Windows | Android |
 |---|---|---|
-| Hechas | **62** | **24** |
+| Hechas | **63** | **24** |
 | En curso | 3 | 3 |
-| Pendientes | 9 | 32 (10 no aplican) |
-| Pruebas automáticas | **161**, en verde en cada push | — |
+| Pendientes | 8 | 32 (10 no aplican) |
+| Pruebas automáticas | **166**, en verde en cada push | — |
 
 ### Hoja de ruta por módulos
 
@@ -27,7 +27,7 @@ El desarrollo va por **E9 de E10**. Hoy hay **62 de 68 funciones hechas en Windo
 | Anotar y comentar (5) | 5 ✅ | 3 ✅ · 1 🚧 · 1 ⬜ |
 | Firmar (6) | 5 ✅ · 1 ⬜ | 1 ✅ · 1 🚧 · 4 ⬜ |
 | Editar texto e imágenes (5) | 4 ✅ · 1 ⬜ | 2 ✅ · 3 ⬜ |
-| Formularios (4) | 3 ✅ · 1 ⬜ | 3 ⬜ · 1 ➖ |
+| Formularios (4) | 4 ✅ | 3 ⬜ · 1 ➖ |
 | Organizar páginas (5) | 5 ✅ | 5 ✅ |
 | OCR (3) | 3 ✅ | 3 ⬜ |
 | Seguridad (3) | 3 ✅ | 3 ⬜ |
@@ -53,7 +53,7 @@ El detalle función a función, con la columna de iOS para cuando toque, está e
 - **Redactar**: borra el contenido de una zona de verdad y tapa el hueco con un recuadro negro; el texto deja de poder extraerse.
 - **Seguridad**: contraseña de apertura, permisos y cifrado **AES-256**.
 - **Comprimir** recomprimiendo las páginas a JPEG sin cambiar el tamaño de página.
-- **Formularios**: lista, rellena, **crea campos nuevos** y **aplana** los de un AcroForm.
+- **Formularios**: lista, rellena, **crea campos nuevos**, **aplana** los de un AcroForm e **importa y exporta FDF**.
 - **Comparar** dos versiones con un informe de líneas añadidas y quitadas.
 - **Imágenes a PDF** con una página por imagen.
 - **Nube**: sesión, impresión remota, historial de 30 días, licencias y dispositivos.
@@ -201,7 +201,7 @@ pidf printers
 | **E3** | Organizar páginas, unir, dividir, insertar, marcas de agua y numeración | Hecho |
 | **E4** | Editar texto, imágenes y enlaces | Pendiente: necesita el reescritor de contenido |
 | **E5** | Firmas dibujada y con certificado (PAdES) | **Hecho**: dibujada, certificado del `.pfx` o del almacén de Windows, sello de tiempo y comprobación de firmas |
-| **E6** | Formularios AcroForm | Hecho (falta importar y exportar FDF) |
+| **E6** | Formularios AcroForm | Hecho |
 | **E7** | Seguridad y redacción real | Hecho (redacción y cifrado AES-256) |
 | **E8** | OCR y compresión | Hecho en Windows (falta detectar el idioma) |
 | **E9** | Conversión y comparación | Hecho |

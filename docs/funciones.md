@@ -83,7 +83,7 @@ interfaz, archivos, notificaciones y el binario de PDFium.
 | Rellenar campos (texto y casilla) | `PiDF.Pdfium` | **Hecho** | Planificado | Planificado |
 | Crear campos nuevos | `PiDF.PdfWrite` | **Hecho** (texto y casilla, dibujados a mano) | — | — |
 | Aplanar el formulario | igual | **Hecho** | Planificado | Planificado |
-| Importar / exportar FDF y XFDF | igual | Planificado | Planificado | Planificado |
+| Importar / exportar FDF y XFDF | `Fdf`, `Xfdf` | **Hecho** (FDF de datos de formulario y XFDF de anotaciones) | Planificado | Planificado |
 
 > Los valores se leen y escriben en el diccionario de cada widget (`/T`, `/V`, `/FT`). Las
 > funciones `FPDFAnnot_GetFormField*` necesitan `FPDFDOC_InitFormFillEnvironment` y sin él el

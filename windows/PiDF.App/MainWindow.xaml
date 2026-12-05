@@ -517,6 +517,22 @@
                 <TextBlock Style="{StaticResource RibbonLabel}" Text="Rellenar" />
               </StackPanel>
             </Button>
+            <Button Style="{StaticResource RibbonButton}"
+                    Command="{Binding ExportFdfCommand}"
+                    AutomationProperties.Name="Guardar datos del formulario" ToolTip="Guardar los valores del formulario en un archivo FDF">
+              <StackPanel>
+                <ui:SymbolIcon Symbol="ArrowDownload24" FontSize="22" HorizontalAlignment="Center" />
+                <TextBlock Style="{StaticResource RibbonLabel}" Text="Guardar FDF" />
+              </StackPanel>
+            </Button>
+            <Button Style="{StaticResource RibbonButton}"
+                    Command="{Binding ImportFdfCommand}"
+                    AutomationProperties.Name="Abrir datos del formulario" ToolTip="Rellenar el formulario con los valores de un archivo FDF">
+              <StackPanel>
+                <ui:SymbolIcon Symbol="ArrowUpload24" FontSize="22" HorizontalAlignment="Center" />
+                <TextBlock Style="{StaticResource RibbonLabel}" Text="Traer FDF" />
+              </StackPanel>
+            </Button>
             <Border Style="{StaticResource RibbonSeparator}" />
             <Button Style="{StaticResource RibbonButton}"
                     Command="{Binding InsertPagesCommand}"

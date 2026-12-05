@@ -1655,6 +1655,110 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             keepPage: CurrentPage);
     }
 
+    /// <summary>Guarda los valores del formulario en un FDF, que entienden Acrobat y Foxit.</summary>
+    [RelayCommand]
+    private async Task ExportFdf()
+    {
+        var content = _content;
+        if (content is null)
+        {
+            return;
+        }
+
+        IReadOnlyList<PdfFormField> fields;
+
+        try
+        {
+            fields = await Task.Run(() => PdfPageOperations.GetFormFields(content, _password));
+        }
+        catch (Exception exception) when (exception is InvalidOperationException or PdfiumException)
+        {
+            StatusText = $"No se pudieron leer los campos del formulario: {exception.Message}";
+            return;
+        }
+
+        if (fields.Count == 0)
+        {
+            StatusText = "Este documento no tiene campos de formulario que guardar.";
+            return;
+        }
+
+        var dialog = new SaveFileDialog
+        {
+            Title = "Guardar datos del formulario",
+            Filter = "Datos de formulario FDF (*.fdf)|*.fdf",
+            FileName = $"{Path.GetFileNameWithoutExtension(DocumentName)}-formulario.fdf",
+            DefaultExt = ".fdf",
+        };
+
+        if (dialog.ShowDialog() != true)
+        {
+            return;
+        }
+
+        try
+        {
+            await File.WriteAllBytesAsync(dialog.FileName, Fdf.Write(fields));
+            StatusText = $"Datos del formulario guardados en «{Path.GetFileName(dialog.FileName)}».";
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            StatusText = $"No se pudo guardar el FDF: {exception.Message}";
+        }
+    }
+
+    /// <summary>Rellena el formulario con los valores de un FDF.</summary>
+    [RelayCommand]
+    private async Task ImportFdf()
+    {
+        var content = _content;
+        if (content is null)
+        {
+            return;
+        }
+
+        var dialog = new OpenFileDialog
+        {
+            Title = "Abrir datos de formulario",
+            Filter = "Datos de formulario FDF (*.fdf)|*.fdf|Todos los archivos (*.*)|*.*",
+        };
+
+        if (dialog.ShowDialog() != true)
+        {
+            return;
+        }
+
+        IReadOnlyDictionary<string, string> values;
+
+        try
+        {
+            values = Fdf.Read(await File.ReadAllBytesAsync(dialog.FileName));
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            StatusText = $"No se pudo leer el archivo FDF: {exception.Message}";
+            return;
+        }
+
+        if (values.Count == 0)
+        {
+            StatusText = "El archivo FDF no tiene valores que aplicar.";
+            return;
+        }
+
+        try
+        {
+            await ApplyEditAsync(
+                actual => PdfPageOperations.FillForm(actual, values, out _, _password),
+                $"Formulario rellenado desde el FDF: {values.Count} valor(es). Guarda para conservarlo.",
+                keepPage: CurrentPage);
+        }
+        catch (Exception exception) when (exception is InvalidOperationException or PdfiumException)
+        {
+            StatusText = $"No se pudo rellenar el formulario: {exception.Message}";
+        }
+    }
+
     /// <summary>
     /// Compara el documento abierto con otro PDF y enseña, página a página, las líneas que
     /// se han quitado y las que se han añadido.
