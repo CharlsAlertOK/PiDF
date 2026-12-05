@@ -149,7 +149,6 @@
       <Setter Property="Margin" Value="0,6,0,0" />
       <Setter Property="HorizontalAlignment" Value="Center" />
       <Setter Property="FontSize" Value="11" />
-      <Setter Property="MaxHeight" Value="28" />
       <Setter Property="TextAlignment" Value="Center" />
       <Setter Property="TextTrimming" Value="CharacterEllipsis" />
       <Setter Property="TextWrapping" Value="Wrap" />
@@ -783,7 +782,7 @@
     <Border Grid.Row="4"
             Margin="10,8,10,0"
             Padding="10,6"
-            Background="{DynamicResource CardBackgroundFillColorSecondaryBrush}"
+            Background="{DynamicResource SolidBackgroundFillColorSecondaryBrush}"
             BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
             BorderThickness="1"
             CornerRadius="8"
@@ -930,7 +929,7 @@
         <StackPanel HorizontalAlignment="Center" VerticalAlignment="Top">
           <Border Margin="16,10,16,0"
                   Padding="12"
-                  Background="{DynamicResource CardBackgroundFillColorSecondaryBrush}"
+                  Background="{DynamicResource SolidBackgroundFillColorSecondaryBrush}"
                   BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
                   BorderThickness="1"
                   CornerRadius="8"
@@ -961,7 +960,7 @@
 
           <Border Margin="16,8,16,0"
                   Padding="12"
-                  Background="{DynamicResource CardBackgroundFillColorSecondaryBrush}"
+                  Background="{DynamicResource SolidBackgroundFillColorSecondaryBrush}"
                   BorderBrush="#66E81123"
                   BorderThickness="1"
                   CornerRadius="8"
@@ -984,7 +983,7 @@
 
           <Border Margin="16,8,16,0"
                   Padding="12"
-                  Background="{DynamicResource CardBackgroundFillColorSecondaryBrush}"
+                  Background="{DynamicResource SolidBackgroundFillColorSecondaryBrush}"
                   BorderBrush="#6642A5F5"
                   BorderThickness="1"
                   CornerRadius="8"
