@@ -1,0 +1,62 @@
+<Window x:Class="PiDF.App.Views.SignatureWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Firma dibujada"
+        Width="680"
+        SizeToContent="Height"
+        ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource ApplicationBackgroundBrush}">
+  <StackPanel Margin="24">
+    <TextBlock Margin="0,0,0,10"
+               Opacity="0.75"
+               Text="Dibuja tu firma con el ratón o el lápiz. Se estampará como trazo real en la página actual y podrás reutilizarla después." />
+
+    <Border BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+            BorderThickness="1"
+            CornerRadius="8"
+            Background="White">
+      <InkCanvas x:Name="Canvas"
+                 Width="620"
+                 Height="200"
+                 Background="Transparent"
+                 EditingMode="Ink" />
+    </Border>
+
+    <Grid Margin="0,14,0,0">
+      <StackPanel HorizontalAlignment="Left" Orientation="Horizontal">
+        <Button x:Name="ClearButton"
+                Padding="12,6"
+                Click="OnClear"
+                Content="Limpiar" />
+        <Button x:Name="ReuseButton"
+                Margin="8,0,0,0"
+                Padding="12,6"
+                Click="OnReuse"
+                Content="Usar la firma guardada"
+                Visibility="Collapsed" />
+        <CheckBox x:Name="RememberCheck"
+                  Margin="14,0,0,0"
+                  VerticalAlignment="Center"
+                  Content="Recordar esta firma"
+                  IsChecked="True" />
+      </StackPanel>
+
+      <StackPanel HorizontalAlignment="Right" Orientation="Horizontal">
+        <Button MinWidth="96"
+                Margin="0,0,8,0"
+                Click="OnCancel"
+                Content="Cancelar" />
+        <Button MinWidth="96"
+                Click="OnAccept"
+                Content="Firmar"
+                IsDefault="True" />
+      </StackPanel>
+    </Grid>
+
+    <TextBlock x:Name="HintText"
+               Margin="0,10,0,0"
+               Opacity="0.6"
+               TextWrapping="Wrap" />
+  </StackPanel>
+</Window>

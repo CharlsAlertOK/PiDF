@@ -4,9 +4,10 @@ El editor de Windows tiene tres zonas fijas:
 
 - **Barra de acciones** (arriba): abrir, guardar e imprimir a la izquierda; buscar y zoom a la
   derecha. Todo lo demás está en **Herramientas ▾**, un menú con el resto agrupado por temas.
-- **Columna de herramientas** (izquierda, solo iconos): recortar zona, resaltar, subrayar,
-  tachar, recuadro, nota, flecha, lápiz, firmar y miniaturas. Cada icono tiene su tooltip; los
-  de anotar se quedan marcados mientras están activos.
+- **Columna de herramientas** (izquierda, solo iconos): recortar zona, redactar, marca de agua,
+  numerar páginas, resaltar, subrayar, tachar, recuadro, nota, flecha, lápiz, firmar, firma
+  dibujada y miniaturas. Cada icono tiene su tooltip; los de anotar se quedan marcados mientras
+  están activos.
 - **Barra de estado** (abajo): página anterior/siguiente, número de página y el mensaje de
   estado.
 
@@ -14,6 +15,7 @@ El editor de Windows tiene tres zonas fijas:
 |---|---|
 | **Herramientas ▾ → combinar** | Unir con otros PDF, Insertar otro PDF aquí, Dividir en páginas |
 | **Herramientas ▾ → convertir** | Comprimir, Imágenes a PDF, Guardar como |
+| **Herramientas ▾ → marcar** | Marca de agua, Numerar páginas, Firma dibujada, Aplanar formulario |
 | **Herramientas ▾ → reconocer** | OCR, Rellenar formulario |
 | **Herramientas ▾ → revisar** | Comparar con otra versión |
 | **Herramientas ▾ → exportar** | Guardar página como PNG, Guardar texto, Copiar texto |
@@ -106,3 +108,53 @@ La herramienta **Nota** pide el comentario en un cuadro de texto y guarda:
   muestre el panel.
 
 El autor es el usuario de Windows de la sesión.
+
+## Marca de agua
+
+**Marca de agua…** escribe un texto en todas las páginas (o en las que elijas) con el ángulo,
+el tamaño y la opacidad que pidas.
+
+- El texto se escribe **dentro** de la página, no como anotación: se ve en cualquier lector, se
+  imprime y se puede buscar.
+- Se puede aplicar a todas las páginas, solo a la actual, a las impares o a las pares.
+- Se encoge solo si el texto es tan largo que no cabría en el ancho de la página.
+- El color es gris y la opacidad por defecto del 18 %, para leer sin tapar el contenido.
+
+## Numerar páginas
+
+**Numerar páginas…** añade el número con el formato que escribas: `{n}` es el número y
+`{total}` el total del documento. Por ejemplo `{n} / {total}` o `Página {n} de {total}`.
+
+- Seis posiciones: pie o cabecera, a la izquierda, centrado o a la derecha.
+- Se puede empezar a contar en otro número (útil al unir documentos).
+
+## Firma dibujada
+
+**Firma dibujada** abre un recuadro para firmar con el ratón. Al aceptar:
+
+- la firma se estampa como **trazo real** (anotación de tinta) en la página actual, ocupando un
+  cuarto del ancho y centrada;
+- si marcas «Recordar esta firma», se guarda en tu equipo
+  (`%LOCALAPPDATA%\PiDF\firma.json`) y la próxima vez puedes reutilizarla sin dibujarla otra vez.
+
+La firma se guarda como anotación, así que cualquier lector la ve. No es una firma
+criptográfica: para eso hace falta un certificado, que está en el módulo 3 del catálogo.
+
+## Redactar
+
+El icono **Redactar** (la goma de borrar) sirve para eliminar contenido de verdad:
+
+1. Pulsa el icono y arrastra sobre la zona que quieres borrar.
+2. Aparece una barra con el tamaño de la zona y el botón **Redactar**.
+3. Al confirmar, el texto y las imágenes de esa zona se **borran del archivo** (no se tapan) y
+   el hueco se cubre con un recuadro negro.
+
+- Se puede comprobar: después de redactar, ese texto ya no aparece al extraer el texto del PDF.
+- La zona se ajusta al objeto completo: si el texto empieza un poco antes del recuadro, se borra
+  la línea entera.
+
+## Aplanar formulario
+
+**Aplanar formulario** fija los campos y las anotaciones dentro de la página: dejan de poder
+editarse y se ven igual en cualquier lector. Pide confirmación porque no se puede deshacer (el
+archivo original solo cambia al guardar).

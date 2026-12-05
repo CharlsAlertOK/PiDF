@@ -1,4 +1,4 @@
-﻿using System.Globalization;
+using System.Globalization;
 using System.IO;
 using System.Windows;
 using System.Windows.Threading;
@@ -8,6 +8,7 @@ using Microsoft.Win32;
 using PiDF.App.Controls;
 using PiDF.App.Labels;
 using PiDF.App.Rendering;
+using PiDF.App.Services;
 using PiDF.App.Settings;
 using PiDF.App.Views;
 using PiDF.Annotations;
@@ -61,6 +62,14 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     /// <summary>Modo de selección de zona con el ratón.</summary>
     [ObservableProperty]
     private bool _isSelectionMode;
+
+    /// <summary>Modo de selección de una zona para redactar (borrar su contenido).</summary>
+    [ObservableProperty]
+    private bool _isRedactionMode;
+
+    /// <summary>Zona marcada para redactar, pendiente de confirmar.</summary>
+    [ObservableProperty]
+    private CropSelection? _pendingRedaction;
 
     /// <summary>Zona recortada pendiente de imprimir o guardar.</summary>
     [ObservableProperty]
@@ -596,6 +605,86 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     private Task RotateRight() => ApplyEditAsync(
         content => PdfPageOperations.Rotate(content, CurrentPage - 1, 1, _password),
         "Página girada a la derecha.");
+
+    [RelayCommand]
+    private Task AddWatermark()
+    {
+        if (_content is null)
+        {
+            return Task.CompletedTask;
+        }
+
+        var dialog = new WatermarkDialog(CurrentPage, Session?.PageCount ?? 1)
+        {
+            Owner = Application.Current?.MainWindow,
+        };
+
+        if (dialog.ShowDialog() != true)
+        {
+            return Task.CompletedTask;
+        }
+
+        var options = dialog.Options;
+        return ApplyEditAsync(
+            content => PdfStamping.AddWatermark(content, options, _password),
+            $"Marca de agua «{options.Text}» aplicada.");
+    }
+
+    [RelayCommand]
+    private Task AddPageNumbers()
+    {
+        if (_content is null)
+        {
+            return Task.CompletedTask;
+        }
+
+        var dialog = new PageNumbersDialog
+        {
+            Owner = Application.Current?.MainWindow,
+        };
+
+        if (dialog.ShowDialog() != true)
+        {
+            return Task.CompletedTask;
+        }
+
+        var options = dialog.Options;
+        return ApplyEditAsync(
+            content => PdfStamping.AddPageNumbers(content, options, _password),
+            "Páginas numeradas.");
+    }
+
+    [RelayCommand]
+    private Task FlattenForm()
+    {
+        if (_content is null)
+        {
+            return Task.CompletedTask;
+        }
+
+        var answer = MessageBox.Show(
+            Application.Current?.MainWindow!,
+            "Se fijarán los formularios y las anotaciones dentro de la página: dejarán de poder " +
+            "editarse. El archivo original no cambia hasta que guardes.\n\n¿Continuar?",
+            "Aplanar formulario",
+            MessageBoxButton.OKCancel,
+            MessageBoxImage.Question);
+
+        if (answer != MessageBoxResult.OK)
+        {
+            return Task.CompletedTask;
+        }
+
+        var flattened = 0;
+        return ApplyEditAsync(
+            content =>
+            {
+                flattened = PdfStamping.FlattenForm(content, out var result, _password);
+                return result;
+            },
+            "Formulario aplanado.")
+            .ContinueWith(_ => StatusText = $"Formulario aplanado en {flattened} página(s).");
+    }
 
     [RelayCommand]
     private Task MovePageBack() => MovePage(CurrentPage - 2);
@@ -1268,6 +1357,110 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         }
     }
 
+    /// <summary>
+    /// Firma a mano alzada: se dibuja con el ratón y se estampa como trazo real en la página
+    /// actual. La firma se puede recordar para las próximas veces.
+    /// </summary>
+    [RelayCommand]
+    private Task SignWithDrawing()
+    {
+        var session = Session;
+        if (session is null || _content is null)
+        {
+            return Task.CompletedTask;
+        }
+
+        var dialog = new SignatureWindow
+        {
+            Owner = Application.Current?.MainWindow,
+        };
+
+        if (dialog.ShowDialog() != true)
+        {
+            return Task.CompletedTask;
+        }
+
+        var strokes = dialog.Strokes;
+        if (strokes.Length == 0)
+        {
+            return Task.CompletedTask;
+        }
+
+        if (dialog.Remember)
+        {
+            try
+            {
+                SignatureStore.Save(dialog.CanvasSize.Width, dialog.CanvasSize.Height, strokes);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                StatusText = $"La firma se aplicó, pero no se pudo recordar: {exception.Message}";
+            }
+        }
+
+        var pageIndex = CurrentPage - 1;
+        var page = session.Pages[pageIndex];
+
+        // La firma ocupa un cuarto del ancho de la página y se coloca en el centro.
+        var canvas = dialog.CanvasSize;
+        var scale = page.Width * 0.25 / Math.Max(1, canvas.Width);
+        var centerX = page.Width / 2;
+        var centerY = page.Height / 2;
+
+        var placed = strokes
+            .Select(points => (IReadOnlyList<AnnotationPoint>)points
+                .Select(point => new AnnotationPoint(
+                    centerX + ((point.X - (canvas.Width / 2)) * scale),
+                    centerY + (((canvas.Height / 2) - point.Y) * scale)))
+                .ToArray())
+            .ToArray();
+
+        return AddInkStrokesAsync(pageIndex, placed, "Firma estampada");
+    }
+
+    /// <summary>Aplica varios trazos de tinta de una vez, para que una firma sea una sola edición.</summary>
+    private Task AddInkStrokesAsync(
+        int pageIndex,
+        IReadOnlyList<AnnotationPoint>[] strokes,
+        string description)
+    {
+        return ApplyEditAsync(
+            content =>
+            {
+                using var documento = PdfiumDocument.Load(content, _password);
+
+                var annotations = new List<Annotation>(strokes.Length);
+                foreach (var points in strokes)
+                {
+                    if (points.Count < 2)
+                    {
+                        continue;
+                    }
+
+                    var left = points.Min(point => point.X);
+                    var right = points.Max(point => point.X);
+                    var bottom = points.Min(point => point.Y);
+                    var top = points.Max(point => point.Y);
+
+                    annotations.Add(new Annotation
+                    {
+                        Page = pageIndex,
+                        Kind = AnnotationKind.Ink,
+                        Rect = new AnnotationRect(
+                            left, bottom, Math.Max(right, left + 1), Math.Max(top, bottom + 1)),
+                        Points = points,
+                        Color = "#111111",
+                        Author = Environment.UserName,
+                    });
+                }
+
+                AnnotationBridge.Apply(documento, annotations);
+                return documento.SaveBytes();
+            },
+            $"{description} en la página {pageIndex + 1}. Guarda para conservarla.",
+            keepPage: pageIndex + 1);
+    }
+
     /// <summary>Guarda el texto de la página actual en un archivo de texto.</summary>
     [RelayCommand]
     private Task ExportPageText()
@@ -1623,12 +1816,57 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     // --- Recorte por arrastre ---------------------------------------------------
 
+    /// <summary>Se puede arrastrar una zona cuando está activo el recorte o la redacción.</summary>
+    public bool CanSelectArea => IsSelectionMode || IsRedactionMode;
+
+    partial void OnIsSelectionModeChanged(bool value)
+    {
+        if (value)
+        {
+            IsRedactionMode = false;
+        }
+
+        OnPropertyChanged(nameof(CanSelectArea));
+    }
+
+    partial void OnIsRedactionModeChanged(bool value)
+    {
+        if (value)
+        {
+            IsSelectionMode = false;
+            StatusText = "Arrastra sobre la página para marcar la zona que se va a borrar.";
+        }
+        else
+        {
+            ClearRedaction();
+        }
+
+        OnPropertyChanged(nameof(CanSelectArea));
+    }
+
     /// <summary>Registra la zona que el usuario acaba de arrastrar sobre una página.</summary>
     public void SetCropSelection(int pageIndex, Rect rect)
     {
         var session = Session;
         if (session is null || pageIndex < 0 || pageIndex >= session.PageCount || rect.IsEmpty)
         {
+            return;
+        }
+
+        if (IsRedactionMode)
+        {
+            var area = new PdfRect(rect.X, rect.Y, rect.Width, rect.Height);
+            if (area.Width < 4 || area.Height < 4)
+            {
+                return;
+            }
+
+            PendingRedaction = new CropSelection(pageIndex, area);
+            IsRedactionMode = false;
+
+            OnPropertyChanged(nameof(HasPendingRedaction));
+            OnPropertyChanged(nameof(PendingRedactionText));
+            StatusText = "Zona marcada. Pulsa «Redactar» para borrar su contenido.";
             return;
         }
 
@@ -1651,6 +1889,49 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
         OnPropertyChanged(nameof(HasPendingCrop));
         OnPropertyChanged(nameof(PendingCropText));
+    }
+
+    public bool HasPendingRedaction => PendingRedaction is not null;
+
+    public string PendingRedactionText => PendingRedaction is not { } pending
+        ? string.Empty
+        : $"Página {pending.PageIndex + 1}: se borrará el contenido de un recuadro de " +
+          $"{pending.Rect.Width:0} × {pending.Rect.Height:0} pt.";
+
+    [RelayCommand]
+    private void ClearRedaction()
+    {
+        PendingRedaction = null;
+        OnPropertyChanged(nameof(HasPendingRedaction));
+        OnPropertyChanged(nameof(PendingRedactionText));
+    }
+
+    [RelayCommand]
+    private Task ApplyRedaction()
+    {
+        var pending = PendingRedaction;
+        if (pending is null)
+        {
+            return Task.CompletedTask;
+        }
+
+        var area = new RedactionArea(
+            pending.PageIndex,
+            pending.Rect.X,
+            pending.Rect.Y,
+            pending.Rect.X + pending.Rect.Width,
+            pending.Rect.Y + pending.Rect.Height);
+
+        ClearRedaction();
+
+        return ApplyEditAsync(
+            content =>
+            {
+                PdfStamping.Redact(content, [area], out var result, _password);
+                return result;
+            },
+            $"Contenido redactado en la página {pending.PageIndex + 1}.",
+            keepPage: pending.PageIndex + 1);
     }
 
     public bool HasPendingCrop => PendingCrop is not null;

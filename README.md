@@ -8,14 +8,14 @@
 
 ## En qué punto está
 
-El desarrollo va por **E9 de E10**. Hoy hay **40 de 66 funciones hechas en Windows** y **21 en Android**; el detalle función a función está en el [catálogo por plataforma](docs/funciones.md).
+El desarrollo va por **E9 de E10**. Hoy hay **46 de 66 funciones hechas en Windows** y **21 en Android**; el detalle función a función está en el [catálogo por plataforma](docs/funciones.md).
 
 | | Windows | Android |
 |---|---|---|
-| Hechas | **40** | **21** |
+| Hechas | **46** | **21** |
 | En curso | 3 | 3 |
-| Pendientes | 23 | 32 (10 no aplican) |
-| Pruebas automáticas | **103**, en verde en cada push | — |
+| Pendientes | 17 | 32 (10 no aplican) |
+| Pruebas automáticas | **112**, en verde en cada push | — |
 
 ### Hoja de ruta por módulos
 
@@ -25,13 +25,13 @@ El desarrollo va por **E9 de E10**. Hoy hay **40 de 66 funciones hechas en Windo
 |---|---|---|
 | Visor y lectura (8) | 6 ✅ · 2 🚧 | 3 ✅ · 1 🚧 · 3 ⬜ · 1 ➖ |
 | Anotar y comentar (5) | 5 ✅ | 3 ✅ · 1 🚧 · 1 ⬜ |
-| Firmar (6) | 6 ⬜ | 1 🚧 · 5 ⬜ |
+| Firmar (6) | 2 ✅ · 4 ⬜ | 1 🚧 · 5 ⬜ |
 | Editar texto e imágenes (3) | 3 ⬜ | 3 ⬜ |
-| Formularios (4) | 1 ✅ · 3 ⬜ | 3 ⬜ · 1 ➖ |
-| Organizar páginas (5) | 4 ✅ · 1 ⬜ | 3 ✅ · 2 ⬜ |
+| Formularios (4) | 2 ✅ · 2 ⬜ | 3 ⬜ · 1 ➖ |
+| Organizar páginas (5) | 5 ✅ | 3 ✅ · 2 ⬜ |
 | OCR (3) | 1 ✅ · 2 ⬜ | 3 ⬜ |
 | Seguridad (3) | 3 ⬜ | 3 ⬜ |
-| Redacción real (2) | 2 ⬜ | 2 ⬜ |
+| Redacción real (2) | 2 ✅ | 2 ⬜ |
 | Comprimir y optimizar (2) | 1 ✅ · 1 ⬜ | 2 ⬜ |
 | Comparar (1) | 1 ✅ | 1 ➖ |
 | Convertir (3) | 3 ✅ | 2 ✅ · 1 ⬜ |
@@ -44,20 +44,21 @@ El detalle función a función, con la columna de iOS para cuando toque, está e
 **Lo que ya funciona en Windows:**
 
 - **Visor** con teselas, zoom, miniaturas, ajuste de ancho, PDFs con contraseña, selección de texto, copiar y buscar en todo el documento.
-- **Anotar**: resaltar, subrayar, tachar, recuadro, nota con autor y fecha, flecha, lápiz y sello de firma. Se guardan como anotaciones reales del PDF.
-- **Organizar**: girar, mover, eliminar, extraer, unir, dividir e **insertar** un PDF en medio de otro.
+- **Anotar**: resaltar, subrayar, tachar, recuadro, nota con autor y fecha, flecha, lápiz, sello de firma y **firma dibujada** con el ratón (se puede recordar para reutilizarla). Se guardan como anotaciones reales del PDF.
+- **Organizar**: girar, mover, eliminar, extraer, unir, dividir, **insertar** un PDF en medio de otro, **marcas de agua** y **numeración** de páginas.
 - **Etiquetas 4×6**: detección automática en la hoja, recorte vectorial, recorte manual y **lote**; impresión a tamaño exacto o envío a la nube.
 - **Impresión** con selección de impresora, papel exacto y rotación automática.
 - **OCR** con el motor de Windows (offline): reconoce un escaneo y guarda el texto.
+- **Redactar**: borra el contenido de una zona de verdad y tapa el hueco con un recuadro negro; el texto deja de poder extraerse.
 - **Comprimir** recomprimiendo las páginas a JPEG sin cambiar el tamaño de página.
-- **Formularios**: lista y rellena los campos de un AcroForm.
+- **Formularios**: lista, rellena y **aplana** los campos de un AcroForm.
 - **Comparar** dos versiones con un informe de líneas añadidas y quitadas.
 - **Imágenes a PDF** con una página por imagen.
 - **Nube**: sesión, impresión remota, historial de 30 días, licencias y dispositivos.
 
 **Lo que ya funciona en Android:** entrar con correo, continuar la sesión, enviar un PDF (con detección y recorte de etiquetas 4×6), historial con descarga y borrado, visor, buscar, girar, extraer, dividir, borrar páginas, unir, guardar PNG y texto, y anotar (resaltar, recuadro, flecha, lápiz, nota) con sello de firma.
 
-**Lo que falta** está en la [hoja de ruta](#hoja-de-ruta). Las tres piezas grandes —editar texto, redacción real y cifrado AES-256— comparten un mismo trabajo pendiente: un reescritor propio del *content stream*, porque la API de edición de PDFium no aplica los cambios que dice aceptar ([comprobado y documentado](docs/funciones.md)).
+**Lo que falta** está en la [hoja de ruta](#hoja-de-ruta). Las dos piezas grandes —editar texto e insertar imágenes— y el **cifrado AES-256** necesitan escribir objetos nuevos dentro del PDF: PDFium genera el *content stream* y aplica bien el texto y las anotaciones, pero no añade XObjects nuevos ([comprobado y documentado](docs/funciones.md)).
 
 ## Descargas
 
@@ -92,7 +93,7 @@ pwsh build/fetch-pdfium.ps1
 # 2. Compila, firma y ejecuta con un documento
 pwsh build/build.ps1 -Run -Document "C:\ruta\a\tu.pdf"
 
-# 3. Pruebas (103)
+# 3. Pruebas (112)
 pwsh build/test.ps1
 ```
 
@@ -175,11 +176,11 @@ pidf printers
 | **E0** | Fundación: solución, CI, interop PDFium, lienzo por teselas | Hecho |
 | **E1** | Visor: búsqueda, miniaturas, selección de texto | Hecho (falta panel de propiedades) |
 | **E2** | Anotar y comentar, XFDF | Anotar hecho; XFDF pendiente |
-| **E3** | Organizar páginas, unir, dividir, insertar | Hecho (faltan marcas de agua) |
+| **E3** | Organizar páginas, unir, dividir, insertar, marcas de agua y numeración | Hecho |
 | **E4** | Editar texto, imágenes y enlaces | Pendiente: necesita el reescritor de contenido |
-| **E5** | Firmas dibujada y con certificado (PAdES) | Pendiente |
-| **E6** | Formularios AcroForm | Rellenar hecho; crear y aplanar, pendientes |
-| **E7** | Seguridad y redacción real | Pendiente: cifrado AES-256 y reescritor de contenido |
+| **E5** | Firmas dibujada y con certificado (PAdES) | Dibujada hecha; certificado, pendiente |
+| **E6** | Formularios AcroForm | Rellenar y aplanar hechos; crear campos, pendiente |
+| **E7** | Seguridad y redacción real | Redacción hecha; cifrado AES-256, pendiente |
 | **E8** | OCR y compresión | Hecho en Windows |
 | **E9** | Conversión y comparación | Hecho |
 | **E10** | Lanzamiento 1.0: instalador MSIX, winget, accesibilidad, i18n | En curso (cuenta de la Store en verificación) |

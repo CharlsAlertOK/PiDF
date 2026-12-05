@@ -1,4 +1,4 @@
-﻿<ui:FluentWindow x:Class="PiDF.App.MainWindow"
+<ui:FluentWindow x:Class="PiDF.App.MainWindow"
                  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                  xmlns:controls="clr-namespace:PiDF.App.Controls"
@@ -183,6 +183,11 @@
                 <MenuItem Header="Imágenes a PDF…" Command="{Binding ImagesToPdfCommand}" />
                 <MenuItem Header="Guardar como…" Command="{Binding SaveAsCommand}" />
                 <Separator />
+                <MenuItem Header="Marca de agua…" Command="{Binding AddWatermarkCommand}" />
+                <MenuItem Header="Numerar páginas…" Command="{Binding AddPageNumbersCommand}" />
+                <MenuItem Header="Firma dibujada…" Command="{Binding SignWithDrawingCommand}" />
+                <MenuItem Header="Aplanar formulario" Command="{Binding FlattenFormCommand}" />
+                <Separator />
                 <MenuItem Header="Reconocer texto (OCR)…" Command="{Binding RecognizeTextCommand}" />
                 <MenuItem Header="Rellenar formulario…" Command="{Binding FillFormFieldsCommand}" />
                 <MenuItem Header="Comparar con otra versión…" Command="{Binding CompareWithCommand}" />
@@ -313,6 +318,27 @@
                         AutomationProperties.Name="Recortar zona" ToolTip="Recortar una zona de la hoja">
             <ui:SymbolIcon Symbol="Crop24" FontSize="20" />
           </ToggleButton>
+          <ToggleButton Style="{StaticResource ToolToggle}"
+                        IsChecked="{Binding IsRedactionMode}"
+                        AutomationProperties.Name="Redactar" ToolTip="Borrar el contenido de una zona de la página">
+            <ui:SymbolIcon Symbol="Eraser24" FontSize="20" />
+          </ToggleButton>
+
+          <Border Height="1"
+                  Width="24"
+                  Margin="0,8"
+                  Background="{DynamicResource CardStrokeColorDefaultBrush}" />
+
+          <Button Style="{StaticResource ToolButton}"
+                  Command="{Binding AddWatermarkCommand}"
+                  AutomationProperties.Name="Marca de agua" ToolTip="Escribir una marca de agua en las páginas">
+            <ui:SymbolIcon Symbol="TextFont24" FontSize="20" />
+          </Button>
+          <Button Style="{StaticResource ToolButton}"
+                  Command="{Binding AddPageNumbersCommand}"
+                  AutomationProperties.Name="Numerar páginas" ToolTip="Numerar las páginas del documento">
+            <ui:SymbolIcon Symbol="NumberSymbol24" FontSize="20" />
+          </Button>
 
           <Border Height="1"
                   Width="24"
@@ -359,6 +385,11 @@
                   Command="{Binding StampSignatureCommand}"
                   AutomationProperties.Name="Firmar" ToolTip="Estampar la firma con usuario y fecha">
             <ui:SymbolIcon Symbol="Signature24" FontSize="20" />
+          </Button>
+          <Button Style="{StaticResource ToolButton}"
+                  Command="{Binding SignWithDrawingCommand}"
+                  AutomationProperties.Name="Firma dibujada" ToolTip="Dibujar la firma con el ratón y estamparla">
+            <ui:SymbolIcon Symbol="DrawShape24" FontSize="20" />
           </Button>
 
           <Border Height="1"
@@ -435,7 +466,7 @@
                                            AnnotationRequested="OnPageAnnotationRequested"
                                            AnnotationTool="{Binding DataContext.AnnotationTool, RelativeSource={RelativeSource AncestorType={x:Type Window}}}"
                                            InkRequested="OnPageInkRequested"
-                                           IsSelectionEnabled="{Binding DataContext.IsSelectionMode, RelativeSource={RelativeSource AncestorType={x:Type Window}}}"
+                                           IsSelectionEnabled="{Binding DataContext.CanSelectArea, RelativeSource={RelativeSource AncestorType={x:Type Window}}}"
                                            PageIndex="{Binding Index}"
                                            SearchHighlights="{Binding DataContext.SearchHighlights, RelativeSource={RelativeSource AncestorType={x:Type Window}}}"
                                            SelectionCompleted="OnPageSelectionCompleted"
@@ -499,6 +530,32 @@
         </Border>
       </Grid>
     </Grid>
+
+    <!-- Acciones de la zona marcada para redactar -->
+    <Border Margin="16,72,16,0"
+            Padding="12"
+            HorizontalAlignment="Center"
+            VerticalAlignment="Top"
+            Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
+            BorderBrush="#66E81123"
+            BorderThickness="1"
+            CornerRadius="8"
+            Visibility="{Binding HasPendingRedaction, Converter={StaticResource BoolToVisibility}}">
+      <StackPanel Orientation="Horizontal">
+        <TextBlock Margin="0,0,14,0"
+                   VerticalAlignment="Center"
+                   FontWeight="SemiBold"
+                   Text="{Binding PendingRedactionText}"
+                   TextTrimming="CharacterEllipsis" />
+        <Button Padding="12,6"
+                Command="{Binding ApplyRedactionCommand}"
+                Content="Redactar" />
+        <Button Margin="10,0,0,0"
+                Padding="10,4"
+                Command="{Binding ClearRedactionCommand}"
+                Content="Quitar" />
+      </StackPanel>
+    </Border>
 
     <!-- Barra de estado -->
     <Border Grid.Row="4"

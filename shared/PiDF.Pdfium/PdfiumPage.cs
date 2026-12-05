@@ -8,13 +8,17 @@ public sealed unsafe class PdfiumPage : IDisposable
     private nint _page;
     private int _disposed;
 
-    internal PdfiumPage(nint page, int index)
+    internal PdfiumPage(nint page, int index, nint document)
     {
         _page = page;
+        DocumentHandle = document;
         Index = index;
     }
 
     public int Index { get; }
+
+    /// <summary>Documento al que pertenece la página. Solo para la capa de contenido.</summary>
+    internal nint DocumentHandle { get; }
 
     /// <summary>Ancho en puntos PDF.</summary>
     public double Width => PdfiumNative.FPDF_GetPageWidth(_page);
@@ -522,6 +526,12 @@ public sealed unsafe class PdfiumPage : IDisposable
 
         _ = PdfiumNative.FPDFAnnot_SetRect(annot, &rect);
         _ = PdfiumNative.FPDFAnnot_SetColor(annot, PdfiumNative.AnnotColor, spec.Red, spec.Green, spec.Blue, spec.Alpha);
+
+        if (spec.Filled)
+        {
+            _ = PdfiumNative.FPDFAnnot_SetColor(
+                annot, PdfiumNative.AnnotInteriorColor, spec.Red, spec.Green, spec.Blue, spec.Alpha);
+        }
 
         if (spec.Ink is { Count: > 0 } trazo)
         {

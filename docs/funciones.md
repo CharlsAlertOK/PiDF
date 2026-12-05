@@ -59,8 +59,8 @@ interfaz, archivos, notificaciones y el binario de PDFium.
 
 | Función | Dónde | Windows | Android | iOS |
 |---|---|---|---|---|
-| Firma dibujada con ratón o dedo | `PiDF.Annotations` | Planificado | Planificado | Planificado |
-| Sellos de firma reutilizables | igual | Planificado | En curso (sello con usuario y fecha) | Planificado |
+| Firma dibujada con ratón o dedo | `PiDF.Annotations` | **Hecho** | Planificado | Planificado |
+| Sellos de firma reutilizables | igual | **Hecho** (la firma se recuerda en el equipo) | En curso (sello con usuario y fecha) | Planificado |
 | Firma con certificado PKCS#12 (`.pfx`) | `PiDF.Signing` (nuevo) | Planificado | Planificado | Planificado |
 | Certificado del almacén del sistema | `PiDF.Signing` | Planificado | vía Keystore | vía Keychain |
 | PAdES B-B / B-T con sello de tiempo RFC 3161 | igual | Planificado | Planificado | Planificado |
@@ -80,7 +80,7 @@ interfaz, archivos, notificaciones y el binario de PDFium.
 |---|---|---|---|---|
 | Rellenar campos (texto y casilla) | `PiDF.Pdfium` | **Hecho** | Planificado | Planificado |
 | Crear campos nuevos | igual | Planificado | — | — |
-| Aplanar el formulario | igual | Planificado | Planificado | Planificado |
+| Aplanar el formulario | igual | **Hecho** | Planificado | Planificado |
 | Importar / exportar FDF y XFDF | igual | Planificado | Planificado | Planificado |
 
 > Los valores se leen y escriben en el diccionario de cada widget (`/T`, `/V`, `/FT`). Las
@@ -95,7 +95,7 @@ interfaz, archivos, notificaciones y el binario de PDFium.
 | Mover, duplicar y eliminar páginas | `PiDF.Pdf` | Hecho (eliminar, extraer, girar) | Hecho (girar, extraer, borrar) | Planificado |
 | Insertar páginas desde otro PDF | `PiDF.Pdf` | **Hecho** | Hecho (unir con otro PDF) | Planificado |
 | Unir, dividir y extraer rangos | `PiDF.Pdf` | Hecho (CLI: `merge`, `split`, `extract`) | Hecho (unir y extraer) | Planificado |
-| Marcas de agua y numeración | `PiDF.Pdf` | Planificado | Planificado | Planificado |
+| Marcas de agua y numeración | `PiDF.Pdfium` | **Hecho** (texto girado, con opacidad, y numeración por posición) | Planificado | Planificado |
 | Guardado seguro con copia `.bak` | `PiDF.App` | Hecho | Planificado | Planificado |
 
 ### Módulo 7 · OCR (E8)
@@ -118,22 +118,28 @@ interfaz, archivos, notificaciones y el binario de PDFium.
 
 | Función | Dónde | Windows | Android | iOS |
 |---|---|---|---|---|
-| Marcar zonas y eliminar el contenido de verdad | `PiDF.Pdfium` | Planificado | Planificado | Planificado |
-| Comprobar que no queda recuperable | `PiDF.Pdfium` | Planificado | Planificado | Planificado |
+| Marcar zonas y eliminar el contenido de verdad | `PiDF.Pdfium` | **Hecho** | Planificado | Planificado |
+| Comprobar que no queda recuperable | `PiDF.Pdfium` | **Hecho** (el texto desaparece de la extracción) | Planificado | Planificado |
 
-> **Comprobado el 4 de diciembre de 2026.** La API de edición de contenido de PDFium 160 no
-> aplica los cambios que dice aceptar:
+> **Comprobado el 5 de diciembre de 2026.** La clave que faltaba era
+> `FPDFPage_GenerateContent`: sin esa llamada PDFium no escribe nada, y con ella **sí** aplica
+> los cambios de los objetos de **texto**. Lo que sigue sin escribirse son las imágenes y las
+> formas creadas por API (`FPDFPageObj_NewImageObj`, `FPDFPageObj_CreateNewRect`): el objeto
+> existe en memoria, `GenerateContent` devuelve `true`, pero al volver a abrir el archivo no
+> está. PDFium genera el *content stream* pero no añade objetos indirectos nuevos (XObjects) al
+> documento.
 >
-> - `FPDFPage_RemoveObject` devuelve `false` con índices válidos (PDF generado a mano y PDF
->   creado por el propio PDFium). El objeto sigue en la página y el texto se sigue extrayendo.
-> - `FPDFPage_InsertObject` devuelve `true`, pero el objeto insertado no aparece al renderizar
->   la página: la marca de agua no se ve.
+> Funciona, y es lo que usa la aplicación:
 >
-> Las **anotaciones** sí funcionan (`FPDFPage_CreateAnnot`, `FPDFAnnot_AddInkStroke`), y son
-> las que usa hoy «Resaltar», «Lápiz», «Flecha», etc. Lo que no funciona es tocar el contenido
-> de la página. Por eso redacción, marcas de agua fundidas y edición de texto necesitan un
-> reescritor propio del *content stream*: es la pieza que falta para cerrar E4 y E7. No se
-> publica un botón que prometa borrar y solo tape.
+> - **Texto** dentro de la página: marcas de agua y numeración.
+> - **Anotaciones** (`FPDFPage_CreateAnnot`): resaltados, tinta para la firma dibujada y el
+>   recuadro opaco que tapa lo redactado.
+> - **Borrado** de objetos del contenido con `FPDFPage_RemoveObject` + `GenerateContent`: es la
+>   redacción real, y se comprueba extrayendo el texto otra vez.
+> - **Aplanado** con `FPDFPage_Flatten`.
+>
+> Insertar imágenes (logos, sellos con imagen o firmas escaneadas) necesita escribir el XObject
+> a mano en el PDF; queda como la pieza pendiente para cerrar del todo la edición de contenido.
 
 ### Módulo 10 · Comprimir y optimizar (E8)
 

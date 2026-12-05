@@ -1,0 +1,66 @@
+<Window x:Class="PiDF.App.Views.PageNumbersDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Numerar páginas"
+        Width="480"
+        SizeToContent="Height"
+        ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource ApplicationBackgroundBrush}">
+  <StackPanel Margin="24">
+    <TextBlock Margin="0,0,0,6"
+               FontWeight="SemiBold"
+               Text="Formato" />
+    <TextBox x:Name="FormatInput" Text="{}{n} / {total}" />
+    <TextBlock Margin="0,4,0,0"
+               Opacity="0.6"
+               Text="{}{n} es el número de página y {total} el total del documento." />
+
+    <TextBlock Margin="0,16,0,6"
+               FontWeight="SemiBold"
+               Text="Posición" />
+    <ComboBox x:Name="PositionInput" SelectedIndex="0">
+      <ComboBoxItem Content="Pie, centrado" Tag="BottomCenter" />
+      <ComboBoxItem Content="Pie, derecha" Tag="BottomRight" />
+      <ComboBoxItem Content="Pie, izquierda" Tag="BottomLeft" />
+      <ComboBoxItem Content="Cabecera, centrado" Tag="TopCenter" />
+      <ComboBoxItem Content="Cabecera, derecha" Tag="TopRight" />
+      <ComboBoxItem Content="Cabecera, izquierda" Tag="TopLeft" />
+    </ComboBox>
+
+    <Grid Margin="0,16,0,0">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="*" />
+        <ColumnDefinition Width="16" />
+        <ColumnDefinition Width="*" />
+      </Grid.ColumnDefinitions>
+
+      <StackPanel Grid.Column="0">
+        <TextBlock Margin="0,0,0,6"
+                   FontWeight="SemiBold"
+                   Text="Tamaño" />
+        <TextBox x:Name="SizeInput" Text="10" />
+      </StackPanel>
+
+      <StackPanel Grid.Column="2">
+        <TextBlock Margin="0,0,0,6"
+                   FontWeight="SemiBold"
+                   Text="Empezar en" />
+        <TextBox x:Name="StartInput" Text="1" />
+      </StackPanel>
+    </Grid>
+
+    <StackPanel Margin="0,20,0,0"
+                HorizontalAlignment="Right"
+                Orientation="Horizontal">
+      <Button MinWidth="96"
+              Margin="0,0,8,0"
+              Click="OnCancel"
+              Content="Cancelar" />
+      <Button MinWidth="96"
+              Click="OnAccept"
+              Content="Numerar"
+              IsDefault="True" />
+    </StackPanel>
+  </StackPanel>
+</Window>

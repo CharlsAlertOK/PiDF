@@ -192,7 +192,7 @@ public sealed unsafe class PdfiumDocument : IDisposable
         var handle = PdfiumNative.FPDF_LoadPage(_document, pageIndex);
         return handle == 0
             ? throw new PdfiumException(PdfiumError.Page, $"No se pudo cargar la página {pageIndex + 1}.")
-            : new PdfiumPage(handle, pageIndex);
+            : new PdfiumPage(handle, pageIndex, _document);
     }
 
     /// <summary>Extrae el texto de una página, con los recuadros de cada carácter.</summary>

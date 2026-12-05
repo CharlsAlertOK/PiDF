@@ -1,4 +1,4 @@
-﻿using System.Runtime.CompilerServices;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
 namespace PiDF.Pdfium.Interop;
@@ -150,9 +150,78 @@ internal static unsafe partial class PdfiumNative
         double e,
         double f);
 
+    // --- Objetos de contenido ---------------------------------------------------
+
+    internal const int FPDF_PAGEOBJ_TEXT = 1;
+    internal const int FPDF_PAGEOBJ_PATH = 2;
+    internal const int FPDF_PAGEOBJ_IMAGE = 3;
+    internal const int FPDF_PAGEOBJ_SHADING = 4;
+    internal const int FPDF_PAGEOBJ_FORM = 5;
+
+    internal const int FPDF_TEXTRENDERMODE_FILL = 0;
+    internal const int FPDF_TEXTRENDERMODE_INVISIBLE = 3;
+
+    internal const int FPDF_FLATTEN_FLAG_NONE = 0;
+
+
+    [LibraryImport(Library)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial nint FPDFPageObj_NewTextObj(nint document, [MarshalAs(UnmanagedType.LPStr)] string font, float fontSize);
+
+
+
+
+
+
+    [LibraryImport(Library)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool FPDFText_SetText(nint textObject, nint text);
+
+    [LibraryImport(Library)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial void FPDFPageObj_SetFillColor(nint pageObject, uint red, uint green, uint blue, uint alpha);
+
+
+
+    [LibraryImport(Library)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial void FPDFPageObj_SetTextRenderMode(nint pageObject, int renderMode);
+
+    [LibraryImport(Library)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial int FPDFPageObj_GetType(nint pageObject);
+
+    [LibraryImport(Library)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static unsafe partial bool FPDFPageObj_GetBounds(nint pageObject, float* left, float* bottom, float* right, float* top);
+
+    [LibraryImport(Library)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool FPDFPage_InsertObject(nint page, nint pageObject);
+
+    [LibraryImport(Library)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool FPDFPage_RemoveObject(nint page, nint pageObject);
+
+    [LibraryImport(Library)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial void FPDFPageObj_Destroy(nint pageObject);
+
+    [LibraryImport(Library)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool FPDFPage_Flatten(nint page, int flags);
+
     // --- Anotaciones ----------------------------------------------------------
 
     internal const int AnnotColor = 0;
+
+    /// <summary><c>FPDFANNOT_COLORTYPE_InteriorColor</c>: color de relleno de la anotación.</summary>
+    internal const int AnnotInteriorColor = 1;
 
     [LibraryImport(Library)]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -227,6 +296,9 @@ internal static unsafe partial class PdfiumNative
     [LibraryImport(Library)]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     internal static partial nint FPDFBitmap_CreateEx(int width, int height, int format, nint firstScan, int stride);
+
+
+
 
     [LibraryImport(Library)]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -378,7 +450,6 @@ internal static unsafe partial class PdfiumNative
         out int deviceY);
 
     // --- Escritura ---------------------------------------------------------------
-
     /// <summary>
     /// Crea la estructura de escritura para <c>FPDF_SaveAsCopy</c>.
     /// El llamador debe liberar la estructura y el identificador con
@@ -395,8 +466,7 @@ internal static unsafe partial class PdfiumNative
     }
 
     internal static void FreeFileWrite(FpdfFileWrite* writer, GCHandle handle)
-    {
-        if (writer is not null)
+    {        if (writer is not null)
         {
             NativeMemory.Free(writer);
         }
@@ -442,6 +512,7 @@ internal unsafe struct FpdfFileWrite
     public nint State;
 }
 
+/// <summary>Matriz de transformación afín de PDFium (a, b, c, d, e, f).</summary>
 [StructLayout(LayoutKind.Sequential)]
 internal struct FsMatrix
 {
@@ -453,6 +524,7 @@ internal struct FsMatrix
     public float F;
 }
 
+/// <summary>Rectángulo de PDFium.</summary>
 [StructLayout(LayoutKind.Sequential)]
 internal struct FsRectF
 {
@@ -462,11 +534,10 @@ internal struct FsRectF
     public float Bottom;
 }
 
-/// <summary>Punto de PDFium, para los trazos a mano alzada.</summary>
+/// <summary>Punto de PDFium.</summary>
 [StructLayout(LayoutKind.Sequential)]
 internal struct FsPointF
 {
     public float X;
     public float Y;
 }
-

@@ -1,0 +1,85 @@
+<Window x:Class="PiDF.App.Views.WatermarkDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Marca de agua"
+        Width="480"
+        SizeToContent="Height"
+        ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource ApplicationBackgroundBrush}">
+  <StackPanel Margin="24">
+    <TextBlock Margin="0,0,0,6"
+               FontWeight="SemiBold"
+               Text="Texto" />
+    <TextBox x:Name="WatermarkText" Text="BORRADOR" />
+
+    <TextBlock Margin="0,16,0,6"
+               FontWeight="SemiBold"
+               Text="Páginas" />
+    <ComboBox x:Name="PagesInput" SelectedIndex="0">
+      <ComboBoxItem Content="Todas las páginas" Tag="all" />
+      <ComboBoxItem Content="Solo esta página" Tag="current" />
+      <ComboBoxItem Content="Páginas impares" Tag="odd" />
+      <ComboBoxItem Content="Páginas pares" Tag="even" />
+    </ComboBox>
+
+    <Grid Margin="0,16,0,0">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="*" />
+        <ColumnDefinition Width="16" />
+        <ColumnDefinition Width="*" />
+      </Grid.ColumnDefinitions>
+
+      <StackPanel Grid.Column="0">
+        <TextBlock Margin="0,0,0,6"
+                   FontWeight="SemiBold"
+                   Text="Tamaño" />
+        <Slider x:Name="SizeInput"
+                Minimum="18"
+                Maximum="180"
+                TickFrequency="6"
+                Value="72"
+                ValueChanged="OnSizeChanged" />
+      </StackPanel>
+
+      <StackPanel Grid.Column="2">
+        <TextBlock Margin="0,0,0,6"
+                   FontWeight="SemiBold"
+                   Text="Opacidad" />
+        <Slider x:Name="OpacityInput"
+                Minimum="5"
+                Maximum="70"
+                TickFrequency="5"
+                Value="18"
+                ValueChanged="OnSizeChanged" />
+      </StackPanel>
+    </Grid>
+
+    <TextBlock Margin="0,16,0,6"
+               FontWeight="SemiBold"
+               Text="Ángulo" />
+    <ComboBox x:Name="AngleInput" SelectedIndex="1">
+      <ComboBoxItem Content="Sin inclinar" Tag="0" />
+      <ComboBoxItem Content="Diagonal (45°)" Tag="45" />
+      <ComboBoxItem Content="Vertical" Tag="90" />
+    </ComboBox>
+
+    <TextBlock x:Name="PreviewText"
+               Margin="0,14,0,0"
+               Opacity="0.6"
+               TextWrapping="Wrap" />
+
+    <StackPanel Margin="0,20,0,0"
+                HorizontalAlignment="Right"
+                Orientation="Horizontal">
+      <Button MinWidth="96"
+              Margin="0,0,8,0"
+              Click="OnCancel"
+              Content="Cancelar" />
+      <Button MinWidth="96"
+              Click="OnAccept"
+              Content="Aplicar"
+              IsDefault="True" />
+    </StackPanel>
+  </StackPanel>
+</Window>
