@@ -413,7 +413,11 @@ public sealed class ViewerPage : ContentPage
                     Contents = tipo.Value == AnnotationKind.Note ? "Nota" : null,
                 };
 
-                AnnotationBridge.Apply(documento, [anotacion]);
+                var anotacionEscrita = AnnotationBridge.Apply(documento, [anotacion]);
+                if (anotacionEscrita == 0)
+                {
+                    throw new InvalidOperationException("el motor no aceptó la anotación (página fuera de rango o tipo no soportado).");
+                }
                 actualizado = documento.SaveBytes();
             }
 
@@ -421,7 +425,7 @@ public sealed class ViewerPage : ContentPage
             _pendiente = null;
 
             await RenderAsync();
-            _estado.Text = $"Anotación añadida en la página {pageIndex + 1}. Usa «Más → Guardar copia» para conservarla.";
+            _estado.Text = $"Anotación añadida en la página {pageIndex + 1}. Usa «Más → Compartir el PDF» para guardarla.";
         }
         catch (Exception exception)
         {
