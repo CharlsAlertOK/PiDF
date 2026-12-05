@@ -71,7 +71,7 @@ interfaz, archivos, notificaciones y el binario de PDFium.
 | Función | Dónde | Windows | Android | iOS |
 |---|---|---|---|---|
 | Mover y editar líneas de texto existentes | `PiDF.Pdf` + PDFium | Planificado | Planificado | Planificado |
-| Mover, escalar y sustituir imágenes | igual | Planificado | Planificado | Planificado |
+| Mover, escalar y sustituir imágenes | igual | En curso (se pueden añadir; falta mover las que ya existen) | Planificado | Planificado |
 | Editar enlaces | igual | Planificado | Planificado | Planificado |
 
 ### Módulo 5 · Formularios (E6)
@@ -121,9 +121,13 @@ interfaz, archivos, notificaciones y el binario de PDFium.
 
 | Función | Dónde | Windows | Android | iOS |
 |---|---|---|---|---|
-| Cifrado AES-256 al guardar | `PiDF.Pdf` | Planificado | Planificado | Planificado |
-| Contraseña de apertura | `PiDF.Pdf` | Planificado | Planificado | Planificado |
-| Permisos (imprimir, copiar, modificar) | `PiDF.Pdf` | Planificado | Planificado | Planificado |
+| Cifrado AES-256 al guardar | `PiDF.PdfWrite` | **Hecho** (revisión 6 del estándar) | Planificado | Planificado |
+| Contraseña de apertura | `PiDF.PdfWrite` | **Hecho** | Planificado | Planificado |
+| Permisos (imprimir, copiar, modificar) | `PiDF.PdfWrite` | **Hecho** (imprimir, copiar, modificar, anotar, rellenar y reorganizar) | Planificado | Planificado |
+
+> PDFium no expone el cifrado al guardar, así que lo hace **PDFsharp 6** (MIT), que reescribe el
+> archivo con AES-256 y conserva el contenido. Comprobado con PDFium: sin contraseña no se abre,
+> con la correcta sí y con una incorrecta se rechaza.
 
 ### Módulo 9 · Redacción real (E7)
 

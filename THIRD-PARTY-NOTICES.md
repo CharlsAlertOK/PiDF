@@ -32,6 +32,7 @@ Los datos de idioma del OCR se descargan con `build/fetch-tessdata.ps1` en
 | BouncyCastle.Cryptography | Licencia estilo MIT | ASN.1, CAdES, sellado de tiempo |
 | DocumentFormat.OpenXml | MIT | Exportación a DOCX/XLSX/PPTX |
 | SkiaSharp | MIT | Procesamiento de imágenes |
+| [PDFsharp](https://github.com/empira/PDFsharp) | 6.2.0 · MIT | Insertar imágenes y cifrado AES-256 |
 | [Tesseract](https://github.com/charlesw/tesseract) (enlace .NET) | Apache-2.0 | OCR propio |
 | xUnit v3 | Apache-2.0 | Pruebas |
 

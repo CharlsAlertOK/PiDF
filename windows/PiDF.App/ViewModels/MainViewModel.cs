@@ -10,6 +10,7 @@ using PiDF.App.Labels;
 using PiDF.App.Ocr;
 using PiDF.App.Rendering;
 using PiDF.App.Services;
+using PiDF.PdfWrite;
 using PiDF.App.Settings;
 using PiDF.App.Views;
 using PiDF.Annotations;
@@ -709,6 +710,108 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                 return documento.SaveBytes();
             },
             $"{validas.Length} anotaciones importadas. Guarda para conservarlas.");
+    }
+
+    /// <summary>
+    /// Inserta una imagen (logo, sello o firma escaneada) en el centro de la página actual.
+    /// Lo hace PDFsharp porque PDFium no escribe objetos imagen al guardar.
+    /// </summary>
+    [RelayCommand]
+    private Task InsertImage()
+    {
+        var session = Session;
+        if (session is null || _content is null)
+        {
+            return Task.CompletedTask;
+        }
+
+        var dialog = new Microsoft.Win32.OpenFileDialog
+        {
+            Title = "Insertar una imagen en la página",
+            Filter = "Imágenes (*.png;*.jpg;*.jpeg;*.bmp;*.gif)|*.png;*.jpg;*.jpeg;*.bmp;*.gif|Todos los archivos (*.*)|*.*",
+        };
+
+        if (dialog.ShowDialog() != true)
+        {
+            return Task.CompletedTask;
+        }
+
+        byte[] image;
+        try
+        {
+            image = File.ReadAllBytes(dialog.FileName);
+        }
+        catch (IOException exception)
+        {
+            StatusText = $"No se pudo leer la imagen: {exception.Message}";
+            return Task.CompletedTask;
+        }
+
+        var pageIndex = CurrentPage - 1;
+        var page = session.Pages[pageIndex];
+
+        try
+        {
+            // La imagen ocupa como mucho un tercio del ancho, sin deformarse.
+            var (pixelWidth, pixelHeight) = PdfImageStamper.MeasureImage(image);
+            var maxWidth = page.Width / 3;
+            var ratio = pixelHeight > 0 ? pixelWidth / pixelHeight : 1;
+
+            var width = Math.Min(maxWidth, page.Width * 0.9);
+            var height = width / Math.Max(0.01, ratio);
+
+            if (height > page.Height * 0.9)
+            {
+                height = page.Height * 0.9;
+                width = height * ratio;
+            }
+
+            var left = (page.Width - width) / 2;
+            var bottom = (page.Height - height) / 2;
+
+            var fileName = Path.GetFileName(dialog.FileName);
+
+            return ApplyEditAsync(
+                content => PdfImageStamper.AddImage(
+                    content, pageIndex, image, left, bottom, width, height, _password),
+                $"Imagen «{fileName}» insertada en la página {CurrentPage}.");
+        }
+        catch (Exception exception) when (exception is InvalidOperationException or IOException)
+        {
+            StatusText = $"No se pudo insertar la imagen: {exception.Message}";
+            return Task.CompletedTask;
+        }
+    }
+
+    /// <summary>Cifra el documento con contraseña de apertura y permisos (AES-256).</summary>
+    [RelayCommand]
+    private async Task ProtectDocument()
+    {
+        if (_content is null)
+        {
+            return;
+        }
+
+        var dialog = new ProtectDialog
+        {
+            Owner = Application.Current?.MainWindow,
+        };
+
+        if (dialog.ShowDialog() != true)
+        {
+            return;
+        }
+
+        var permissions = dialog.Permissions;
+        var userPassword = dialog.UserPassword;
+        var ownerPassword = dialog.OwnerPassword;
+
+        await ApplyEditAsync(
+            content => PdfProtector.Protect(content, userPassword, ownerPassword, permissions, _password),
+            "Documento protegido con AES-256. Guarda para conservar la contraseña.");
+
+        // El documento ya está cifrado en memoria: a partir de ahora hace falta la clave.
+        _password ??= userPassword;
     }
 
     /// <summary>Muestra los datos del documento: tamaño, metadatos y contenido de la página.</summary>

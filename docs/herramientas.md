@@ -154,6 +154,29 @@ el tamaño y la opacidad que pidas.
 La firma se guarda como anotación, así que cualquier lector la ve. No es una firma
 criptográfica: para eso hace falta un certificado, que está en el módulo 3 del catálogo.
 
+## Proteger con contraseña
+
+**Proteger con contraseña (AES-256)…** cifra el documento:
+
+- Pide una **contraseña de apertura**: sin ella, el PDF no se abre en ningún lector.
+- La **contraseña del propietario** es opcional y sirve para cambiar los permisos después.
+- Puedes decidir qué puede hacer quien lo abra: imprimir (y en alta calidad), copiar texto e
+  imágenes, modificar el contenido, añadir anotaciones, rellenar formularios y reorganizar
+  páginas.
+
+El cifrado es **AES-256** (revisión 6 del estándar de PDF), el que usan las versiones actuales
+de Adobe, Edge y Foxit. El archivo original no cambia hasta que guardes, y **si pierdes la
+contraseña no hay forma de recuperar el documento**.
+
+## Insertar una imagen
+
+**Insertar imagen en la página…** añade un logo, un sello o una firma escaneada (PNG, JPEG, BMP
+o GIF) en el centro de la página actual:
+
+- Se escala al tercio del ancho de la página sin deformarse.
+- Va dentro del contenido de la página, así que se imprime y se ve en cualquier lector.
+- El contenido que ya tenía la página se conserva intacto.
+
 ## Propiedades del documento
 
 **Herramientas ▾ → Propiedades del documento…** muestra:

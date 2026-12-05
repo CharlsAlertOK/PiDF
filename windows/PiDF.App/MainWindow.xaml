@@ -181,7 +181,10 @@
                 <Separator />
                 <MenuItem Header="Comprimir…" Command="{Binding CompressDocumentCommand}" />
                 <MenuItem Header="Imágenes a PDF…" Command="{Binding ImagesToPdfCommand}" />
+                <MenuItem Header="Insertar imagen en la página…" Command="{Binding InsertImageCommand}" />
                 <MenuItem Header="Guardar como…" Command="{Binding SaveAsCommand}" />
+                <Separator />
+                <MenuItem Header="Proteger con contraseña (AES-256)…" Command="{Binding ProtectDocumentCommand}" />
                 <Separator />
                 <MenuItem Header="Marca de agua…" Command="{Binding AddWatermarkCommand}" />
                 <MenuItem Header="Numerar páginas…" Command="{Binding AddPageNumbersCommand}" />
@@ -343,6 +346,16 @@
                   Command="{Binding AddPageNumbersCommand}"
                   AutomationProperties.Name="Numerar páginas" ToolTip="Numerar las páginas del documento">
             <ui:SymbolIcon Symbol="NumberSymbol24" FontSize="20" />
+          </Button>
+          <Button Style="{StaticResource ToolButton}"
+                  Command="{Binding InsertImageCommand}"
+                  AutomationProperties.Name="Insertar imagen" ToolTip="Insertar una imagen en la página">
+            <ui:SymbolIcon Symbol="Image24" FontSize="20" />
+          </Button>
+          <Button Style="{StaticResource ToolButton}"
+                  Command="{Binding ProtectDocumentCommand}"
+                  AutomationProperties.Name="Proteger con contraseña" ToolTip="Cifrar el documento con AES-256">
+            <ui:SymbolIcon Symbol="LockClosed24" FontSize="20" />
           </Button>
 
           <Border Height="1"

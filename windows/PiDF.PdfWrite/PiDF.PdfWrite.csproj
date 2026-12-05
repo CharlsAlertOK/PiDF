@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Escritura de objetos nuevos dentro de un PDF existente. PDFium sabe leer y regenerar el
+    content stream, pero no crear objetos indirectos; PDFsharp (MIT) sí, y además cifra con
+    AES-256. Aquí solo vive lo que PDFium no puede hacer: nada de render ni de lectura.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="PDFsharp" Version="6.2.0" />
+
+    <!--
+      PDFsharp arrastra System.Security.Cryptography.Pkcs 8.0.1, afectado por
+      CVE-2026-84008 (GHSA-846f-f764-76mx, gravedad alta). Se fuerza la versión parcheada.
+    -->
+    <PackageReference Include="System.Security.Cryptography.Pkcs" Version="10.0.13" />
+  </ItemGroup>
+
+</Project>

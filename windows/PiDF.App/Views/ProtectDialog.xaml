@@ -1,0 +1,55 @@
+<Window x:Class="PiDF.App.Views.ProtectDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Proteger con contraseña"
+        Width="500"
+        SizeToContent="Height"
+        ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource ApplicationBackgroundBrush}">
+  <StackPanel Margin="24">
+    <TextBlock Margin="0,0,0,6"
+               FontWeight="SemiBold"
+               Text="Contraseña para abrir el documento" />
+    <PasswordBox x:Name="UserPasswordInput" />
+    <PasswordBox x:Name="UserRepeatInput" Margin="0,8,0,0" />
+
+    <TextBlock Margin="0,16,0,6"
+               FontWeight="SemiBold"
+               Text="Contraseña del propietario (opcional)" />
+    <PasswordBox x:Name="OwnerPasswordInput" />
+    <TextBlock Margin="0,4,0,0"
+               Opacity="0.6"
+               TextWrapping="Wrap"
+               Text="Sirve para cambiar los permisos más adelante. Si la dejas vacía se genera una." />
+
+    <TextBlock Margin="0,18,0,8"
+               FontWeight="SemiBold"
+               Text="Qué puede hacer quien lo abra" />
+    <CheckBox x:Name="PrintCheck" Content="Imprimir" IsChecked="True" />
+    <CheckBox x:Name="HighQualityCheck" Margin="20,4,0,0" Content="Imprimir en alta calidad" IsChecked="True" />
+    <CheckBox x:Name="CopyCheck" Margin="0,6,0,0" Content="Copiar texto e imágenes" IsChecked="True" />
+    <CheckBox x:Name="ModifyCheck" Margin="0,6,0,0" Content="Modificar el contenido" IsChecked="True" />
+    <CheckBox x:Name="AnnotateCheck" Margin="0,6,0,0" Content="Añadir anotaciones y comentarios" IsChecked="True" />
+    <CheckBox x:Name="FormsCheck" Margin="0,6,0,0" Content="Rellenar formularios" IsChecked="True" />
+    <CheckBox x:Name="AssembleCheck" Margin="0,6,0,0" Content="Reorganizar o combinar páginas" IsChecked="True" />
+
+    <TextBlock x:Name="WarningText"
+               Margin="0,16,0,0"
+               Foreground="#FFB84D"
+               TextWrapping="Wrap" />
+
+    <StackPanel Margin="0,20,0,0"
+                HorizontalAlignment="Right"
+                Orientation="Horizontal">
+      <Button MinWidth="96"
+              Margin="0,0,8,0"
+              Click="OnCancel"
+              Content="Cancelar" />
+      <Button MinWidth="110"
+              Click="OnAccept"
+              Content="Proteger"
+              IsDefault="True" />
+    </StackPanel>
+  </StackPanel>
+</Window>

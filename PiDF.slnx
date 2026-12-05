@@ -12,6 +12,7 @@
     <Project Path="windows/PiDF.App/PiDF.App.csproj" />
     <Project Path="windows/PiDF.Cli/PiDF.Cli.csproj" />
     <Project Path="windows/PiDF.Ocr.Tesseract/PiDF.Ocr.Tesseract.csproj" />
+    <Project Path="windows/PiDF.PdfWrite/PiDF.PdfWrite.csproj" />
     <Project Path="windows/PiDF.Printing/PiDF.Printing.csproj" />
   </Folder>
   <Folder Name="/tests/">
