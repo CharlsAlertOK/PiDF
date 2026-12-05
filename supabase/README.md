@@ -28,20 +28,23 @@ dispositivos. Las migraciones ya están aplicadas en el proyecto `pidf-cloud`
 
 ### Desplegar
 
-Hace falta un **token de acceso personal** de Supabase
+Las cuatro funciones están desplegadas y responden (las tres privadas devuelven
+401 sin sesión; el webhook pide su firma).
+
+Para volver a desplegarlas hace falta un **token de acceso personal** de Supabase
 (<https://supabase.com/dashboard/account/tokens>) guardado en la variable
 `SUPABASE_ACCESS_TOKEN`:
 
 ```powershell
 $env:SUPABASE_ACCESS_TOKEN = "sbp_..."
-npx supabase functions deploy checkout portal stripe-webhook session-revoke --project-ref gyzzubmlwlgjmvzdbmvi
+npx supabase functions deploy checkout portal stripe-webhook session-revoke --project-ref gyzzubmlwlgjmvzdbmvi --yes
 ```
 
 ### Secretos
 
 ```powershell
 npx supabase secrets set --project-ref gyzzubmlwlgjmvzdbmvi `
-  STRIPE_SECRET_KEY="sk_live_..." `
+  STRIPE_SECRET_KEY="rk_live_..." `
   STRIPE_WEBHOOK_SECRET="whsec_..."
 ```
 

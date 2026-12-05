@@ -1,0 +1,44 @@
+name: Web
+
+# Publica `web/` en Cloudflare Workers (pidf.app) cuando cambia algo del sitio.
+# Si el secreto CLOUDFLARE_API_TOKEN no está configurado, no falla: avisa y
+# termina, para que un push de documentación no marque el CI en rojo.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'web/**'
+      - 'wrangler.toml'
+      - '.github/workflows/web.yml'
+  workflow_dispatch:
+
+jobs:
+  publicar:
+    name: Publicar en Cloudflare
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Comprobar el token
+        id: token
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
+            echo "Sin secreto CLOUDFLARE_API_TOKEN: no se publica."
+            echo "listo=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "listo=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Desplegar
+        if: steps.token.outputs.listo == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: npx --yes wrangler@4 deploy

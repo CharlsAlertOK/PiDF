@@ -1,0 +1,19 @@
+# Sitio público de πDF (pidf.app)
+#
+# El Worker solo sirve los archivos estáticos de `web/`. Las rutas
+# `pidf.app/*` y `www.pidf.app/*` ya están puestas en la zona desde el panel,
+# así que aquí no se declaran para no tocarlas.
+#
+# Para publicar:  npx wrangler deploy
+
+name = "pidf-web"
+account_id = "5fb206532c60c35bc44726149174fbad"
+compatibility_date = "2026-12-05"
+# Una sola URL: la del dominio.
+preview_urls = false
+
+[assets]
+directory = "./web"
+# /panel sirve panel.html y /panel/ redirige a /panel
+html_handling = "auto-trailing-slash"
+not_found_handling = "none"
