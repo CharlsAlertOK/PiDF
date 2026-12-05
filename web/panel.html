@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>πDF · mi cuenta</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: #0d1117; color: #e6edf3; line-height: 1.6; }
+  header { display: flex; align-items: center; gap: 12px; padding: 16px 24px; border-bottom: 1px solid #21262d; }
+  .logo { font-size: 24px; font-weight: 700; }
+  .logo span { color: #2f6bff; }
+  header nav { margin-left: auto; }
+  a { color: #58a6ff; text-decoration: none; }
+  main { max-width: 860px; margin: 0 auto; padding: 28px 20px 64px; }
+  h1 { font-size: 26px; margin: 0 0 4px; }
+  .sub { color: #9aa7b4; margin: 0 0 24px; }
+  .tarjeta { background: #161b22; border: 1px solid #21262d; border-radius: 12px; padding: 18px; margin-bottom: 16px; }
+  .tarjeta h2 { font-size: 16px; margin: 0 0 10px; color: #e6edf3; }
+  .plan { font-size: 20px; font-weight: 700; margin: 0 0 4px; }
+  .plan.pro { color: #4cd137; }
+  .plan.free { color: #f0a13e; }
+  .nota { color: #9aa7b4; font-size: 14px; margin: 0; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid #21262d; }
+  th { color: #9aa7b4; font-weight: 600; font-size: 13px; }
+  .acciones { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 8px; }
+  button { padding: 9px 16px; border-radius: 8px; border: 1px solid #30363d; background: #21262d; color: #e6edf3; font-size: 14px; cursor: pointer; }
+  button.principal { background: #2f6bff; border-color: #2f6bff; color: #fff; }
+  .aviso { color: #f0883e; font-size: 14px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">π<span>DF</span></div>
+  <nav><a href="index.html">Inicio</a></nav>
+</header>
+
+<main>
+  <h1>Mi cuenta</h1>
+  <p class="sub" id="quien">Cargando…</p>
+
+  <div class="tarjeta">
+    <h2>Licencia del servicio</h2>
+    <p class="plan" id="plan">—</p>
+    <p class="nota" id="detalle"></p>
+    <div class="acciones">
+      <button class="principal" id="comprar">Comprar o renovar licencia</button>
+    </div>
+    <p class="nota" style="margin-top:10px">
+      Editar, anotar, firmar e imprimir en tu propio equipo es gratis para siempre.
+      La licencia cubre la nube: imprimir a distancia, compartir impresoras y usar la misma cuenta en varios dispositivos.
+    </p>
+  </div>
+
+  <div class="tarjeta">
+    <h2>Dispositivos</h2>
+    <table>
+      <thead><tr><th>Nombre</th><th>Plataforma</th><th>Última vez</th></tr></thead>
+      <tbody id="dispositivos"><tr><td colspan="3" class="nota">Sin dispositivos todavía.</td></tr></tbody>
+    </table>
+  </div>
+
+  <div class="tarjeta">
+    <h2>Últimos envíos</h2>
+    <table>
+      <thead><tr><th>Archivo</th><th>Estado</th><th>Fecha</th></tr></thead>
+      <tbody id="trabajos"><tr><td colspan="3" class="nota">Sin envíos todavía.</td></tr></tbody>
+    </table>
+  </div>
+
+  <div class="aviso" id="aviso"></div>
+
+  <div class="acciones">
+    <button id="salir">Cerrar sesión</button>
+  </div>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<script src="config.js"></script>
+<script>
+  const cliente = window.supabase.createClient(window.PIDF_SUPABASE_URL, window.PIDF_SUPABASE_KEY);
+  const aviso = document.getElementById('aviso');
+  const texto = (valor) => (valor === null || valor === undefined ? '—' : String(valor));
+
+  async function cargar() {
+    const { data: sesion } = await cliente.auth.getSession();
+    if (!sesion.session) { location.href = 'index.html'; return; }
+
+    document.getElementById('quien').textContent = sesion.session.user.email;
+
+    const { data: licencia, error: errorLicencia } = await cliente.rpc('my_license');
+    if (errorLicencia) {
+      aviso.textContent = 'No se pudo leer la licencia: ' + errorLicencia.message;
+    } else {
+      const fila = Array.isArray(licencia) ? licencia[0] : licencia;
+      const esPro = fila && fila.plan === 'pro' && fila.status === 'active';
+      const plan = document.getElementById('plan');
+      plan.textContent = esPro ? 'Plan con licencia' : 'Plan gratuito';
+      plan.className = 'plan ' + (esPro ? 'pro' : 'free');
+      document.getElementById('detalle').textContent = esPro
+        ? (fila.valid_until
+            ? 'Activa hasta el ' + new Date(fila.valid_until).toLocaleDateString()
+            : 'Activa sin caducidad')
+        : 'La nube está desactivada. Actívala cuando quieras imprimir a distancia.';
+    }
+
+    const { data: dispositivos } = await cliente.from('devices').select('name, platform, last_seen_at').order('last_seen_at', { ascending: false }).limit(10);
+    if (dispositivos && dispositivos.length) {
+      document.getElementById('dispositivos').innerHTML = dispositivos
+        .map((d) => '<tr><td>' + texto(d.name) + '</td><td>' + texto(d.platform) + '</td><td>' + (d.last_seen_at ? new Date(d.last_seen_at).toLocaleString() : '—') + '</td></tr>')
+        .join('');
+    }
+
+    const { data: trabajos } = await cliente.from('print_jobs').select('file_name, status, created_at').order('created_at', { ascending: false }).limit(10);
+    if (trabajos && trabajos.length) {
+      document.getElementById('trabajos').innerHTML = trabajos
+        .map((t) => '<tr><td>' + texto(t.file_name) + '</td><td>' + texto(t.status) + '</td><td>' + new Date(t.created_at).toLocaleString() + '</td></tr>')
+        .join('');
+    }
+  }
+
+  document.getElementById('comprar').addEventListener('click', () => {
+    aviso.textContent = 'La compra estará disponible muy pronto. Mientras tanto, escríbenos a hola@pidf.app.';
+  });
+
+  document.getElementById('salir').addEventListener('click', async () => {
+    await cliente.auth.signOut();
+    location.href = 'index.html';
+  });
+
+  cargar();
+</script>
+</body>
+</html>

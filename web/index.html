@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>πDF · editor de PDF libre</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: #0d1117; color: #e6edf3; line-height: 1.6; }
+  header { display: flex; align-items: center; gap: 12px; padding: 18px 24px; border-bottom: 1px solid #21262d; }
+  .logo { font-size: 26px; font-weight: 700; }
+  .logo span { color: #2f6bff; }
+  nav { margin-left: auto; display: flex; gap: 16px; flex-wrap: wrap; }
+  a { color: #58a6ff; text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  main { max-width: 960px; margin: 0 auto; padding: 32px 24px 64px; }
+  h1 { font-size: 40px; line-height: 1.15; margin: 8px 0 12px; }
+  h1 em { color: #2f6bff; font-style: normal; }
+  .lead { font-size: 18px; color: #9aa7b4; max-width: 640px; }
+  .acciones { display: flex; flex-wrap: wrap; gap: 12px; margin: 24px 0 8px; }
+  .boton { display: inline-block; padding: 12px 20px; border-radius: 10px; font-weight: 600; border: 1px solid #30363d; background: #161b22; color: #e6edf3; }
+  .boton.principal { background: #2f6bff; border-color: #2f6bff; color: #fff; }
+  .rejilla { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); margin-top: 32px; }
+  .tarjeta { background: #161b22; border: 1px solid #21262d; border-radius: 12px; padding: 18px; }
+  .tarjeta h3 { margin: 0 0 8px; font-size: 16px; }
+  .tarjeta p { margin: 0; color: #9aa7b4; font-size: 14px; }
+  .cuenta { margin-top: 40px; background: #161b22; border: 1px solid #21262d; border-radius: 12px; padding: 20px; max-width: 420px; }
+  label { display: block; font-size: 13px; color: #9aa7b4; margin: 12px 0 4px; }
+  input { width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid #30363d; background: #0d1117; color: #e6edf3; font-size: 15px; }
+  button { margin-top: 16px; width: 100%; padding: 11px; border-radius: 8px; border: 0; background: #2f6bff; color: #fff; font-size: 15px; font-weight: 600; cursor: pointer; }
+  button.secundario { background: #21262d; color: #e6edf3; }
+  .aviso { margin-top: 12px; font-size: 14px; color: #f0883e; min-height: 22px; }
+  footer { border-top: 1px solid #21262d; padding: 20px 24px; color: #6e7681; font-size: 13px; text-align: center; }
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">π<span>DF</span></div>
+  <nav>
+    <a href="#descargar">Descargar</a>
+    <a href="#funciones">Funciones</a>
+    <a href="panel.html">Mi cuenta</a>
+    <a href="https://github.com/CharlsAlertOK/PiDF" target="_blank" rel="noopener">Código</a>
+  </nav>
+</header>
+
+<main>
+  <h1>Tu PDF, <em>tuyo</em>.<br />Editar, firmar e imprimir sin pagar.</h1>
+  <p class="lead">
+    πDF es un editor de PDF libre para Windows y Android: organiza páginas, anota, firma,
+    detecta y recorta etiquetas 4×6 e imprime en tus impresoras, también a distancia desde el móvil.
+  </p>
+
+  <div class="acciones" id="descargar">
+    <a class="boton principal" href="https://github.com/CharlsAlertOK/PiDF/releases/latest">Descargar gratis</a>
+    <a class="boton" href="#cuenta">Crear cuenta</a>
+  </div>
+
+  <div class="rejilla" id="funciones">
+    <div class="tarjeta"><h3>Editor completo</h3><p>Abrir, buscar texto, girar, extraer, unir, dividir y exportar a PNG o texto.</p></div>
+    <div class="tarjeta"><h3>Anotar y firmar</h3><p>Resaltar, subrayar, tachar, recuadros, flechas, lápiz, notas y firma con fecha.</p></div>
+    <div class="tarjeta"><h3>Etiquetas 4×6</h3><p>Encuentra la etiqueta dentro de la hoja grande, recórtala y mándala a la impresora de etiquetas.</p></div>
+    <div class="tarjeta"><h3>Impresión remota</h3><p>Envía desde el móvil a las impresoras de tu PC. Si está apagado, el trabajo espera.</p></div>
+  </div>
+
+  <section class="cuenta" id="cuenta">
+    <h2 style="margin:0 0 8px;font-size:20px">Tu cuenta</h2>
+    <p style="margin:0;color:#9aa7b4;font-size:14px">
+      La misma cuenta sirve para la web y para la app. Editar es gratis siempre; la impresión
+      remota y compartir impresoras necesitan licencia.
+    </p>
+
+    <form id="entrar">
+      <label for="correo">Correo</label>
+      <input id="correo" type="email" autocomplete="email" required />
+      <label for="clave">Contraseña</label>
+      <input id="clave" type="password" autocomplete="current-password" required />
+      <button type="submit">Entrar</button>
+      <button type="button" class="secundario" id="crear">Crear cuenta</button>
+      <div class="aviso" id="aviso"></div>
+    </form>
+  </section>
+</main>
+
+<footer>πDF es software libre con licencia GPL-3.0 · <a href="https://pidf.app">pidf.app</a></footer>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<script src="config.js"></script>
+<script>
+  const aviso = document.getElementById('aviso');
+  const cliente = window.supabase.createClient(window.PIDF_SUPABASE_URL, window.PIDF_SUPABASE_KEY);
+
+  const explicar = (error) => {
+    if (!error) return '';
+    const mensaje = (error.message || '').toLowerCase();
+    if (mensaje.includes('invalid login')) return 'Correo o contraseña incorrectos.';
+    if (mensaje.includes('already registered')) return 'Ese correo ya tiene cuenta. Prueba a entrar.';
+    if (mensaje.includes('password')) return 'La contraseña debe tener al menos 6 caracteres.';
+    return error.message;
+  };
+
+  document.getElementById('entrar').addEventListener('submit', async (evento) => {
+    evento.preventDefault();
+    aviso.textContent = 'Entrando…';
+    const { error } = await cliente.auth.signInWithPassword({
+      email: document.getElementById('correo').value.trim(),
+      password: document.getElementById('clave').value
+    });
+    if (error) { aviso.textContent = explicar(error); return; }
+    location.href = 'panel.html';
+  });
+
+  document.getElementById('crear').addEventListener('click', async () => {
+    const correo = document.getElementById('correo').value.trim();
+    const clave = document.getElementById('clave').value;
+    if (!correo || clave.length < 6) {
+      aviso.textContent = 'Escribe un correo y una contraseña de 6 caracteres o más.';
+      return;
+    }
+    aviso.textContent = 'Creando cuenta…';
+    const { error } = await cliente.auth.signUp({ email: correo, password: clave });
+    aviso.textContent = error
+      ? explicar(error)
+      : 'Cuenta creada. Revisa tu correo para confirmarla y después entra.';
+  });
+
+  cliente.auth.getSession().then(({ data }) => {
+    if (data.session) location.href = 'panel.html';
+  });
+</script>
+</body>
+</html>
