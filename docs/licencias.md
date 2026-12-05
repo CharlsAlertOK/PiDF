@@ -36,6 +36,13 @@ estado. El que manda es Supabase.
   - enviar un trabajo a la nube (`print_jobs`) sin licencia → error;
   - compartir una impresora (`printer_shares`) sin licencia → error.
 
+Una cuenta no es solo la licencia: `my_license()` lee `account_members`, así que un
+usuario recién registrado necesita **dos** filas, la de `accounts` y la de
+`account_members`. De eso se encarga `supabase/migrations/005_account_on_signup.sql`, que
+crea ambas al vuelo cuando Supabase registra al usuario y rellena los que ya existían.
+Sin él, la web y la app mostrarían «Plan gratuito» para siempre aunque la licencia
+estuviese puesta.
+
 El cliente (Windows/Android) consulta `my_license()` con
 `CloudPrintService.GetLicenseAsync` y lo muestra en la ventana de la nube. Si alguien
 modifica la app para saltarse el aviso, el servidor le sigue diciendo que no.
