@@ -20,7 +20,7 @@ namespace PiDF.App;
     "Design",
     "CA1001:Types that own disposable fields should be disposable",
     Justification = "Los recursos se liberan en el evento Closed de la ventana de WPF.")]
-public partial class MainWindow : Window
+public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
 {
     private const int DwmwaUseImmersiveDarkMode = 20;
     private const double PageSpacing = 16;
@@ -235,6 +235,17 @@ public partial class MainWindow : Window
         if (App.StartupFiles.Any(argument => string.Equals(argument, "--cloud", StringComparison.OrdinalIgnoreCase)))
         {
             OpenCloud();
+        }
+    }
+
+    /// <summary>Abre el menú de herramientas justo debajo del botón que lo pidió.</summary>
+    private void OnToolsClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { ContextMenu: { } menu } button)
+        {
+            menu.PlacementTarget = button;
+            menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
+            menu.IsOpen = true;
         }
     }
 

@@ -1,18 +1,23 @@
 # OCR, comprimir, formularios y otras herramientas
 
-El editor de Windows tiene una **cinta con pestañas**, como Office: la barra de arriba siempre
-muestra abrir/guardar, el zoom y la página, y debajo cada pestaña agrupa lo de una tarea.
+El editor de Windows tiene tres zonas fijas:
 
-| Pestaña | Qué hay |
+- **Barra de acciones** (arriba): abrir, guardar e imprimir a la izquierda; buscar y zoom a la
+  derecha. Todo lo demás está en **Herramientas ▾**, un menú con el resto agrupado por temas.
+- **Columna de herramientas** (izquierda, solo iconos): recortar zona, resaltar, subrayar,
+  tachar, recuadro, nota, flecha, lápiz, firmar y miniaturas. Cada icono tiene su tooltip; los
+  de anotar se quedan marcados mientras están activos.
+- **Barra de estado** (abajo): página anterior/siguiente, número de página y el mensaje de
+  estado.
+
+| Dónde | Qué hay |
 |---|---|
-| **Archivo** | Abrir, Guardar, Guardar como, Imprimir · Nube, Etiquetas |
-| **Inicio** | Página (mover, girar, eliminar, extraer) · Combinar (unir, insertar, dividir) · Exportar (PNG, texto, copiar) |
-| **Anotar** | Texto (resaltar, subrayar, tachar) · Formas (recuadro, flecha, lápiz, nota) · Firma |
-| **Herramientas** | OCR, Formulario · Comparar · Comprimir, Imágenes a PDF · Recortar zona |
-| **Ver** | Miniaturas, Buscar · Zoom |
-
-Los grupos llevan su nombre debajo, y el buscador aparece justo debajo de la cinta cuando lo
-abres. Si la ventana es muy estrecha, la cinta se puede desplazar en horizontal.
+| **Herramientas ▾ → combinar** | Unir con otros PDF, Insertar otro PDF aquí, Dividir en páginas |
+| **Herramientas ▾ → convertir** | Comprimir, Imágenes a PDF, Guardar como |
+| **Herramientas ▾ → reconocer** | OCR, Rellenar formulario |
+| **Herramientas ▾ → revisar** | Comparar con otra versión |
+| **Herramientas ▾ → exportar** | Guardar página como PNG, Guardar texto, Copiar texto |
+| **Herramientas ▾ → servicios** | Nube (impresión remota), Etiquetas 4×6 |
 
 ## Reconocer texto (OCR)
 

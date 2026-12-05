@@ -1,23 +1,27 @@
-﻿<Window x:Class="PiDF.App.MainWindow"
-        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:controls="clr-namespace:PiDF.App.Controls"
-        Title="{Binding WindowTitle}"
-        Width="1160"
-        Height="800"
-        MinWidth="720"
-        MinHeight="480"
-        AllowDrop="True"
-        Background="{DynamicResource ApplicationBackgroundBrush}"
-        Icon="Assets/pidf.ico"
-        DragOver="OnDragOver"
-        Drop="OnDrop"
-        PreviewMouseWheel="OnPreviewMouseWheel"
-        PreviewKeyDown="OnPreviewKeyDown"
-        SizeChanged="OnWindowSizeChanged"
-        WindowStartupLocation="CenterScreen">
+﻿<ui:FluentWindow x:Class="PiDF.App.MainWindow"
+                 xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                 xmlns:controls="clr-namespace:PiDF.App.Controls"
+                 xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+                 Title="{Binding WindowTitle}"
+                 Width="1240"
+                 Height="840"
+                 MinWidth="760"
+                 MinHeight="500"
+                 AllowDrop="True"
+                 Background="{DynamicResource ApplicationBackgroundBrush}"
+                 ExtendsContentIntoTitleBar="True"
+                 Icon="Assets/pidf.ico"
+                 DragOver="OnDragOver"
+                 Drop="OnDrop"
+                 PreviewMouseWheel="OnPreviewMouseWheel"
+                 PreviewKeyDown="OnPreviewKeyDown"
+                 SizeChanged="OnWindowSizeChanged"
+                 WindowBackdropType="Mica"
+                 WindowCornerPreference="Round"
+                 WindowStartupLocation="CenterScreen">
 
-  <Window.InputBindings>
+  <ui:FluentWindow.InputBindings>
     <KeyBinding Key="O" Command="{Binding OpenCommand}" Modifiers="Control" />
     <KeyBinding Key="S" Command="{Binding SaveCommand}" Modifiers="Control" />
     <KeyBinding Key="P" Command="{Binding RequestPrintCommand}" Modifiers="Control" />
@@ -27,399 +31,352 @@
     <KeyBinding Key="OemMinus" Command="{Binding ZoomOutCommand}" Modifiers="Control" />
     <KeyBinding Key="Subtract" Command="{Binding ZoomOutCommand}" Modifiers="Control" />
     <KeyBinding Key="D0" Command="{Binding ResetZoomCommand}" Modifiers="Control" />
-  </Window.InputBindings>
+  </ui:FluentWindow.InputBindings>
+
+  <ui:FluentWindow.Resources>
+    <!-- Botón de la barra de acciones: icono + texto, sin caja hasta pasar el ratón -->
+    <Style x:Key="ActionButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+      <Setter Property="Margin" Value="0,0,4,0" />
+      <Setter Property="Padding" Value="10,7" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+    </Style>
+
+    <!-- Herramienta de la columna lateral: cuadrado, solo icono, se marca al activarse -->
+    <Style x:Key="ToolButton" TargetType="Button">
+      <Setter Property="Width" Value="38" />
+      <Setter Property="Height" Value="38" />
+      <Setter Property="Margin" Value="0,1" />
+      <Setter Property="HorizontalAlignment" Value="Center" />
+      <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="Fondo"
+                    Background="Transparent"
+                    CornerRadius="8">
+              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="Fondo" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+              </Trigger>
+              <Trigger Property="IsPressed" Value="True">
+                <Setter TargetName="Fondo" Property="Background" Value="{DynamicResource SubtleFillColorTertiaryBrush}" />
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
+    <Style x:Key="ToolToggle" TargetType="ToggleButton">
+      <Setter Property="Width" Value="38" />
+      <Setter Property="Height" Value="38" />
+      <Setter Property="Margin" Value="0,1" />
+      <Setter Property="HorizontalAlignment" Value="Center" />
+      <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="ToggleButton">
+            <Border x:Name="Fondo"
+                    Background="Transparent"
+                    CornerRadius="8">
+              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="Fondo" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+              </Trigger>
+              <Trigger Property="IsChecked" Value="True">
+                <Setter TargetName="Fondo" Property="Background" Value="{DynamicResource AccentFillColorDefaultBrush}" />
+                <Setter Property="Foreground" Value="{DynamicResource TextOnAccentFillColorPrimaryBrush}" />
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
+    <Style x:Key="CompactText" TargetType="TextBox">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource CardStrokeColorDefaultBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="Padding" Value="6,2" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+
+    <Style x:Key="StatusText" TargetType="TextBlock">
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="Opacity" Value="0.7" />
+      <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    </Style>
+  </ui:FluentWindow.Resources>
 
   <Grid>
     <Grid.RowDefinitions>
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="Auto" />
       <RowDefinition Height="Auto" />
       <RowDefinition Height="*" />
       <RowDefinition Height="Auto" />
     </Grid.RowDefinitions>
 
-    <!-- Cinta de opciones: barra superior fija + pestañas por tarea -->
-    <Border Grid.Row="0"
+    <ui:TitleBar Grid.Row="0"
+                 Title="{Binding WindowTitle}"
+                 ShowMinimize="True"
+                 ShowMaximize="True" />
+
+    <!-- Barra de acciones -->
+    <Border Grid.Row="1"
+            Padding="10,6"
             Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
             BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
             BorderThickness="0,0,0,1">
-      <Border.Resources>
-        <Style x:Key="RibbonTabItem" TargetType="TabItem">
-          <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
-          <Setter Property="Template">
-            <Setter.Value>
-              <ControlTemplate TargetType="TabItem">
-                <Border x:Name="Chrome"
-                        Padding="14,7"
-                        Background="Transparent"
-                        BorderBrush="Transparent"
-                        BorderThickness="0,0,0,2"
-                        CornerRadius="4,4,0,0">
-                  <ContentPresenter ContentSource="Header" />
-                </Border>
-                <ControlTemplate.Triggers>
-                  <Trigger Property="IsMouseOver" Value="True">
-                    <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
-                  </Trigger>
-                  <Trigger Property="IsSelected" Value="True">
-                    <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
-                    <Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource AccentFillColorDefaultBrush}" />
-                  </Trigger>
-                </ControlTemplate.Triggers>
-              </ControlTemplate>
-            </Setter.Value>
-          </Setter>
-        </Style>
+      <DockPanel LastChildFill="False">
+        <!-- Acciones principales -->
+        <StackPanel DockPanel.Dock="Left" Orientation="Horizontal">
+          <Button Style="{StaticResource ActionButton}"
+                  Command="{Binding OpenCommand}"
+                  AutomationProperties.Name="Abrir" ToolTip="Abrir un PDF (Ctrl+O)">
+            <StackPanel Orientation="Horizontal">
+              <ui:SymbolIcon Symbol="Open24" FontSize="18" />
+              <TextBlock Margin="7,0,0,0" VerticalAlignment="Center" Text="Abrir" />
+            </StackPanel>
+          </Button>
 
-        <Style x:Key="RibbonGroup" TargetType="Border">
-          <Setter Property="Margin" Value="0,0,6,0" />
-          <Setter Property="Padding" Value="8,4,8,2" />
-          <Setter Property="BorderBrush" Value="{DynamicResource CardStrokeColorDefaultBrush}" />
-          <Setter Property="BorderThickness" Value="0,0,1,0" />
-        </Style>
+          <Button Style="{StaticResource ActionButton}"
+                  Command="{Binding SaveCommand}"
+                  AutomationProperties.Name="Guardar" ToolTip="Guardar los cambios (Ctrl+S) · deja una copia .bak">
+            <StackPanel Orientation="Horizontal">
+              <ui:SymbolIcon Symbol="Save24" FontSize="18" />
+              <TextBlock Margin="7,0,0,0" VerticalAlignment="Center" Text="Guardar" />
+            </StackPanel>
+          </Button>
 
-        <Style x:Key="RibbonLabel" TargetType="TextBlock">
-          <Setter Property="Margin" Value="0,4,0,0" />
-          <Setter Property="HorizontalAlignment" Value="Center" />
-          <Setter Property="FontSize" Value="10" />
-          <Setter Property="Opacity" Value="0.6" />
-        </Style>
+          <Button Style="{StaticResource ActionButton}"
+                  Command="{Binding RequestPrintCommand}"
+                  AutomationProperties.Name="Imprimir" ToolTip="Imprimir (Ctrl+P)">
+            <StackPanel Orientation="Horizontal">
+              <ui:SymbolIcon Symbol="Print24" FontSize="18" />
+              <TextBlock Margin="7,0,0,0" VerticalAlignment="Center" Text="Imprimir" />
+            </StackPanel>
+          </Button>
 
-        <Style x:Key="RibbonButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-          <Setter Property="Margin" Value="0,0,4,0" />
-          <Setter Property="Padding" Value="10,6" />
-        </Style>
+          <Border Width="1"
+                  Height="22"
+                  Margin="8,0"
+                  Background="{DynamicResource CardStrokeColorDefaultBrush}" />
 
-        <Style x:Key="RibbonToggle" TargetType="ToggleButton" BasedOn="{StaticResource {x:Type ToggleButton}}">
-          <Setter Property="Margin" Value="0,0,4,0" />
-          <Setter Property="Padding" Value="10,6" />
-        </Style>
-      </Border.Resources>
+          <Button x:Name="ToolsButton"
+                  Style="{StaticResource ActionButton}"
+                  Click="OnToolsClick"
+                  AutomationProperties.Name="Herramientas" ToolTip="Todo lo demás: combinar, convertir, reconocer, nube…">
+            <Button.ContextMenu>
+              <ContextMenu>
+                <MenuItem Header="Unir con otros PDF…" Command="{Binding MergeDocumentsCommand}" />
+                <MenuItem Header="Insertar otro PDF aquí…" Command="{Binding InsertPagesCommand}" />
+                <MenuItem Header="Dividir en páginas…" Command="{Binding SplitDocumentCommand}" />
+                <Separator />
+                <MenuItem Header="Comprimir…" Command="{Binding CompressDocumentCommand}" />
+                <MenuItem Header="Imágenes a PDF…" Command="{Binding ImagesToPdfCommand}" />
+                <MenuItem Header="Guardar como…" Command="{Binding SaveAsCommand}" />
+                <Separator />
+                <MenuItem Header="Reconocer texto (OCR)…" Command="{Binding RecognizeTextCommand}" />
+                <MenuItem Header="Rellenar formulario…" Command="{Binding FillFormFieldsCommand}" />
+                <MenuItem Header="Comparar con otra versión…" Command="{Binding CompareWithCommand}" />
+                <Separator />
+                <MenuItem Header="Guardar página como PNG…" Command="{Binding ExportPageToPngCommand}" />
+                <MenuItem Header="Guardar texto de la página…" Command="{Binding ExportPageTextCommand}" />
+                <MenuItem Header="Copiar texto seleccionado" Command="{Binding CopySelectionCommand}" />
+                <Separator />
+                <MenuItem Header="Girar la página a la izquierda" Command="{Binding RotateLeftCommand}" />
+                <MenuItem Header="Girar la página a la derecha" Command="{Binding RotateRightCommand}" />
+                <MenuItem Header="Eliminar esta página" Command="{Binding DeletePageCommand}" />
+                <Separator />
+                <MenuItem Header="Nube: impresión remota…" Command="{Binding RequestCloudCommand}" />
+                <MenuItem Header="Etiquetas 4×6…" Command="{Binding RequestLabelsCommand}" />
+              </ContextMenu>
+            </Button.ContextMenu>
+            <StackPanel Orientation="Horizontal">
+              <ui:SymbolIcon Symbol="Wrench24" FontSize="18" />
+              <TextBlock Margin="7,0,0,0" VerticalAlignment="Center" Text="Herramientas" />
+              <ui:SymbolIcon Margin="4,0,0,0" Symbol="ChevronDown24" FontSize="12" />
+            </StackPanel>
+          </Button>
+        </StackPanel>
 
-      <StackPanel>
-        <!-- Fila fija: documento, zoom, página y estado -->
-        <DockPanel Margin="12,8,12,0" LastChildFill="True">
-          <StackPanel DockPanel.Dock="Left" Orientation="Horizontal">
-            <TextBlock Margin="0,0,12,0"
-                       VerticalAlignment="Center"
-                       FontSize="18"
-                       FontWeight="SemiBold"
-                       Text="πDF" />
+        <!-- Zoom y búsqueda, a la derecha -->
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+          <Button Style="{StaticResource ActionButton}"
+                  Command="{Binding OpenSearchCommand}"
+                  AutomationProperties.Name="Buscar" ToolTip="Buscar en el documento (Ctrl+F)">
+            <ui:SymbolIcon Symbol="Search24" FontSize="18" />
+          </Button>
 
-            <Button MinWidth="84"
-                    Padding="12,6"
-                    Command="{Binding OpenCommand}"
-                    Content="Abrir…"
-                    ToolTip="Abrir un PDF (Ctrl+O)" />
-            <Button MinWidth="84"
-                    Margin="6,0,0,0"
-                    Padding="12,6"
-                    Command="{Binding SaveCommand}"
-                    Content="Guardar"
-                    ToolTip="Guardar los cambios (Ctrl+S) · crea una copia .bak" />
+          <Border Width="1"
+                  Height="22"
+                  Margin="6,0"
+                  Background="{DynamicResource CardStrokeColorDefaultBrush}" />
 
-            <Border Width="1"
-                    Height="22"
-                    Margin="12,0"
-                    Background="{DynamicResource CardStrokeColorDefaultBrush}" />
-
-            <Button Width="34"
-                    Padding="0,4"
-                    Command="{Binding ZoomOutCommand}"
-                    Content="−"
-                    ToolTip="Reducir zoom (Ctrl + rueda)" />
-            <TextBlock MinWidth="58"
-                       Margin="4,0"
-                       VerticalAlignment="Center"
-                       FontWeight="SemiBold"
-                       Text="{Binding ZoomText}"
-                       TextAlignment="Center" />
-            <Button Width="34"
-                    Padding="0,4"
-                    Command="{Binding ZoomInCommand}"
-                    Content="+"
-                    ToolTip="Ampliar zoom (Ctrl + rueda)" />
-
-            <Border Width="1"
-                    Height="22"
-                    Margin="12,0"
-                    Background="{DynamicResource CardStrokeColorDefaultBrush}" />
-
-            <TextBlock VerticalAlignment="Center" Text="Página" />
-            <TextBox Width="52"
-                     Height="30"
-                     Margin="6,0"
-                     VerticalContentAlignment="Center"
-                     Text="{Binding CurrentPage, UpdateSourceTrigger=LostFocus}"
-                     TextAlignment="Center"
-                     ToolTip="Escribe un número y pulsa Intro">
-              <TextBox.InputBindings>
-                <KeyBinding Key="Enter" Command="{Binding GoToPageCommand}" />
-              </TextBox.InputBindings>
-            </TextBox>
-            <TextBlock VerticalAlignment="Center" Text="{Binding PageIndicator}" />
-          </StackPanel>
-
-          <TextBlock Margin="16,0,0,0"
+          <Button Style="{StaticResource ActionButton}"
+                  Command="{Binding ZoomOutCommand}"
+                  AutomationProperties.Name="Reducir" ToolTip="Reducir (Ctrl + rueda)">
+            <ui:SymbolIcon Symbol="ZoomOut24" FontSize="18" />
+          </Button>
+          <TextBlock MinWidth="52"
+                     Margin="2,0"
                      VerticalAlignment="Center"
-                     Opacity="0.7"
-                     Text="{Binding StatusText}"
-                     TextTrimming="CharacterEllipsis" />
-        </DockPanel>
+                     FontWeight="SemiBold"
+                     Text="{Binding ZoomText}"
+                     TextAlignment="Center" />
+          <Button Style="{StaticResource ActionButton}"
+                  Command="{Binding ZoomInCommand}"
+                  AutomationProperties.Name="Ampliar" ToolTip="Ampliar (Ctrl + rueda)">
+            <ui:SymbolIcon Symbol="ZoomIn24" FontSize="18" />
+          </Button>
+          <Button Style="{StaticResource ActionButton}"
+                  Command="{Binding FitWidthCommand}"
+                  AutomationProperties.Name="Ajustar al ancho" ToolTip="Ajustar el zoom al ancho de la ventana">
+            <ui:SymbolIcon Symbol="ZoomFit24" FontSize="18" />
+          </Button>
+        </StackPanel>
+      </DockPanel>
+    </Border>
 
-        <!-- Pestañas -->
-        <TabControl Margin="10,6,10,0"
-                    Padding="0"
-                    Background="Transparent"
-                    BorderThickness="0"
-                    HorizontalContentAlignment="Stretch">
-          <TabControl.Resources>
-            <Style TargetType="TabItem" BasedOn="{StaticResource RibbonTabItem}" />
-          </TabControl.Resources>
-
-          <TabItem Header="Archivo">
-            <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
-              <WrapPanel Margin="2,8,2,10">
-              <Border Style="{StaticResource RibbonGroup}">
-                <StackPanel>
-                  <StackPanel Orientation="Horizontal">
-                    <Button MinWidth="80" Command="{Binding OpenCommand}" Content="Abrir…" Style="{StaticResource RibbonButton}" ToolTip="Abrir un PDF (Ctrl+O)" />
-                    <Button MinWidth="80" Command="{Binding SaveCommand}" Content="Guardar" Style="{StaticResource RibbonButton}" ToolTip="Guardar los cambios (Ctrl+S)" />
-                    <Button MinWidth="104" Command="{Binding SaveAsCommand}" Content="Guardar como…" Style="{StaticResource RibbonButton}" ToolTip="Guardar con otro nombre" />
-                    <Button MinWidth="84" Command="{Binding RequestPrintCommand}" Content="Imprimir…" Style="{StaticResource RibbonButton}" ToolTip="Imprimir (Ctrl+P)" />
-                  </StackPanel>
-                  <TextBlock Style="{StaticResource RibbonLabel}" Text="Documento" />
-                </StackPanel>
-              </Border>
-
-              <Border Style="{StaticResource RibbonGroup}" BorderThickness="0">
-                <StackPanel>
-                  <StackPanel Orientation="Horizontal">
-                    <Button MinWidth="86" Command="{Binding RequestCloudCommand}" Content="Nube…" Style="{StaticResource RibbonButton}" ToolTip="Impresión remota con Supabase" />
-                    <Button MinWidth="96" Command="{Binding RequestLabelsCommand}" Content="Etiquetas…" Style="{StaticResource RibbonButton}" ToolTip="Detectar y recortar etiquetas 4×6 (Ctrl+L)" />
-                  </StackPanel>
-                  <TextBlock Style="{StaticResource RibbonLabel}" Text="Servicios" />
-                </StackPanel>
-              </Border>
-            </WrapPanel>
-            </ScrollViewer>
-          </TabItem>
-
-          <TabItem Header="Inicio">
-            <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
-              <WrapPanel Margin="2,8,2,10">
-              <Border Style="{StaticResource RibbonGroup}">
-                <StackPanel>
-                  <StackPanel Orientation="Horizontal">
-                    <Button MinWidth="34" Command="{Binding MovePageBackCommand}" Content="◀" Style="{StaticResource RibbonButton}" ToolTip="Mover la página actual hacia atrás" />
-                    <Button MinWidth="34" Command="{Binding MovePageForwardCommand}" Content="▶" Style="{StaticResource RibbonButton}" ToolTip="Mover la página actual hacia delante" />
-                    <Button MinWidth="74" Command="{Binding RotateLeftCommand}" Content="Girar ↺" Style="{StaticResource RibbonButton}" ToolTip="Girar la página a la izquierda" />
-                    <Button MinWidth="74" Command="{Binding RotateRightCommand}" Content="Girar ↻" Style="{StaticResource RibbonButton}" ToolTip="Girar la página a la derecha" />
-                    <Button MinWidth="76" Command="{Binding DeletePageCommand}" Content="Eliminar" Style="{StaticResource RibbonButton}" ToolTip="Eliminar la página actual" />
-                    <Button MinWidth="84" Command="{Binding ExtractPageCommand}" Content="Extraer…" Style="{StaticResource RibbonButton}" ToolTip="Guardar la página actual en otro PDF" />
-                  </StackPanel>
-                  <TextBlock Style="{StaticResource RibbonLabel}" Text="Página" />
-                </StackPanel>
-              </Border>
-
-              <Border Style="{StaticResource RibbonGroup}">
-                <StackPanel>
-                  <StackPanel Orientation="Horizontal">
-                    <Button MinWidth="76" Command="{Binding MergeDocumentsCommand}" Content="Unir…" Style="{StaticResource RibbonButton}" ToolTip="Añadir otros PDF al final del documento" />
-                    <Button MinWidth="90" Command="{Binding InsertPagesCommand}" Content="Insertar…" Style="{StaticResource RibbonButton}" ToolTip="Insertar otro PDF después de la página actual" />
-                    <Button MinWidth="80" Command="{Binding SplitDocumentCommand}" Content="Dividir…" Style="{StaticResource RibbonButton}" ToolTip="Guardar cada página como un PDF suelto" />
-                  </StackPanel>
-                  <TextBlock Style="{StaticResource RibbonLabel}" Text="Combinar" />
-                </StackPanel>
-              </Border>
-
-              <Border Style="{StaticResource RibbonGroup}">
-                <StackPanel>
-                  <StackPanel Orientation="Horizontal">
-                    <Button MinWidth="70" Command="{Binding ExportPageToPngCommand}" Content="PNG…" Style="{StaticResource RibbonButton}" ToolTip="Guardar la página actual como imagen PNG" />
-                    <Button MinWidth="74" Command="{Binding ExportPageTextCommand}" Content="Texto…" Style="{StaticResource RibbonButton}" ToolTip="Guardar el texto de la página actual en un archivo" />
-                    <Button MinWidth="94" Command="{Binding CopySelectionCommand}" Content="Copiar texto" Style="{StaticResource RibbonButton}" ToolTip="Copiar el texto seleccionado (Ctrl+C)" />
-                  </StackPanel>
-                  <TextBlock Style="{StaticResource RibbonLabel}" Text="Exportar" />
-                </StackPanel>
-              </Border>
-            </WrapPanel>
-            </ScrollViewer>
-          </TabItem>
-
-          <TabItem Header="Anotar">
-            <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
-              <WrapPanel Margin="2,8,2,10">
-              <Border Style="{StaticResource RibbonGroup}">
-                <StackPanel>
-                  <StackPanel Orientation="Horizontal">
-                    <ToggleButton MinWidth="86" IsChecked="{Binding IsAnnotationHighlight}" Content="Resaltar" Style="{StaticResource RibbonToggle}" ToolTip="Arrastra sobre el texto para resaltarlo" />
-                    <ToggleButton MinWidth="86" IsChecked="{Binding IsAnnotationUnderline}" Content="Subrayar" Style="{StaticResource RibbonToggle}" ToolTip="Arrastra bajo el texto para subrayarlo" />
-                    <ToggleButton MinWidth="74" IsChecked="{Binding IsAnnotationStrike}" Content="Tachar" Style="{StaticResource RibbonToggle}" ToolTip="Arrastra sobre el texto para tacharlo" />
-                  </StackPanel>
-                  <TextBlock Style="{StaticResource RibbonLabel}" Text="Texto" />
-                </StackPanel>
-              </Border>
-
-              <Border Style="{StaticResource RibbonGroup}">
-                <StackPanel>
-                  <StackPanel Orientation="Horizontal">
-                    <ToggleButton MinWidth="86" IsChecked="{Binding IsAnnotationBox}" Content="Recuadro" Style="{StaticResource RibbonToggle}" ToolTip="Arrastra para dibujar un recuadro" />
-                    <ToggleButton MinWidth="74" IsChecked="{Binding IsAnnotationArrow}" Content="Flecha" Style="{StaticResource RibbonToggle}" ToolTip="Arrastra desde el inicio hasta el final de la flecha" />
-                    <ToggleButton MinWidth="70" IsChecked="{Binding IsAnnotationInk}" Content="Lápiz" Style="{StaticResource RibbonToggle}" ToolTip="Arrastra para dibujar un trazo de tinta" />
-                    <ToggleButton MinWidth="66" IsChecked="{Binding IsAnnotationNote}" Content="Nota" Style="{StaticResource RibbonToggle}" ToolTip="Haz clic para dejar una nota con autor y fecha" />
-                  </StackPanel>
-                  <TextBlock Style="{StaticResource RibbonLabel}" Text="Formas" />
-                </StackPanel>
-              </Border>
-
-              <Border Style="{StaticResource RibbonGroup}" BorderThickness="0">
-                <StackPanel>
-                  <StackPanel Orientation="Horizontal">
-                    <Button MinWidth="80" Command="{Binding StampSignatureCommand}" Content="Firmar" Style="{StaticResource RibbonButton}" ToolTip="Estampa tu firma con el usuario y la fecha en el centro de la página" />
-                  </StackPanel>
-                  <TextBlock Style="{StaticResource RibbonLabel}" Text="Firma" />
-                </StackPanel>
-              </Border>
-            </WrapPanel>
-            </ScrollViewer>
-          </TabItem>
-
-          <TabItem Header="Herramientas">
-            <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
-              <WrapPanel Margin="2,8,2,10">
-              <Border Style="{StaticResource RibbonGroup}">
-                <StackPanel>
-                  <StackPanel Orientation="Horizontal">
-                    <Button MinWidth="70" Command="{Binding RecognizeTextCommand}" Content="OCR…" Style="{StaticResource RibbonButton}" ToolTip="Reconocer el texto de un documento escaneado" />
-                    <Button MinWidth="104" Command="{Binding FillFormFieldsCommand}" Content="Formulario…" Style="{StaticResource RibbonButton}" ToolTip="Rellenar los campos de un formulario PDF" />
-                  </StackPanel>
-                  <TextBlock Style="{StaticResource RibbonLabel}" Text="Reconocer y rellenar" />
-                </StackPanel>
-              </Border>
-
-              <Border Style="{StaticResource RibbonGroup}" BorderThickness="0">
-                <StackPanel>
-                  <StackPanel Orientation="Horizontal">
-                    <Button MinWidth="94" Command="{Binding CompareWithCommand}" Content="Comparar…" Style="{StaticResource RibbonButton}" ToolTip="Comparar el texto con otra versión del documento" />
-                  </StackPanel>
-                  <TextBlock Style="{StaticResource RibbonLabel}" Text="Revisar" />
-                </StackPanel>
-              </Border>
-
-              <Border Style="{StaticResource RibbonGroup}" BorderThickness="0">
-                <StackPanel>
-                  <StackPanel Orientation="Horizontal">
-                    <Button MinWidth="92" Command="{Binding CompressDocumentCommand}" Content="Comprimir…" Style="{StaticResource RibbonButton}" ToolTip="Reducir el peso del PDF (el texto deja de poder seleccionarse)" />
-                    <Button MinWidth="118" Command="{Binding ImagesToPdfCommand}" Content="Imágenes a PDF…" Style="{StaticResource RibbonButton}" ToolTip="Crear un PDF con una página por imagen" />
-                  </StackPanel>
-                  <TextBlock Style="{StaticResource RibbonLabel}" Text="Convertir" />
-                </StackPanel>
-              </Border>
-
-              <Border Style="{StaticResource RibbonGroup}" BorderThickness="0">
-                <StackPanel>
-                  <StackPanel Orientation="Horizontal">
-                    <ToggleButton MinWidth="100" IsChecked="{Binding IsSelectionMode}" Content="Recortar zona" Style="{StaticResource RibbonToggle}" ToolTip="Arrastra sobre la hoja para marcar una zona" />
-                    <CheckBox Margin="8,0,0,0"
-                              VerticalAlignment="Center"
-                              Content="Ajustar a etiqueta"
-                              IsChecked="{Binding SnapCropToLabel}"
-                              ToolTip="Expande la zona hasta la proporción de la etiqueta configurada" />
-                  </StackPanel>
-                  <TextBlock Style="{StaticResource RibbonLabel}" Text="Recorte" />
-                </StackPanel>
-              </Border>
-            </WrapPanel>
-            </ScrollViewer>
-          </TabItem>
-
-          <TabItem Header="Ver">
-            <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
-              <WrapPanel Margin="2,8,2,10">
-              <Border Style="{StaticResource RibbonGroup}">
-                <StackPanel>
-                  <StackPanel Orientation="Horizontal">
-                    <Button MinWidth="96" Command="{Binding ToggleThumbnailsCommand}" Content="Miniaturas" Style="{StaticResource RibbonButton}" ToolTip="Mostrar u ocultar el panel de miniaturas" />
-                    <Button MinWidth="80" Command="{Binding OpenSearchCommand}" Content="Buscar" Style="{StaticResource RibbonButton}" ToolTip="Buscar texto en el documento (Ctrl+F)" />
-                  </StackPanel>
-                  <TextBlock Style="{StaticResource RibbonLabel}" Text="Paneles" />
-                </StackPanel>
-              </Border>
-
-              <Border Style="{StaticResource RibbonGroup}" BorderThickness="0">
-                <StackPanel>
-                  <StackPanel Orientation="Horizontal">
-                    <Button MinWidth="88" Command="{Binding FitWidthCommand}" Content="Ajustar ancho" Style="{StaticResource RibbonButton}" ToolTip="Ajustar el zoom al ancho de la ventana" />
-                    <Button MinWidth="70" Command="{Binding ResetZoomCommand}" Content="100 %" Style="{StaticResource RibbonButton}" ToolTip="Volver al tamaño real (Ctrl+0)" />
-                    <Button MinWidth="70" Command="{Binding ZoomInCommand}" Content="Ampliar" Style="{StaticResource RibbonButton}" ToolTip="Ampliar (Ctrl +)" />
-                    <Button MinWidth="66" Command="{Binding ZoomOutCommand}" Content="Reducir" Style="{StaticResource RibbonButton}" ToolTip="Reducir (Ctrl −)" />
-                  </StackPanel>
-                  <TextBlock Style="{StaticResource RibbonLabel}" Text="Zoom" />
-                </StackPanel>
-              </Border>
-            </WrapPanel>
-            </ScrollViewer>
-          </TabItem>
-        </TabControl>
-
-        <!-- Buscador: aparece solo al pulsar Buscar -->
-        <Border Margin="12,8,12,8"
-                Padding="10,6"
-                Background="{DynamicResource ApplicationBackgroundBrush}"
-                BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
-                BorderThickness="1"
-                CornerRadius="8"
-                Visibility="{Binding IsSearchOpen, Converter={StaticResource BoolToVisibility}}">
-          <StackPanel Orientation="Horizontal">
-            <TextBlock Margin="0,0,8,0"
-                       VerticalAlignment="Center"
-                       Opacity="0.7"
-                       Text="Buscar:" />
-            <TextBox x:Name="SearchBox"
-                     Width="240"
-                     Height="30"
-                     VerticalContentAlignment="Center"
-                     Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}">
-              <TextBox.InputBindings>
-                <KeyBinding Key="Enter" Command="{Binding SearchNextCommand}" />
-                <KeyBinding Key="Enter" Command="{Binding SearchPreviousCommand}" Modifiers="Shift" />
-              </TextBox.InputBindings>
-            </TextBox>
-            <Button Margin="6,0,0,0"
-                    Padding="12,4"
-                    Command="{Binding SearchNextCommand}"
-                    Content="Siguiente"
-                    ToolTip="F3 o Intro" />
-            <Button Margin="6,0,0,0"
-                    Padding="12,4"
-                    Command="{Binding SearchPreviousCommand}"
-                    Content="Anterior"
-                    ToolTip="Mayús+F3" />
-            <TextBlock Margin="12,0,0,0"
-                       MinWidth="90"
-                       VerticalAlignment="Center"
-                       FontWeight="SemiBold"
-                       Text="{Binding SearchStatus}" />
-            <Button Margin="10,0,0,0"
-                    Width="28"
-                    Padding="0,2"
-                    Command="{Binding CloseSearchCommand}"
-                    Content="✕"
-                    ToolTip="Cerrar la búsqueda (Esc)" />
-          </StackPanel>
-        </Border>
+    <!-- Buscador -->
+    <Border Grid.Row="2"
+            Margin="10,8,10,0"
+            Padding="10,6"
+            Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
+            BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+            BorderThickness="1"
+            CornerRadius="8"
+            Visibility="{Binding IsSearchOpen, Converter={StaticResource BoolToVisibility}}">
+      <StackPanel Orientation="Horizontal">
+        <ui:SymbolIcon Symbol="Search24" FontSize="16" VerticalAlignment="Center" />
+        <TextBox x:Name="SearchBox" Style="{StaticResource CompactText}"
+                 Width="260"
+                 Height="30"
+                 Margin="8,0,0,0"
+                 VerticalContentAlignment="Center"
+                 Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}">
+          <TextBox.InputBindings>
+            <KeyBinding Key="Enter" Command="{Binding SearchNextCommand}" />
+            <KeyBinding Key="Enter" Command="{Binding SearchPreviousCommand}" Modifiers="Shift" />
+          </TextBox.InputBindings>
+        </TextBox>
+        <Button Margin="6,0,0,0"
+                Padding="12,4"
+                Command="{Binding SearchNextCommand}"
+                Content="Siguiente"
+                ToolTip="F3 o Intro" />
+        <Button Margin="6,0,0,0"
+                Padding="12,4"
+                Command="{Binding SearchPreviousCommand}"
+                Content="Anterior"
+                ToolTip="Mayús+F3" />
+        <TextBlock Margin="12,0,0,0"
+                   MinWidth="90"
+                   VerticalAlignment="Center"
+                   FontWeight="SemiBold"
+                   Text="{Binding SearchStatus}" />
+        <Button Width="30"
+                Height="30"
+                Margin="8,0,0,0"
+                Padding="0"
+                Command="{Binding CloseSearchCommand}"
+                ToolTip="Cerrar la búsqueda (Esc)">
+          <ui:SymbolIcon Symbol="Dismiss24" FontSize="14" />
+        </Button>
       </StackPanel>
     </Border>
 
-    <!-- Área del documento -->
-    <Grid Grid.Row="1" Background="{DynamicResource ApplicationBackgroundBrush}">
+    <!-- Contenido: herramientas | miniaturas | documento -->
+    <Grid Grid.Row="3">
       <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="Auto" />
         <ColumnDefinition Width="Auto" />
         <ColumnDefinition Width="*" />
       </Grid.ColumnDefinitions>
 
-      <!-- Panel de miniaturas -->
+      <!-- Columna de herramientas -->
       <Border Grid.Column="0"
-              Width="138"
+              Padding="4,8"
+              Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
+              BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+              BorderThickness="0,0,1,0">
+        <StackPanel>
+          <ToggleButton Style="{StaticResource ToolToggle}"
+                        IsChecked="{Binding IsSelectionMode}"
+                        AutomationProperties.Name="Recortar zona" ToolTip="Recortar una zona de la hoja">
+            <ui:SymbolIcon Symbol="Crop24" FontSize="20" />
+          </ToggleButton>
+
+          <Border Height="1"
+                  Width="24"
+                  Margin="0,8"
+                  Background="{DynamicResource CardStrokeColorDefaultBrush}" />
+
+          <ToggleButton Style="{StaticResource ToolToggle}"
+                        IsChecked="{Binding IsAnnotationHighlight}"
+                        AutomationProperties.Name="Resaltar" ToolTip="Resaltar texto">
+            <ui:SymbolIcon Symbol="Highlight24" FontSize="20" />
+          </ToggleButton>
+          <ToggleButton Style="{StaticResource ToolToggle}"
+                        IsChecked="{Binding IsAnnotationUnderline}"
+                        AutomationProperties.Name="Subrayar" ToolTip="Subrayar texto">
+            <ui:SymbolIcon Symbol="TextUnderline24" FontSize="20" />
+          </ToggleButton>
+          <ToggleButton Style="{StaticResource ToolToggle}"
+                        IsChecked="{Binding IsAnnotationStrike}"
+                        AutomationProperties.Name="Tachar" ToolTip="Tachar texto">
+            <ui:SymbolIcon Symbol="TextStrikethrough24" FontSize="20" />
+          </ToggleButton>
+          <ToggleButton Style="{StaticResource ToolToggle}"
+                        IsChecked="{Binding IsAnnotationBox}"
+                        AutomationProperties.Name="Recuadro" ToolTip="Dibujar un recuadro">
+            <ui:SymbolIcon Symbol="Square24" FontSize="20" />
+          </ToggleButton>
+          <ToggleButton Style="{StaticResource ToolToggle}"
+                        IsChecked="{Binding IsAnnotationNote}"
+                        AutomationProperties.Name="Nota" ToolTip="Dejar una nota con autor y fecha">
+            <ui:SymbolIcon Symbol="Note24" FontSize="20" />
+          </ToggleButton>
+          <ToggleButton Style="{StaticResource ToolToggle}"
+                        IsChecked="{Binding IsAnnotationArrow}"
+                        AutomationProperties.Name="Flecha" ToolTip="Dibujar una flecha">
+            <ui:SymbolIcon Symbol="ArrowUpRight24" FontSize="20" />
+          </ToggleButton>
+          <ToggleButton Style="{StaticResource ToolToggle}"
+                        IsChecked="{Binding IsAnnotationInk}"
+                        AutomationProperties.Name="Lápiz" ToolTip="Dibujar a mano alzada">
+            <ui:SymbolIcon Symbol="Pen24" FontSize="20" />
+          </ToggleButton>
+
+          <Button Style="{StaticResource ToolButton}"
+                  Command="{Binding StampSignatureCommand}"
+                  AutomationProperties.Name="Firmar" ToolTip="Estampar la firma con usuario y fecha">
+            <ui:SymbolIcon Symbol="Signature24" FontSize="20" />
+          </Button>
+
+          <Border Height="1"
+                  Width="24"
+                  Margin="0,8"
+                  Background="{DynamicResource CardStrokeColorDefaultBrush}" />
+
+          <Button Style="{StaticResource ToolButton}"
+                  Command="{Binding ToggleThumbnailsCommand}"
+                  AutomationProperties.Name="Miniaturas" ToolTip="Mostrar u ocultar las miniaturas">
+            <ui:SymbolIcon Symbol="Grid24" FontSize="20" />
+          </Button>
+        </StackPanel>
+      </Border>
+
+      <!-- Miniaturas -->
+      <Border Grid.Column="1"
+              Width="132"
               Padding="6"
               Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
               BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
@@ -454,103 +411,142 @@
         </ListBox>
       </Border>
 
-      <ScrollViewer x:Name="Viewport"
-                    Grid.Column="1"
-                    Padding="0,16,0,16"
-                    CanContentScroll="True"
-                    HorizontalScrollBarVisibility="Auto"
-                    ScrollChanged="OnScrollChanged"
-                    VerticalScrollBarVisibility="Auto">
-        <ItemsControl ItemsSource="{Binding Pages}"
-                      VirtualizingPanel.IsVirtualizing="True"
-                      VirtualizingPanel.ScrollUnit="Pixel"
-                      VirtualizingPanel.VirtualizationMode="Recycling">
-          <ItemsControl.ItemsPanel>
-            <ItemsPanelTemplate>
-              <VirtualizingStackPanel />
-            </ItemsPanelTemplate>
-          </ItemsControl.ItemsPanel>
-          <ItemsControl.ItemTemplate>
-            <DataTemplate>
-              <controls:PdfPagePresenter Margin="0,0,0,16"
-                                         HorizontalAlignment="Center"
-                                         AnnotationRequested="OnPageAnnotationRequested"
-                                         AnnotationTool="{Binding DataContext.AnnotationTool, RelativeSource={RelativeSource AncestorType={x:Type Window}}}"
-                                         IsSelectionEnabled="{Binding DataContext.IsSelectionMode, RelativeSource={RelativeSource AncestorType={x:Type Window}}}"
-                                         InkRequested="OnPageInkRequested"
-                                         PageIndex="{Binding Index}"
-                                         SearchHighlights="{Binding DataContext.SearchHighlights, RelativeSource={RelativeSource AncestorType={x:Type Window}}}"
-                                         SelectionCompleted="OnPageSelectionCompleted"
-                                         Session="{Binding Session}"
-                                         TextSelection="{Binding DataContext.TextSelection, RelativeSource={RelativeSource AncestorType={x:Type Window}}}"
-                                         TextSelectionChanged="OnPageTextSelectionChanged"
-                                         Zoom="{Binding DataContext.Zoom, RelativeSource={RelativeSource AncestorType={x:Type Window}}}" />
-            </DataTemplate>
-          </ItemsControl.ItemTemplate>
-        </ItemsControl>
-      </ScrollViewer>
+      <!-- Documento -->
+      <Grid Grid.Column="2" Background="{DynamicResource ApplicationBackgroundBrush}">
+        <ScrollViewer x:Name="Viewport"
+                      Padding="0,16"
+                      CanContentScroll="True"
+                      HorizontalScrollBarVisibility="Auto"
+                      ScrollChanged="OnScrollChanged"
+                      VerticalScrollBarVisibility="Auto">
+          <ItemsControl ItemsSource="{Binding Pages}"
+                        VirtualizingPanel.IsVirtualizing="True"
+                        VirtualizingPanel.ScrollUnit="Pixel"
+                        VirtualizingPanel.VirtualizationMode="Recycling">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <VirtualizingStackPanel />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <controls:PdfPagePresenter Margin="0,0,0,16"
+                                           HorizontalAlignment="Center"
+                                           AnnotationRequested="OnPageAnnotationRequested"
+                                           AnnotationTool="{Binding DataContext.AnnotationTool, RelativeSource={RelativeSource AncestorType={x:Type Window}}}"
+                                           InkRequested="OnPageInkRequested"
+                                           IsSelectionEnabled="{Binding DataContext.IsSelectionMode, RelativeSource={RelativeSource AncestorType={x:Type Window}}}"
+                                           PageIndex="{Binding Index}"
+                                           SearchHighlights="{Binding DataContext.SearchHighlights, RelativeSource={RelativeSource AncestorType={x:Type Window}}}"
+                                           SelectionCompleted="OnPageSelectionCompleted"
+                                           Session="{Binding Session}"
+                                           TextSelection="{Binding DataContext.TextSelection, RelativeSource={RelativeSource AncestorType={x:Type Window}}}"
+                                           TextSelectionChanged="OnPageTextSelectionChanged"
+                                           Zoom="{Binding DataContext.Zoom, RelativeSource={RelativeSource AncestorType={x:Type Window}}}" />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </ScrollViewer>
 
-      <StackPanel HorizontalAlignment="Center"
-                  Grid.Column="1"
-                  VerticalAlignment="Center"
-                  IsHitTestVisible="False"
-                  Visibility="{Binding Session, Converter={StaticResource NullToVisibility}}">
-        <TextBlock HorizontalAlignment="Center"
-                   FontSize="34"
-                   FontWeight="Light"
-                   Text="πDF" />
-        <TextBlock Margin="0,8,0,0"
-                   HorizontalAlignment="Center"
-                   FontSize="14"
-                   Opacity="0.65"
-                   Text="Arrastra un PDF aquí o pulsa Abrir" />
-      </StackPanel>
-
-      <!-- Acciones de la zona recortada: arriba para que siempre quede visible -->
-      <Border Grid.Column="1"
-              Margin="16,10,16,0"
-              Padding="12"
-              HorizontalAlignment="Center"
-              VerticalAlignment="Top"
-              Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
-              BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
-              BorderThickness="1"
-              CornerRadius="8"
-              Visibility="{Binding HasPendingCrop, Converter={StaticResource BoolToVisibility}}">
-        <StackPanel Orientation="Horizontal">
-          <TextBlock Margin="0,0,14,0"
-                     VerticalAlignment="Center"
-                     FontWeight="SemiBold"
-                     Text="{Binding PendingCropText}"
-                     TextTrimming="CharacterEllipsis" />
-          <Button Padding="12,6"
-                  Command="{Binding PrintCropCommand}"
-                  Content="Imprimir etiqueta" />
-          <Button Margin="6,0,0,0"
-                  Padding="12,6"
-                  Command="{Binding SaveCropCommand}"
-                  Content="Guardar PDF…" />
-          <Button Margin="6,0,0,0"
-                  Padding="12,6"
-                  Command="{Binding CopyCropCommand}"
-                  Content="Copiar" />
-          <Button Margin="10,0,0,0"
-                  Padding="10,4"
-                  Command="{Binding ClearCropCommand}"
-                  Content="Quitar" />
+        <!-- Estado vacío -->
+        <StackPanel HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    IsHitTestVisible="False"
+                    Visibility="{Binding Session, Converter={StaticResource NullToVisibility}}">
+          <TextBlock HorizontalAlignment="Center"
+                     FontSize="44"
+                     FontWeight="Light"
+                     Text="πDF" />
+          <TextBlock Margin="0,10,0,0"
+                     HorizontalAlignment="Center"
+                     FontSize="14"
+                     Opacity="0.65"
+                     Text="Arrastra un PDF aquí o pulsa Abrir" />
         </StackPanel>
-      </Border>
+
+        <!-- Acciones de la zona recortada -->
+        <Border Margin="16,10,16,0"
+                Padding="12"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Top"
+                Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
+                BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+                BorderThickness="1"
+                CornerRadius="8"
+                Visibility="{Binding HasPendingCrop, Converter={StaticResource BoolToVisibility}}">
+          <StackPanel Orientation="Horizontal">
+            <TextBlock Margin="0,0,14,0"
+                       VerticalAlignment="Center"
+                       FontWeight="SemiBold"
+                       Text="{Binding PendingCropText}"
+                       TextTrimming="CharacterEllipsis" />
+            <Button Padding="12,6"
+                    Command="{Binding PrintCropCommand}"
+                    Content="Imprimir etiqueta" />
+            <Button Margin="6,0,0,0"
+                    Padding="12,6"
+                    Command="{Binding SaveCropCommand}"
+                    Content="Guardar PDF…" />
+            <Button Margin="6,0,0,0"
+                    Padding="12,6"
+                    Command="{Binding CopyCropCommand}"
+                    Content="Copiar" />
+            <Button Margin="10,0,0,0"
+                    Padding="10,4"
+                    Command="{Binding ClearCropCommand}"
+                    Content="Quitar" />
+          </StackPanel>
+        </Border>
+      </Grid>
     </Grid>
 
     <!-- Barra de estado -->
-    <Border Grid.Row="2"
+    <Border Grid.Row="4"
             Padding="12,6"
             Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
             BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
             BorderThickness="0,1,0,0">
-      <TextBlock Opacity="0.75"
-                 Text="πDF · GPL-3.0 · motor PDFium"
-                 TextTrimming="CharacterEllipsis" />
+      <DockPanel LastChildFill="True">
+        <StackPanel DockPanel.Dock="Left" Orientation="Horizontal">
+          <Button Style="{StaticResource ActionButton}"
+                  Padding="6,4"
+                  Command="{Binding PreviousPageCommand}"
+                  AutomationProperties.Name="Página anterior" ToolTip="Página anterior (Ctrl+RePág)">
+            <ui:SymbolIcon Symbol="ChevronLeft24" FontSize="14" />
+          </Button>
+
+          <TextBlock Margin="4,0"
+                     VerticalAlignment="Center"
+                     Text="Página" />
+          <TextBox Width="48" Style="{StaticResource CompactText}"
+                   Height="26"
+                   Margin="4,0"
+                   VerticalContentAlignment="Center"
+                   Text="{Binding CurrentPage, UpdateSourceTrigger=LostFocus}"
+                   TextAlignment="Center"
+                   ToolTip="Escribe un número y pulsa Intro">
+            <TextBox.InputBindings>
+              <KeyBinding Key="Enter" Command="{Binding GoToPageCommand}" />
+            </TextBox.InputBindings>
+          </TextBox>
+          <TextBlock Margin="2,0,0,0"
+                     VerticalAlignment="Center"
+                     Text="{Binding PageIndicator}" />
+
+          <Button Style="{StaticResource ActionButton}"
+                  Margin="6,0,0,0"
+                  Padding="6,4"
+                  Command="{Binding NextPageCommand}"
+                  AutomationProperties.Name="Página siguiente" ToolTip="Página siguiente (Ctrl+AvPág)">
+            <ui:SymbolIcon Symbol="ChevronRight24" FontSize="14" />
+          </Button>
+        </StackPanel>
+
+        <TextBlock Margin="16,0"
+                   HorizontalAlignment="Right"
+                   Style="{StaticResource StatusText}"
+                   Text="{Binding StatusText}" />
+      </DockPanel>
     </Border>
   </Grid>
-</Window>
+</ui:FluentWindow>

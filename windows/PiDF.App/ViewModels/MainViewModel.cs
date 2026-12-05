@@ -354,6 +354,27 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private void ToggleThumbnails() => IsThumbnailsVisible = !IsThumbnailsVisible;
 
+    /// <summary>Página anterior, sin salirse del documento.</summary>
+    [RelayCommand]
+    private void PreviousPage()
+    {
+        if (CurrentPage > 1)
+        {
+            CurrentPage--;
+        }
+    }
+
+    /// <summary>Página siguiente, sin salirse del documento.</summary>
+    [RelayCommand]
+    private void NextPage()
+    {
+        var total = Session?.PageCount ?? 0;
+        if (total > 0 && CurrentPage < total)
+        {
+            CurrentPage++;
+        }
+    }
+
     public void SetCurrentPageFromScroll(int index)
     {
         if (Session is null || index < 0 || index >= Session.PageCount)
