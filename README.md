@@ -8,13 +8,13 @@
 
 ## En qué punto está
 
-El desarrollo va por **E9 de E10**. Hoy hay **50 de 66 funciones hechas en Windows** y **21 en Android**; el detalle función a función está en el [catálogo por plataforma](docs/funciones.md).
+El desarrollo va por **E9 de E10**. Hoy hay **51 de 66 funciones hechas en Windows** y **21 en Android**; el detalle función a función está en el [catálogo por plataforma](docs/funciones.md).
 
 | | Windows | Android |
 |---|---|---|
-| Hechas | **50** | **21** |
+| Hechas | **51** | **21** |
 | En curso | 3 | 3 |
-| Pendientes | 13 | 32 (10 no aplican) |
+| Pendientes | 12 | 32 (10 no aplican) |
 | Pruebas automáticas | **124**, en verde en cada push | — |
 
 ### Hoja de ruta por módulos
@@ -36,7 +36,7 @@ El desarrollo va por **E9 de E10**. Hoy hay **50 de 66 funciones hechas en Windo
 | Comparar (1) | 1 ✅ | 1 ➖ |
 | Convertir (3) | 3 ✅ | 2 ✅ · 1 ⬜ |
 | Etiquetas 4×6 (8) | 8 ✅ | 5 ✅ · 1 ⬜ · 2 ➖ |
-| Nube e impresión remota (13) | 10 ✅ · 1 🚧 · 2 ⬜ | 5 ✅ · 3 ⬜ · 5 ➖ |
+| Nube e impresión remota (13) | 11 ✅ · 1 🚧 · 1 ⬜ | 5 ✅ · 3 ⬜ · 5 ➖ |
 
 El detalle función a función, con la columna de iOS para cuando toque, está en el
 [catálogo completo](docs/funciones.md).

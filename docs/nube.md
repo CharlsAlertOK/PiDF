@@ -262,7 +262,7 @@ cola, impresión, reintentos, historial, borrado y aislamiento entre cuentas.
 | Arrancar con `--tray` | Proceso vivo y **cero ventanas visibles**; el servidor arranca solo |
 | Token caducado a media petición | Se renueva y la petición se repite una vez (probado con el cliente HTTP falso) |
 | Token de refresco rechazado | La sesión se cierra con el mensaje «vuelve a iniciar sesión», sin bucle infinito |
-| Cambios de estado del trabajo | Quedan en `job_events`: encolado, printing, printed |
+| Cambios de estado del trabajo | Quedan en `job_events`: encolado, printing, printed. Se ven en **Historial** dentro de la ventana de la nube. |
 
 Además, en la app de Windows (por automatización de interfaz): entrar, publicar las
 impresoras reales del equipo (detecta la CX418 como «Etiquetas · 4×6»), ver el historial

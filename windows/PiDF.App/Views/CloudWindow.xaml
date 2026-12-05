@@ -245,6 +245,12 @@
               </StackPanel>
               <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                 <Button Padding="10,4"
+                        Command="{Binding DataContext.ShowJobHistoryCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                        CommandParameter="{Binding}"
+                        Content="Historial"
+                        ToolTip="Ver cada cambio de estado del trabajo" />
+                <Button Margin="6,0,0,0"
+                        Padding="10,4"
                         Command="{Binding DataContext.DownloadCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                         CommandParameter="{Binding}"
                         Content="Descargar"

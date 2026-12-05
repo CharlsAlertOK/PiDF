@@ -210,7 +210,7 @@ ser idénticos en todas las plataformas.
 | Servidor en segundo plano con bandeja | `PiDF.App` | En curso (Fase 1) | — | — |
 | Historial de 30 días: ver, descargar, borrar | `CloudPrintService` | Hecho | Hecho | Planificado |
 | Compartir impresoras con otras personas | `printer_shares` | Planificado (Fase 2) | Planificado | Planificado |
-| Auditoría de cada cambio de estado | `job_events` | Planificado (Fase 1) | — | — |
+| Auditoría de cada cambio de estado | `job_events` | **Hecho** (la base de datos la registra y la ventana la muestra) | — | — |
 
 ### Contrato para cualquier cliente nuevo
 

@@ -703,9 +703,37 @@ public sealed partial class CloudViewModel : ObservableObject, IDisposable
         }
     }
 
+    /// <summary>Muestra la traza de estados del trabajo, que la guarda la base de datos.</summary>
     [RelayCommand]
-    private async Task DeleteAsync(CloudJobItem? item)
+    private async Task ShowJobHistoryAsync(CloudJobItem? item)
     {
+        if (item is null || _service is null)
+        {
+            return;
+        }
+
+        try
+        {
+            var events = await _service.GetJobEventsAsync(item.Job.Id, CancellationToken.None);
+
+            var window = new PiDF.App.Views.JobHistoryWindow(
+                item.Title,
+                $"{item.Job.FileName} · enviado el {item.Job.CreatedAt.ToLocalTime():g}",
+                events)
+            {
+                Owner = Application.Current?.MainWindow,
+            };
+
+            window.ShowDialog();
+        }
+        catch (CloudException exception)
+        {
+            Status = $"No se pudo leer el historial: {exception.Message}";
+        }
+    }
+
+    [RelayCommand]
+    private async Task DeleteAsync(CloudJobItem? item)    {
         if (item is null || _service is null)
         {
             return;

@@ -66,9 +66,18 @@ public sealed record CloudLicense(string Plan, string Status, DateTimeOffset? Va
     }
 }
 
+/// <summary>Un cambio de estado de un trabajo de impresión, tal y como lo guarda la auditoría.</summary>
+/// <param name="Status">Estado al que pasó (<c>pending</c>, <c>claimed</c>, <c>printed</c>…).</param>
+/// <param name="Detail">Texto explicativo generado por la base de datos.</param>
+/// <param name="Actor">Quién lo cambió, si se sabe.</param>
+public sealed record CloudJobEvent(
+    DateTimeOffset CreatedAt,
+    string Status,
+    string? Detail,
+    string? Actor);
+
 /// <summary>Opciones de un envío a imprimir.</summary>
-public sealed class SendToPrinterOptions
-{
+public sealed class SendToPrinterOptions{
     public int Copies { get; init; } = 1;
 
     /// <summary>Tamaño de papel exacto, por ejemplo <c>4x6</c>. Vacío: el de la página.</summary>
@@ -303,6 +312,45 @@ public sealed class CloudPrintService
         }
 
         return jobs;
+    }
+
+    /// <summary>
+    /// Traza de un trabajo: cada cambio de estado que registró el disparador de la base de
+    /// datos, del más antiguo al más reciente. Sirve para saber qué pasó sin abrir Supabase.
+    /// </summary>
+    public async Task<IReadOnlyList<CloudJobEvent>> GetJobEventsAsync(Guid jobId, CancellationToken cancellationToken)
+    {
+        var query = string.Create(
+            CultureInfo.InvariantCulture,
+            $"select=created_at,status,detail,actor&job_id=eq.{jobId}&order=created_at.asc&limit=100");
+
+        var rows = await _client.SelectAsync("job_events", query, cancellationToken).ConfigureAwait(false);
+        if (rows.ValueKind != JsonValueKind.Array)
+        {
+            return [];
+        }
+
+        var events = new List<CloudJobEvent>(rows.GetArrayLength());
+        foreach (var row in rows.EnumerateArray())
+        {
+            static string? Text(JsonElement element, string name)
+                => element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String
+                    ? value.GetString()
+                    : null;
+
+            var created = Text(row, "created_at") is { Length: > 0 } text
+                && DateTimeOffset.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal, out var date)
+                    ? date
+                    : DateTimeOffset.UtcNow;
+
+            events.Add(new CloudJobEvent(
+                created,
+                Text(row, "status") ?? string.Empty,
+                Text(row, "detail"),
+                Text(row, "actor")));
+        }
+
+        return events;
     }
 
     /// <summary>Cancela un trabajo que todavía no se ha impreso.</summary>
