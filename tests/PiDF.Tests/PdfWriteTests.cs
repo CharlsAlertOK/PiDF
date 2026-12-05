@@ -151,6 +151,19 @@ public sealed class PdfWriteTests
     }
 
     [Fact]
+    public void RewritingKeepsTheContentAndIsAValidPdf()
+    {
+        var original = MinimalPdfFactory.TextDocument("Contrato de servicios");
+
+        var limpio = PdfOptimizer.Rewrite(original, out var ahorro);
+
+        using var documento = PdfiumDocument.Load(limpio);
+        Assert.Equal(1, documento.PageCount);
+        Assert.Contains("Contrato", documento.GetTextLayout(0).Text, StringComparison.Ordinal);
+        Assert.Equal(original.Length - limpio.Length, ahorro);
+    }
+
+    [Fact]
     public void CreatingFieldsKeepsTheOriginalContent()
     {
         var original = MinimalPdfFactory.TextDocument("Contrato de servicios");

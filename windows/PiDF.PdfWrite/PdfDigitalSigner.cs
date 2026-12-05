@@ -23,6 +23,12 @@ public sealed record PdfSignatureDetails
 
     /// <summary>Contacto del firmante.</summary>
     public string? ContactInfo { get; init; }
+
+    /// <summary>
+    /// Servidor de sello de tiempo RFC 3161. Con él, la firma sigue valiendo aunque el
+    /// certificado caduque mañana: queda probado cuándo se firmó.
+    /// </summary>
+    public string? TimestampUrl { get; init; }
 }
 
 /// <summary>
@@ -121,7 +127,7 @@ public static class PdfDigitalSigner
                 DateTimeOffset.Now),
         };
 
-        var firmante = new PdfSharpDefaultSigner(certificate, PdfMessageDigestType.SHA256);
+        var firmante = new PdfSharpDefaultSigner(certificate, PdfMessageDigestType.SHA256, LeerSello(details?.TimestampUrl));
         DigitalSignatureHandler.ForDocument(documento, firmante, opciones);
 
         using var salida = new MemoryStream();
@@ -130,6 +136,20 @@ public static class PdfDigitalSigner
     }
 
     private static bool _fuentesListas;
+
+    /// <summary>Acepta la URL del servidor de sello de tiempo, o nada si no se pidió.</summary>
+    private static Uri? LeerSello(string? url)
+    {
+        if (string.IsNullOrWhiteSpace(url))
+        {
+            return null;
+        }
+
+        return Uri.TryCreate(url.Trim(), UriKind.Absolute, out var uri) &&
+               (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps)
+            ? uri
+            : null;
+    }
 
     /// <summary>PDFsharp necesita saber de dónde saca las fuentes para dibujar la apariencia.</summary>
     private static void UseSystemFonts()

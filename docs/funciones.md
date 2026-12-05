@@ -1,4 +1,4 @@
-﻿# Catálogo de funciones de πDF
+# Catálogo de funciones de πDF
 
 Este documento es **la lista completa de lo que hace πDF**, dónde vive cada cosa y qué
 necesita cada plataforma para hacerlo igual. Sirve para dos cosas:
@@ -62,9 +62,9 @@ interfaz, archivos, notificaciones y el binario de PDFium.
 | Firma dibujada con ratón o dedo | `PiDF.Annotations` | **Hecho** | Planificado | Planificado |
 | Sellos de firma reutilizables | igual | **Hecho** (la firma se recuerda en el equipo) | En curso (sello con usuario y fecha) | Planificado |
 | Firma con certificado PKCS#12 (`.pfx`) | `PiDF.PdfWrite` | **Hecho** (PKCS#7 detached, SHA-256, con apariencia propia) | Planificado | Planificado |
-| Certificado del almacén del sistema | `PiDF.PdfWrite` | Planificado (se elige el archivo `.pfx`) | vía Keystore | vía Keychain |
-| PAdES B-B / B-T con sello de tiempo RFC 3161 | igual | En curso (la librería admite sello de tiempo; falta la interfaz) | Planificado | Planificado |
-| Validación honesta del resultado | igual | Planificado | Planificado | Planificado |
+| Certificado del almacén del sistema | `PiDF.PdfWrite` | **Hecho** (archivo `.pfx` o el almacén de Windows) | vía Keystore | vía Keychain |
+| PAdES B-B / B-T con sello de tiempo RFC 3161 | igual | **Hecho** (B-B siempre; B-T si se indica el servidor de sello) | Planificado | Planificado |
+| Validación honesta del resultado | `PdfSignatureReader` | **Hecho** (dice si cuadra, si se tocó después y si el certificado es de confianza) | Planificado | Planificado |
 
 ### Módulo 4 · Editar texto e imágenes (E4)
 
@@ -164,7 +164,7 @@ interfaz, archivos, notificaciones y el binario de PDFium.
 | Función | Dónde | Windows | Android | iOS |
 |---|---|---|---|---|
 | Recomprimir imágenes | `PiDF.Pdf` | **Hecho** | Planificado | Planificado |
-| Subconjuntos de fuentes y limpieza de objetos | igual | Planificado | Planificado | Planificado |
+| Subconjuntos de fuentes y limpieza de objetos | `PdfOptimizer` | En curso (limpieza de objetos hecha; falta reducir las fuentes) | Planificado | Planificado |
 
 ### Módulo 11 · Comparar (E9)
 

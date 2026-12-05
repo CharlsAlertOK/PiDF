@@ -1408,8 +1408,46 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         }
     }
 
-    private static byte[] EncodeJpeg(byte[] bgra, int ancho, int alto, int calidad)
+    /// <summary>
+    /// Limpia el archivo sin tocar lo que se ve: reescribe el PDF y se queda solo con lo que se
+    /// usa. El texto sigue siendo seleccionable, al contrario que con «Comprimir».
+    /// </summary>
+    [RelayCommand]
+    private async Task OptimizeDocument()
     {
+        var content = _content;
+        if (content is null)
+        {
+            return;
+        }
+
+        StatusText = "Limpiando el documento…";
+
+        try
+        {
+            var (resultado, ahorro) = await Task.Run(() =>
+            {
+                var limpio = PdfOptimizer.Rewrite(content, out var ahorrados, _password);
+                return (limpio, ahorrados);
+            });
+
+            if (ahorro <= 0)
+            {
+                StatusText = "El documento ya estaba limpio: no hay nada que quitar.";
+                return;
+            }
+
+            await ApplyEditAsync(
+                _ => resultado,
+                $"Documento limpio: {ahorro / 1024.0:0} KB menos. El texto sigue siendo seleccionable.");
+        }
+        catch (Exception exception) when (exception is IOException or InvalidOperationException or PdfiumException)
+        {
+            StatusText = $"No se pudo limpiar el documento: {exception.Message}";
+        }
+    }
+
+    private static byte[] EncodeJpeg(byte[] bgra, int ancho, int alto, int calidad)    {
         var bitmap = System.Windows.Media.Imaging.BitmapSource.Create(
             ancho, alto, 96, 96, System.Windows.Media.PixelFormats.Bgra32, null, bgra, ancho * 4);
         bitmap.Freeze();
@@ -2629,6 +2667,40 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             keepPage: pending.PageIndex + 1);
     }
 
+    /// <summary>Muestra qué firmas lleva el documento y si siguen siendo válidas.</summary>
+    [RelayCommand]
+    private void ValidateSignatures()
+    {
+        var content = _content;
+        if (content is null)
+        {
+            StatusText = "Abre un documento para comprobar sus firmas.";
+            return;
+        }
+
+        IReadOnlyList<PdfSignatureInfo> firmas;
+        try
+        {
+            firmas = PdfSignatureReader.Read(content);
+        }
+        catch (System.Security.Cryptography.CryptographicException)
+        {
+            StatusText = "No se pudieron leer las firmas de este documento.";
+            return;
+        }
+
+        var dialog = new SignatureListDialog(firmas)
+        {
+            Owner = Application.Current?.MainWindow,
+        };
+
+        dialog.ShowDialog();
+
+        StatusText = firmas.Count == 0
+            ? "El documento no lleva firmas digitales."
+            : $"Firmas: {firmas.Count}. {firmas[0].Summary}";
+    }
+
     /// <summary>Mueve la imagen que hay en el punto indicado, en coordenadas de pantalla de la página.</summary>
     public Task MoveImageAsync(int pageIndex, double x, double y, double offsetX, double offsetY)
     {
@@ -2703,6 +2775,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         var nombre = PdfDigitalSigner.GetHolderName(certificate);
         var motivo = dialog.Reason;
         var lugar = dialog.Location;
+        var sello = dialog.TimestampUrl;
 
         using (certificate)
         {
@@ -2720,7 +2793,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                         pending.Rect.Y,
                         pending.Rect.Width,
                         pending.Rect.Height),
-                    new PdfSignatureDetails { Reason = motivo, Location = lugar }),
+                    new PdfSignatureDetails { Reason = motivo, Location = lugar, TimestampUrl = sello }),
                 $"Documento firmado con el certificado de «{nombre}». Cualquier cambio posterior anulará la firma.",
                 keepPage: pending.PageIndex + 1).ConfigureAwait(true);
         }

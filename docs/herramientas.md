@@ -19,8 +19,8 @@ mezclado.
 | **Editar** | Texto, tapar, mover imagen, insertar imagen, marca de agua, numerar, campo, firma, aplanar, rellenar, insertar PDF |
 | **Comentar** | Resaltar, subrayar, tachar, recuadro, nota, flecha, lápiz, firmar, exportar e importar XFDF |
 | **Página** | Recortar zona, girar a izquierda y derecha, subir, bajar, eliminar, extraer, dividir, unir |
-| **Proteger** | Contraseña (AES-256 con permisos), redactar, firmar con certificado |
-| **Convertir** | Comprimir, imágenes a PDF, OCR, guardar como PNG, guardar texto, comparar |
+| **Proteger** | Contraseña (AES-256 con permisos), redactar, firmar con certificado, comprobar firmas |
+| **Convertir** | Comprimir, limpiar, imágenes a PDF, OCR, guardar como PNG, guardar texto, comparar |
 | **Nube** | Impresión remota, etiquetas 4×6 |
 
 ## Editar el contenido
@@ -219,23 +219,40 @@ sello visible en la página, el PDF lleva dentro una firma **PKCS#7 detached con
 con tu certificado.
 
 - **Pestaña Proteger → Certificado**, y arrastra el recuadro donde quieres que aparezca la firma.
-- Pulsa **«Elegir certificado…»**, elige el archivo `.pfx` o `.p12`, escribe su contraseña y la
-  aplicación te enseña de quién es y hasta cuándo vale **antes** de firmar.
+- El certificado puede ser un archivo `.pfx` o `.p12`, o uno **del almacén de Windows**
+  (*Buscar en el almacén de Windows…*): aparecen los que tienen clave privada, con su nombre y su
+  fecha de caducidad.
 - Puedes indicar el motivo («Conformidad», «Recibí conforme»…) y el lugar; se guardan dentro de
   la firma y cualquier lector los muestra.
-- La apariencia que se dibuja en la página es nuestra: «Firmado digitalmente por», el nombre del
-  titular y la fecha. Lo que hace válida la firma va dentro del archivo, no en el dibujo.
+- **Sello de tiempo (opcional)**: si indicas un servidor RFC 3161 (por ejemplo
+  `http://timestamp.digicert.com`), la firma sigue siendo válida aunque el certificado caduque,
+  porque queda probado cuándo se firmó. Es lo que se llama PAdES B‑T.
 
-Sobre los certificados:
+### Comprobar las firmas
 
-- Puedes crear uno propio gratis y sirve para firmar y sellar. Pero para que un lector lo marque
-  como **de confianza** debe venir de una autoridad pública; con uno propio, Adobe dirá «firma
-  creada con un certificado no reconocido», que es lo normal y no significa que el archivo esté mal.
-- Un `.pfx` incluye la clave privada; un `.cer` no, y la aplicación lo rechaza con un aviso claro.
-- Se comprueba la caducidad: si el certificado está vencido, no deja firmar.
+**Pestaña Proteger → Comprobar firmas** dice, sin adornos, qué hay:
+
+| Estado | Qué significa |
+|---|---|
+| **Válida y con certificado de confianza** | Todo cuadra y el certificado es de una autoridad reconocida por Windows |
+| **Válida, con certificado propio** | La firma cuadra, pero el certificado no está en la lista de confianza (es normal con uno autofirmado) |
+| **Válida, pero el documento cambió después de firmar** | Alguien tocó el archivo después: la firma ya no protege nada |
+| **La firma no cuadra** | El archivo no es el que se firmó |
+
+Para cada firma se ven el firmante, la fecha, el motivo, el lugar, quién emitió el certificado,
+hasta cuándo vale y si lleva sello de tiempo.
 
 > La firma cubre **todo el archivo menos su propio hueco**. Si después editas el documento, aunque
 > sea para añadir una anotación, la firma deja de ser válida. Firma al final.
+
+## Limpiar el documento
+
+**Pestaña Convertir → Limpiar** reescribe el PDF y se queda solo con lo que de verdad se usa:
+quita objetos huérfanos, comprime los flujos de contenido y unifica la estructura.
+
+- Sirve para adelgazar archivos que han pasado por muchos programas.
+- **El texto sigue siendo seleccionable** y las imágenes no se tocan: no es lo mismo que
+  **Comprimir**, que convierte cada página en una foto (y por eso pesa menos, pero pierde el texto).
 
 ## Propiedades del documento
 

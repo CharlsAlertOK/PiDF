@@ -31,6 +31,19 @@
               Content="Examinar…" />
     </Grid>
 
+    <Button x:Name="StoreButton"
+            Margin="0,8,0,0"
+            Padding="10,4"
+            HorizontalAlignment="Left"
+            Click="OnFromStore"
+            Content="Buscar en el almacén de Windows…" />
+    <ComboBox x:Name="StoreInput"
+              Height="30"
+              Margin="0,8,0,0"
+              DisplayMemberPath="Label"
+              SelectionChanged="OnStoreSelectionChanged"
+              Visibility="Collapsed" />
+
     <TextBlock Margin="0,12,0,6"
                FontWeight="SemiBold"
                Text="Contraseña del certificado" />
@@ -69,6 +82,19 @@
                FontWeight="SemiBold"
                Text="Lugar (opcional)" />
     <TextBox x:Name="LocationInput" Height="30" VerticalContentAlignment="Center" />
+
+    <TextBlock Margin="0,12,0,6"
+               FontWeight="SemiBold"
+               Text="Sello de tiempo (opcional)" />
+    <TextBox x:Name="TimestampInput"
+             Height="30"
+             VerticalContentAlignment="Center"
+             ToolTip="Dirección de un servidor de sello de tiempo RFC 3161" />
+    <TextBlock Margin="0,4,0,0"
+               FontSize="11"
+               Opacity="0.6"
+               TextWrapping="Wrap"
+               Text="Con un sello de tiempo, la firma sigue siendo válida aunque el certificado caduque: queda probado cuándo se firmó. Por ejemplo: http://timestamp.digicert.com" />
 
     <TextBlock x:Name="WarningText"
                Margin="0,16,0,0"

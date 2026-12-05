@@ -158,6 +158,60 @@ public sealed class PdfDigitalSignerTests
             new PdfSignRectangle(10, 10, 10, 5)));
     }
 
+    [Fact]
+    public void ANewSignatureIsReadBackAsValid()
+    {
+        var original = MinimalPdfFactory.TextDocument("Contrato de servicios");
+
+        var signed = Sign(original, "Conformidad", "Panamá");
+
+        var firma = Assert.Single(PdfSignatureReader.Read(signed));
+
+        Assert.True(firma.IsCryptographicallyValid, firma.Summary);
+        Assert.True(firma.CoversWholeFile);
+        Assert.False(firma.DocumentChangedAfterSigning);
+        Assert.Equal("Carlos Pérez", firma.Holder);
+        Assert.Equal("Conformidad", firma.Reason);
+        Assert.Equal("Panamá", firma.Location);
+        Assert.Contains("Válida", firma.Summary, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void ADocumentChangedAfterSigningIsDetected()
+    {
+        var original = MinimalPdfFactory.TextDocument("Contrato de servicios");
+
+        var signed = Sign(original, "Conformidad", "Panamá");
+
+        // Se toca un byte de la parte cubierta, como haría cualquiera al editarlo.
+        var tocado = (byte[])signed.Clone();
+        tocado[200] = (byte)(tocado[200] == (byte)'x' ? (byte)'y' : (byte)'x');
+
+        var firma = Assert.Single(PdfSignatureReader.Read(tocado));
+
+        Assert.False(firma.IsCryptographicallyValid);
+        Assert.Contains("no cuadra", firma.Summary, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void ADocumentWithNoSignaturesReturnsNothing()
+    {
+        Assert.Empty(PdfSignatureReader.Read(MinimalPdfFactory.BlankPage()));
+    }
+
+    [Fact]
+    public void TheSignatureAppearsInThePaidReportsAsOwnCertificate()
+    {
+        var signed = Sign(MinimalPdfFactory.BlankPage(), "Recibí", null);
+
+        var firma = Assert.Single(PdfSignatureReader.Read(signed));
+
+        // El certificado de prueba es propio: válido pero no de confianza.
+        Assert.False(firma.IsTrusted);
+        Assert.False(firma.HasTimeStamp);
+        Assert.NotNull(firma.CertificateValidUntil);
+    }
+
     // --- Ayudas ----------------------------------------------------------------
 
     /// <summary>El contenido que de verdad firma el archivo: los dos rangos, sin el hueco.</summary>

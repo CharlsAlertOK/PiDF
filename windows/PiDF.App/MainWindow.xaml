@@ -733,6 +733,14 @@
                 <TextBlock Style="{StaticResource RibbonLabel}" Text="Certificado" />
               </StackPanel>
             </ToggleButton>
+            <Button Style="{StaticResource RibbonButton}"
+                    Command="{Binding ValidateSignaturesCommand}"
+                    AutomationProperties.Name="Comprobar firmas" ToolTip="Comprueba si las firmas del documento siguen siendo válidas">
+              <StackPanel>
+                <ui:SymbolIcon Symbol="ShieldCheckmark24" FontSize="22" HorizontalAlignment="Center" />
+                <TextBlock Style="{StaticResource RibbonLabel}" Text="Comprobar firmas" />
+              </StackPanel>
+            </Button>
           </StackPanel>
 
           <!-- Convertir: de PDF a otra cosa y al revés -->
@@ -744,6 +752,14 @@
               <StackPanel>
                 <ui:SymbolIcon Symbol="ArrowMinimize24" FontSize="22" HorizontalAlignment="Center" />
                 <TextBlock Style="{StaticResource RibbonLabel}" Text="Comprimir" />
+              </StackPanel>
+            </Button>
+            <Button Style="{StaticResource RibbonButton}"
+                    Command="{Binding OptimizeDocumentCommand}"
+                    AutomationProperties.Name="Limpiar el documento" ToolTip="Quita objetos que sobran sin perder el texto seleccionable">
+              <StackPanel>
+                <ui:SymbolIcon Symbol="Broom24" FontSize="22" HorizontalAlignment="Center" />
+                <TextBlock Style="{StaticResource RibbonLabel}" Text="Limpiar" />
               </StackPanel>
             </Button>
             <Button Style="{StaticResource RibbonButton}"
