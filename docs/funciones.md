@@ -214,17 +214,17 @@ ser idénticos en todas las plataformas.
 | Publicar las impresoras del equipo | `PublishPrintersAsync` | Hecho | — | — |
 | Enviar un documento a imprimir | `CloudPrintService.SendAsync` | Hecho | Hecho | Planificado |
 | Cola con reintentos que nunca falla | `PrintQueueAgent` | Hecho | — | — |
-| Servidor en segundo plano con bandeja | `PiDF.App` | En curso (Fase 1) | — | — |
+| Servidor en segundo plano con bandeja | `TrayIcon` | **Hecho** (icono con estado, se oculta en la bandeja y sigue imprimiendo) | — | — |
 | Historial de 30 días: ver, descargar, borrar | `CloudPrintService` | Hecho | Hecho | Planificado |
-| Compartir impresoras con otras personas | `printer_shares` | Planificado (Fase 2) | Planificado | Planificado |
+| Compartir impresoras con otras personas | `printer_shares` | **Hecho** (panel de la nube: quién puede usar cada impresora) | Planificado | Planificado |
 | Auditoría de cada cambio de estado | `job_events` | **Hecho** (la base de datos la registra y la ventana la muestra) | — | — |
 | Plan gratuito y plan con licencia | `my_license` | Hecho | Hecho | Planificado |
-| Comprar o renovar la licencia desde la web | Stripe Checkout | Planificado (Fase 13) | — | — |
-| Comprar o renovar desde la app, sin salir a buscar la web | Deeplink `pidf://` + sondeo | Planificado | Planificado | Planificado |
-| Saldo de puntos y su histórico de movimientos | `credit_ledger` | Planificado | Planificado | Planificado |
-| Plan ilimitado con uso razonable | `licenses.plan` | Planificado | Planificado | Planificado |
-| Ver los dispositivos con la cuenta abierta | `my_devices` | Planificado | Planificado | Planificado |
-| Cerrar la sesión de otros dispositivos | `revoke_device` | Planificado | Planificado | Planificado |
+| Comprar o renovar la licencia desde la web | Stripe Checkout | **Hecho** (pidf.app/panel, en dólares) | — | — |
+| Comprar o renovar desde la app, sin salir a buscar la web | Deeplink `pidf://` + sondeo | **Hecho** (ventana Mi cuenta → Comprar abre el pago) | Planificado | Planificado |
+| Saldo de puntos y su histórico de movimientos | `credit_ledger` | **Hecho** (ventana Mi cuenta) | Planificado | Planificado |
+| Plan ilimitado con uso razonable | `licenses.plan` | **Hecho** | Planificado | Planificado |
+| Ver los dispositivos con la cuenta abierta | `my_devices` | **Hecho** (ventana Mi cuenta y panel web) | Planificado | Planificado |
+| Cerrar la sesión de otros dispositivos | `revoke_device` | **Hecho** (ventana Mi cuenta y panel web) | Planificado | Planificado |
 
 ### Contrato para cualquier cliente nuevo
 
