@@ -15,7 +15,7 @@ El desarrollo va por **E9 de E10**. Hoy el catálogo marca **74 funciones hechas
 | Hechas | **74** | **27** |
 | En curso | 1 | 3 |
 | Pendientes | 3 | 36 |
-| Pruebas automáticas | **168**, en verde en cada push | — |
+| Pruebas automáticas | **171**, en verde en cada push | — |
 
 ### Hoja de ruta por módulos
 
