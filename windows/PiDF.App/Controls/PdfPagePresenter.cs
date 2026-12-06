@@ -68,7 +68,7 @@ public sealed class PdfPagePresenter : FrameworkElement
         nameof(AnnotationTool),
         typeof(string),
         typeof(PdfPagePresenter),
-        new FrameworkPropertyMetadata(string.Empty));
+        new FrameworkPropertyMetadata(string.Empty, OnAnnotationToolChanged));
 
     public static readonly DependencyProperty TextSelectionProperty = DependencyProperty.Register(
         nameof(TextSelection),
@@ -144,7 +144,10 @@ public sealed class PdfPagePresenter : FrameworkElement
         if (ManoActiva && Session is not null)
         {
             Cursor = System.Windows.Input.Cursors.SizeAll;
+            return;
         }
+
+        ActualizarCursor();
     }
 
     /// <summary>Botón derecho: se avisa a la ventana para que abra el menú de esa zona.</summary>
@@ -697,6 +700,29 @@ public sealed class PdfPagePresenter : FrameworkElement
     }
 
     /// <summary>
+    /// El puntero cambia según lo que se vaya a hacer: lápiz para dibujar, cruz para marcar
+    /// zonas y mano para arrastrar. Sin esto, dibujar salía con la flecha normal.
+    /// </summary>
+    private void ActualizarCursor()
+    {
+        if (ManoActiva)
+        {
+            Cursor = System.Windows.Input.Cursors.SizeAll;
+            return;
+        }
+
+        if (IsInkTool)
+        {
+            Cursor = System.Windows.Input.Cursors.Pen;
+            return;
+        }
+
+        Cursor = !string.IsNullOrEmpty(AnnotationTool) || IsSelectionEnabled || IsImageMoveEnabled
+            ? System.Windows.Input.Cursors.Cross
+            : System.Windows.Input.Cursors.Arrow;
+    }
+
+    /// <summary>
     /// Si el clic cae en una esquina del objeto seleccionado, empieza a cambiarle el tamaño.
     /// </summary>
     private bool EmpezarCambioDeTamano(System.Windows.Input.MouseButtonEventArgs e)
@@ -857,6 +883,11 @@ public sealed class PdfPagePresenter : FrameworkElement
 
     private void OnMouseMove(object sender, System.Windows.Input.MouseEventArgs e)
     {
+        if (!_handDragging && _esquinaActiva < 0 && !_dragging && !_selecting)
+        {
+            ActualizarCursor();
+        }
+
         if (_esquinaActiva >= 0 && !_rectAlEmpezarTamano.IsEmpty)
         {
             if (e.LeftButton != System.Windows.Input.MouseButtonState.Pressed)
@@ -1144,39 +1175,21 @@ public sealed class PdfPagePresenter : FrameworkElement
     private static void OnSelectionEnabledChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
     {
         var presenter = (PdfPagePresenter)d;
-        var enabled = e.NewValue is true;
-        presenter.Cursor = enabled ? System.Windows.Input.Cursors.Cross : System.Windows.Input.Cursors.IBeam;
+        presenter.ActualizarCursor();
 
-        if (!enabled)
-        {
-            presenter.ClearSelection();
-        }
+        // El marco de la selección se queda a la vista después de soltar: es lo que el usuario
+        // acaba de seleccionar y sobre lo que va a actuar.
     }
 
     private static void OnImageMoveEnabledChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
-    {
-        var presenter = (PdfPagePresenter)d;
-        var enabled = e.NewValue is true;
-
-        presenter.Cursor = enabled
-            ? System.Windows.Input.Cursors.SizeAll
-            : presenter.IsSelectionEnabled
-                ? System.Windows.Input.Cursors.Cross
-                : System.Windows.Input.Cursors.IBeam;
-    }
+        => ((PdfPagePresenter)d).ActualizarCursor();
 
     private static void OnHandToolChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
     {
         var presenter = (PdfPagePresenter)d;
-        var enabled = e.NewValue is true;
+        presenter.ActualizarCursor();
 
-        presenter.Cursor = enabled
-            ? System.Windows.Input.Cursors.Hand
-            : presenter.IsSelectionEnabled
-                ? System.Windows.Input.Cursors.Cross
-                : System.Windows.Input.Cursors.IBeam;
-
-        if (!enabled)
+        if (e.NewValue is not true)
         {
             presenter._handObject = null;
             presenter._objectRect = Rect.Empty;
@@ -1184,6 +1197,9 @@ public sealed class PdfPagePresenter : FrameworkElement
             presenter.InvalidateVisual();
         }
     }
+
+    private static void OnAnnotationToolChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+        => ((PdfPagePresenter)d).ActualizarCursor();
 
     private static Pen CreateObjectPen()
     {

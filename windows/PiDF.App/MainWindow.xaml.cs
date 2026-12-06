@@ -14,6 +14,7 @@ using PiDF.App.Views;
 using PiDF.App.Controls;
 using PiDF.Pdfium;
 using PiDF.Printing;
+using Ui = Wpf.Ui.Controls;
 
 namespace PiDF.App;
 
@@ -67,6 +68,22 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
     }
 
     private MainViewModel ViewModel => (MainViewModel)DataContext;
+
+    /// <summary>
+    /// Icono para un elemento de menú. Se dibuja como texto con la fuente de iconos: los menús
+    /// desplegables viven fuera de la ventana y no heredan los estilos del tema.
+    /// </summary>
+    private static TextBlock Icono(Ui.SymbolRegular simbolo)
+        => new()
+        {
+            Text = char.ConvertFromUtf32((int)simbolo),
+            FontFamily = new System.Windows.Media.FontFamily("FluentSystemIcons-Regular"),
+            FontSize = 16,
+            VerticalAlignment = VerticalAlignment.Center,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            Margin = new Thickness(0, 0, 8, 0),
+        };
+
 
     // --- Bandeja del sistema --------------------------------------------------
 
@@ -455,7 +472,63 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
     }
 
     private void OnPageSelectionCompleted(object? sender, PageSelectionEventArgs e)
-        => ViewModel.SetCropSelection(e.PageIndex, e.ToRect());
+    {
+        ViewModel.SetCropSelection(e.PageIndex, e.ToRect());
+
+        // Al soltar un marco de selección se ofrecen las acciones, como en un editor de imagen.
+        if (ViewModel.HasPendingArea)
+        {
+            Dispatcher.BeginInvoke(
+                DispatcherPriority.Input,
+                new Action(() => MostrarMenuDeSeleccion(sender as UIElement)));
+        }
+    }
+
+    /// <summary>Qué se puede hacer con lo que el usuario acaba de seleccionar.</summary>
+    private void MostrarMenuDeSeleccion(UIElement? origen)
+    {
+        var menu = new ContextMenu
+        {
+            PlacementTarget = origen,
+            Placement = System.Windows.Controls.Primitives.PlacementMode.MousePoint,
+        };
+
+        void Anyadir(string titulo, Ui.SymbolRegular icono, Action accion)
+        {
+            var elemento = new MenuItem { Header = titulo, Icon = Icono(icono) };
+            elemento.Click += (_, _) => accion();
+            menu.Items.Add(elemento);
+        }
+
+        Anyadir("Copiar", Ui.SymbolRegular.Copy24, () => ViewModel.CopyAreaCommand.Execute(null));
+        Anyadir("Cortar", Ui.SymbolRegular.Cut24, () => ViewModel.CutAreaCommand.Execute(null));
+        Anyadir("Pegar aquí", Ui.SymbolRegular.ClipboardPaste24, () => ViewModel.PasteClipboardCommand.Execute(null));
+
+        menu.Items.Add(new Separator());
+
+        Anyadir(
+            "Borrar lo que hay dentro",
+            Ui.SymbolRegular.Eraser24,
+            () => ViewModel.DeleteAreaCommand.Execute(null));
+
+        Anyadir("Guardar la selección como PDF…", Ui.SymbolRegular.DocumentArrowDown24, () =>
+        {
+            ViewModel.UsarSeleccionComoRecorte();
+            ViewModel.SaveCropCommand.Execute(null);
+        });
+
+        Anyadir("Imprimir la selección…", Ui.SymbolRegular.Print24, () =>
+        {
+            ViewModel.UsarSeleccionComoRecorte();
+            ViewModel.PrintCropCommand.Execute(null);
+        });
+
+        menu.Items.Add(new Separator());
+
+        Anyadir("Quitar la selección", Ui.SymbolRegular.Dismiss24, () => ViewModel.ClearAreaCommand.Execute(null));
+
+        menu.IsOpen = true;
+    }
 
     private async void OnPageImageMoveRequested(object? sender, PageImageMoveEventArgs e)
     {
@@ -482,23 +555,29 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
             Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom,
         };
 
-        void Anyadir(string titulo, Action accion, string? atajo = null)
+        void Anyadir(string titulo, Ui.SymbolRegular icono, Action accion, string? atajo = null)
         {
-            var elemento = new MenuItem { Header = titulo, InputGestureText = atajo };
+            var elemento = new MenuItem
+            {
+                Header = titulo,
+                Icon = Icono(icono),
+                InputGestureText = atajo,
+            };
+
             elemento.Click += (_, _) => accion();
             menu.Items.Add(elemento);
         }
 
-        Anyadir("Texto para escribir…", () => ViewModel.IsTextMode = true);
-        Anyadir("Imagen…", () => ViewModel.InsertImageCommand.Execute(null));
-        Anyadir("Páginas de otro PDF…", () => ViewModel.InsertPagesCommand.Execute(null));
+        Anyadir("Texto para escribir…", Ui.SymbolRegular.TextFont24, () => ViewModel.IsTextMode = true);
+        Anyadir("Imagen…", Ui.SymbolRegular.ImageAdd24, () => ViewModel.InsertImageCommand.Execute(null));
+        Anyadir("Páginas de otro PDF…", Ui.SymbolRegular.DocumentAdd24, () => ViewModel.InsertPagesCommand.Execute(null));
         menu.Items.Add(new Separator());
-        Anyadir("Enlace web…", () => ViewModel.StartLinkCommand.Execute(null));
-        Anyadir("Campo de formulario…", () => ViewModel.IsFieldMode = true);
-        Anyadir("Firma dibujada…", () => ViewModel.SignWithDrawingCommand.Execute(null));
+        Anyadir("Enlace web…", Ui.SymbolRegular.Link24, () => ViewModel.StartLinkCommand.Execute(null));
+        Anyadir("Campo de formulario…", Ui.SymbolRegular.FormNew24, () => ViewModel.IsFieldMode = true);
+        Anyadir("Firma dibujada…", Ui.SymbolRegular.Pen24, () => ViewModel.SignWithDrawingCommand.Execute(null));
         menu.Items.Add(new Separator());
-        Anyadir("Marca de agua…", () => ViewModel.AddWatermarkCommand.Execute(null));
-        Anyadir("Numerar páginas…", () => ViewModel.AddPageNumbersCommand.Execute(null));
+        Anyadir("Marca de agua…", Ui.SymbolRegular.TextEffects24, () => ViewModel.AddWatermarkCommand.Execute(null));
+        Anyadir("Numerar páginas…", Ui.SymbolRegular.DocumentPageNumber24, () => ViewModel.AddPageNumbersCommand.Execute(null));
 
         menu.IsOpen = true;
     }
@@ -519,13 +598,63 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         var copiar = new MenuItem
         {
             Header = "Copiar el texto seleccionado",
+            Icon = Icono(Ui.SymbolRegular.Copy24),
             Command = ViewModel.CopySelectionCommand,
             IsEnabled = ViewModel.SelectedText.Length > 0,
         };
 
         menu.Items.Add(copiar);
 
-        var editarTexto = new MenuItem { Header = "Editar el texto de aquí…" };
+        // Con una herramienta de dibujo activa lo primero que hace falta es su color y su grosor.
+        var herramienta = ViewModel.CurrentAnnotationKind;
+
+        if (herramienta is PiDF.Annotations.AnnotationKind.Ink
+            or PiDF.Annotations.AnnotationKind.Highlight
+            or PiDF.Annotations.AnnotationKind.Square
+            or PiDF.Annotations.AnnotationKind.Underline
+            or PiDF.Annotations.AnnotationKind.StrikeOut)
+        {
+            var color = new MenuItem
+            {
+                Header = "Color de la herramienta…",
+                Icon = Icono(Ui.SymbolRegular.Color24),
+            };
+
+            color.Click += (_, _) => ViewModel.ElegirColorDeHerramienta();
+            menu.Items.Add(color);
+
+            if (herramienta != PiDF.Annotations.AnnotationKind.Highlight)
+            {
+                var grosor = new MenuItem
+                {
+                    Header = "Grosor del trazo",
+                    Icon = Icono(Ui.SymbolRegular.LineHorizontal124),
+                };
+
+                foreach (var ancho in new[] { 0.5, 1, 2, 3, 5, 8 })
+                {
+                    var opcion = new MenuItem
+                    {
+                        Header = $"{ancho} pt",
+                        IsCheckable = true,
+                        IsChecked = Math.Abs(ViewModel.GrosorDeHerramienta - ancho) < 0.01,
+                    };
+
+                    opcion.Click += (_, _) => ViewModel.CambiarGrosorDeHerramienta(ancho);
+                    grosor.Items.Add(opcion);
+                }
+
+                menu.Items.Add(grosor);
+            }
+
+            menu.Items.Add(new Separator());
+        }
+
+        var editarTexto = new MenuItem
+        {
+            Header = "Editar el texto de aquí…",
+            Icon = Icono(Ui.SymbolRegular.Edit24),
+        };
         editarTexto.Click += (_, _) => _ = ViewModel.ReplaceTextAtAsync(e.PageIndex, e.X, e.Y);
         menu.Items.Add(editarTexto);
 
@@ -533,7 +662,11 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
 
         if (anotacion is { } nota && !string.IsNullOrWhiteSpace(nota.Contents))
         {
-            var leer = new MenuItem { Header = "Leer la nota" };
+            var leer = new MenuItem
+            {
+                Header = "Leer la nota",
+                Icon = Icono(Ui.SymbolRegular.Comment24),
+            };
             leer.Click += (_, _) => MessageBox.Show(
                 this,
                 nota.Contents,
@@ -545,51 +678,81 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
 
         if (anotacion is not null)
         {
-            var quitarNota = new MenuItem { Header = "Quitar esta nota" };
+            var quitarNota = new MenuItem
+            {
+                Header = "Quitar esta nota",
+                Icon = Icono(Ui.SymbolRegular.Delete24),
+            };
             quitarNota.Click += (_, _) => _ = ViewModel.RemoveAnnotationAtAsync(e.PageIndex, e.X, e.Y);
             menu.Items.Add(quitarNota);
         }
 
         if (objeto.Kind != PdfStamping.HitKind.None)
         {
-            var mover = new MenuItem { Header = "Mover este objeto" };
-
-            foreach (var (titulo, dx, dy) in new (string, double, double)[]
+            var mover = new MenuItem
             {
-                ("10 pt a la izquierda", -10, 0),
-                ("10 pt a la derecha", 10, 0),
-                ("10 pt arriba", 0, -10),
-                ("10 pt abajo", 0, 10),
+                Header = "Mover este objeto",
+                Icon = Icono(Ui.SymbolRegular.ArrowMove24),
+            };
+
+            foreach (var (titulo, icono, dx, dy) in new (string, Ui.SymbolRegular, double, double)[]
+            {
+                ("10 pt a la izquierda", Ui.SymbolRegular.ArrowLeft24, -10, 0),
+                ("10 pt a la derecha", Ui.SymbolRegular.ArrowRight24, 10, 0),
+                ("10 pt arriba", Ui.SymbolRegular.ArrowUp24, 0, -10),
+                ("10 pt abajo", Ui.SymbolRegular.ArrowDown24, 0, 10),
             })
             {
-                var elemento = new MenuItem { Header = titulo };
+                var elemento = new MenuItem
+                {
+                    Header = titulo,
+                    Icon = Icono(icono),
+                };
+
                 elemento.Click += (_, _) => _ = ViewModel.MoveHitAsync(e.PageIndex, e.X, e.Y, dx, dy);
                 mover.Items.Add(elemento);
             }
 
             menu.Items.Add(mover);
 
-            var tamano = new MenuItem { Header = "Tamaño de este objeto…" };
+            var tamano = new MenuItem
+            {
+                Header = "Tamaño de este objeto…",
+                Icon = Icono(Ui.SymbolRegular.Resize24),
+            };
             tamano.Click += (_, _) => _ = ViewModel.ResizeObjectAsync(e.PageIndex, e.X, e.Y);
             menu.Items.Add(tamano);
 
             var recortarObjeto = new MenuItem
             {
                 Header = "Recortar a la zona marcada",
+                Icon = Icono(Ui.SymbolRegular.Crop24),
                 IsEnabled = ViewModel.HasPendingArea || ViewModel.HasPendingCrop,
             };
             recortarObjeto.Click += (_, _) => _ = ViewModel.CropObjectToAreaAsync(e.PageIndex, e.X, e.Y);
             menu.Items.Add(recortarObjeto);
 
-            var frente = new MenuItem { Header = "Traer al frente" };
+            var frente = new MenuItem
+            {
+                Header = "Traer al frente",
+                Icon = Icono(Ui.SymbolRegular.LayerDiagonal24),
+            };
             frente.Click += (_, _) => _ = ViewModel.ReorderObjectAsync(e.PageIndex, e.X, e.Y, alFrente: true);
             menu.Items.Add(frente);
 
-            var fondo = new MenuItem { Header = "Enviar al fondo" };
+            var fondo = new MenuItem
+            {
+                Header = "Enviar al fondo",
+                Icon = Icono(Ui.SymbolRegular.Stack24),
+            };
             fondo.Click += (_, _) => _ = ViewModel.ReorderObjectAsync(e.PageIndex, e.X, e.Y, alFrente: false);
             menu.Items.Add(fondo);
 
-            var quitar = new MenuItem { Header = "Quitar este objeto" };
+            var quitar = new MenuItem
+            {
+                Header = "Quitar este objeto",
+                Icon = Icono(Ui.SymbolRegular.Delete24),
+            };
             quitar.Click += (_, _) => _ = ViewModel.RemoveObjectAtAsync(e.PageIndex, e.X, e.Y);
             menu.Items.Add(quitar);
         }
@@ -603,7 +766,8 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
 
         var marcarZona = new MenuItem
         {
-            Header = "Marcar una zona para copiar o borrar",
+            Header = "Seleccionar una zona",
+            Icon = Icono(Ui.SymbolRegular.SelectObject24),
             IsCheckable = true,
             IsChecked = ViewModel.IsAreaSelectMode,
         };
@@ -613,6 +777,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         var copiarZona = new MenuItem
         {
             Header = "Copiar la zona marcada",
+            Icon = Icono(Ui.SymbolRegular.Copy24),
             Command = ViewModel.CopyAreaCommand,
             IsEnabled = ViewModel.HasPendingArea || ViewModel.HasPendingCrop,
         };
@@ -621,6 +786,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         var pegar = new MenuItem
         {
             Header = "Pegar aquí",
+            Icon = Icono(Ui.SymbolRegular.ClipboardPaste24),
             Command = ViewModel.PasteClipboardCommand,
         };
         menu.Items.Add(pegar);
@@ -628,6 +794,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         var borrarZona = new MenuItem
         {
             Header = "Borrar lo que hay en la zona marcada",
+            Icon = Icono(Ui.SymbolRegular.Eraser24),
             Command = ViewModel.DeleteAreaCommand,
             IsEnabled = ViewModel.HasPendingArea || ViewModel.HasPendingCrop,
         };
@@ -638,21 +805,36 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         var mano = new MenuItem
         {
             Header = "Herramienta de mano",
+            Icon = Icono(Ui.SymbolRegular.HandLeft24),
             IsCheckable = true,
             IsChecked = ViewModel.IsHandMode,
         };
         mano.Click += (_, _) => ViewModel.IsHandMode = !ViewModel.IsHandMode;
         menu.Items.Add(mano);
 
-        var ajustar = new MenuItem { Header = "Ajustar al ancho", Command = ViewModel.FitWidthCommand };
+        var ajustar = new MenuItem
+        {
+            Header = "Ajustar al ancho",
+            Icon = Icono(Ui.SymbolRegular.AutoFitWidth24),
+            Command = ViewModel.FitWidthCommand,
+        };
         menu.Items.Add(ajustar);
 
-        var girar = new MenuItem { Header = "Girar la página a la derecha", Command = ViewModel.RotateRightCommand };
+        var girar = new MenuItem
+        {
+            Header = "Girar la página a la derecha",
+            Icon = Icono(Ui.SymbolRegular.ArrowRotateClockwise24),
+            Command = ViewModel.RotateRightCommand,
+        };
         menu.Items.Add(girar);
 
         menu.Items.Add(new Separator());
 
-        var imprimir = new MenuItem { Header = "Imprimir…" };
+        var imprimir = new MenuItem
+        {
+            Header = "Imprimir…",
+            Icon = Icono(Ui.SymbolRegular.Print24),
+        };
         imprimir.Click += (_, _) => PrintCurrentDocument();
         menu.Items.Add(imprimir);
 
@@ -704,6 +886,39 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
             if (!_updatingFromScroll && ViewModel.CurrentPage > 0)
             {
                 ScrollToPage(ViewModel.CurrentPage - 1);
+            }
+        }
+
+        if (e.PropertyName == nameof(MainViewModel.HasPendingArea) && !ViewModel.HasPendingArea)
+        {
+            LimpiarSeleccionEnElVisor();
+        }
+    }
+
+    /// <summary>Quita el marco azul de la selección de todas las páginas visibles.</summary>
+    private void LimpiarSeleccionEnElVisor()
+    {
+        foreach (var presenter in EncontrarDescendientes<PdfPagePresenter>(Viewport))
+        {
+            presenter.ClearSelection();
+        }
+    }
+
+    private static IEnumerable<T> EncontrarDescendientes<T>(DependencyObject padre)
+        where T : DependencyObject
+    {
+        for (var index = 0; index < System.Windows.Media.VisualTreeHelper.GetChildrenCount(padre); index++)
+        {
+            var hijo = System.Windows.Media.VisualTreeHelper.GetChild(padre, index);
+
+            if (hijo is T encontrado)
+            {
+                yield return encontrado;
+            }
+
+            foreach (var nieto in EncontrarDescendientes<T>(hijo))
+            {
+                yield return nieto;
             }
         }
     }

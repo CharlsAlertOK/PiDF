@@ -1,0 +1,34 @@
+﻿<Window x:Class="PiDF.App.Views.ColorPickerDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Width="380"
+        SizeToContent="Height"
+        ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource ApplicationBackgroundBrush}">
+  <StackPanel Margin="24">
+    <TextBlock x:Name="MessageText"
+               Margin="0,0,0,12"
+               Opacity="0.75"
+               TextWrapping="Wrap" />
+
+    <WrapPanel x:Name="Palette" />
+
+    <StackPanel Margin="0,16,0,0" Orientation="Horizontal">
+      <TextBlock VerticalAlignment="Center" Margin="0,0,8,0" Text="Color exacto" />
+      <TextBox x:Name="HexBox" Width="120" VerticalContentAlignment="Center" />
+      <Border x:Name="Preview"
+              Width="28"
+              Height="28"
+              Margin="12,0,0,0"
+              BorderBrush="#888888"
+              BorderThickness="1"
+              CornerRadius="4" />
+    </StackPanel>
+
+    <StackPanel Margin="0,20,0,0" HorizontalAlignment="Right" Orientation="Horizontal">
+      <Button MinWidth="96" Margin="0,0,8,0" Click="OnCancel" Content="Cancelar" />
+      <Button MinWidth="96" Click="OnAccept" Content="Aplicar" IsDefault="True" />
+    </StackPanel>
+  </StackPanel>
+</Window>

@@ -119,6 +119,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             IsRedactionMode = false;
             IsImageMoveMode = false;
             IsLinkMode = false;
+            IsAreaSelectMode = false;
 
             StatusText = "Mano activa: arrastra una imagen, una firma o un recuadro y suéltalo donde quieras. Vuelve a pulsar «Mover» para soltarla.";
         }
@@ -1123,6 +1124,14 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     private double _markStrokeWidth = 1.5;
 
+    /// <summary>Color de la pluma al dibujar a mano.</summary>
+    [ObservableProperty]
+    private string _inkColor = "#111111";
+
+    /// <summary>Grosor de la pluma al dibujar a mano, en puntos.</summary>
+    [ObservableProperty]
+    private double _inkWidth = 2;
+
     /// <summary>Herramienta activa para la vista, o vacío si no hay ninguna.</summary>
     public string AnnotationTool => CurrentAnnotationKind?.ToString() ?? string.Empty;
 
@@ -1174,6 +1183,19 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     {
         if (encendida)
         {
+            // Dibujar y mover con la mano no pueden estar a la vez: el mismo arrastre sirve
+            // para las dos cosas y se estorban.
+            IsHandMode = false;
+            IsImageMoveMode = false;
+            IsTextMode = false;
+            IsCoverMode = false;
+            IsSelectionMode = false;
+            IsAreaSelectMode = false;
+            IsFieldMode = false;
+            IsSignatureMode = false;
+            IsRedactionMode = false;
+            IsLinkMode = false;
+
             IsAnnotationHighlight = activa == AnnotationKind.Highlight;
             IsAnnotationBox = activa == AnnotationKind.Square;
             IsAnnotationNote = activa == AnnotationKind.Note;
@@ -1190,6 +1212,61 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     {
         OnPropertyChanged(nameof(AnnotationTool));
         OnPropertyChanged(nameof(CurrentAnnotationKind));
+    }
+
+    /// <summary>Abre el selector de color de la herramienta que esté activa.</summary>
+    public void ElegirColorDeHerramienta()
+    {
+        var (actual, nombre) = CurrentAnnotationKind switch
+        {
+            AnnotationKind.Ink => (InkColor, "la pluma"),
+            AnnotationKind.Highlight => (HighlightColor, "el marcador"),
+            _ => (MarkColor, "el trazo"),
+        };
+
+        var dialogo = new ColorPickerDialog(actual, nombre)
+        {
+            Owner = Application.Current?.MainWindow,
+        };
+
+        if (dialogo.ShowDialog() != true)
+        {
+            return;
+        }
+
+        if (IsAnnotationInk)
+        {
+            InkColor = dialogo.Color;
+        }
+        else if (IsAnnotationHighlight)
+        {
+            HighlightColor = dialogo.Color;
+        }
+        else
+        {
+            MarkColor = dialogo.Color;
+        }
+
+        StatusText = $"Color de {nombre}: {dialogo.Color}.";
+    }
+
+    /// <summary>Grosor de la herramienta activa, en puntos.</summary>
+    public double GrosorDeHerramienta
+        => IsAnnotationInk ? InkWidth : MarkStrokeWidth;
+
+    /// <summary>Cambia el grosor de la herramienta activa.</summary>
+    public void CambiarGrosorDeHerramienta(double grosor)
+    {
+        if (IsAnnotationInk)
+        {
+            InkWidth = grosor;
+        }
+        else
+        {
+            MarkStrokeWidth = grosor;
+        }
+
+        StatusText = $"Grosor del trazo: {grosor} pt.";
     }
 
     /// <summary>Añade una anotación a la página indicada (0-based) y marca el documento.</summary>
@@ -2568,22 +2645,47 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
         try
         {
-            using var documento = PdfiumDocument.Load(content, _password);
-            using var pagina = documento.LoadPage(CurrentPage - 1);
+            var pageIndex = CurrentPage - 1;
+            var page = session.Pages[pageIndex];
 
-            const double ancho = 260;
-            const double alto = 46;
-            var centroX = pagina.Width / 2;
-            var centroY = pagina.Height / 2;
+            var centroX = page.Width / 2;
+            var centroY = page.Height / 2;
+            var texto = $"Firmado por {Environment.UserName} · {DateTime.Now:d}";
+            const double fuente = 11;
 
-            var rect = new AnnotationRect(
-                centroX - (ancho / 2),
-                centroY - (alto / 2),
-                centroX + (ancho / 2),
-                centroY + (alto / 2));
+            return ApplyEditAsync(
+                pdf =>
+                {
+                    using var documento = PdfiumDocument.Load(pdf, _password);
+                    if (pageIndex < 0 || pageIndex >= documento.PageCount)
+                    {
+                        return pdf;
+                    }
 
-            var texto = $"Firmado por {Environment.UserName} el {DateTime.Now:d}";
-            return AddAnnotationAsync(CurrentPage - 1, AnnotationKind.FreeText, rect, texto);
+                    using var pagina = documento.LoadPage(pageIndex);
+
+                    if (!PdfPageContent.AddText(pagina, texto, centroX, centroY, fuente, 0x1F, 0x29, 0x37))
+                    {
+                        return pdf;
+                    }
+
+                    // Una línea fina encima del texto, como en una firma escrita a mano.
+                    var medioAncho = Math.Min(120, (texto.Length * fuente * 0.45) / 2);
+                    _ = PdfPageContent.StrokeLine(
+                        pagina,
+                        centroX - medioAncho,
+                        centroY + (fuente * 0.9),
+                        centroX + medioAncho,
+                        centroY + (fuente * 0.9),
+                        0x9A,
+                        0x9A,
+                        0x9A,
+                        0.8);
+
+                    return documento.SaveBytes();
+                },
+                $"Firma estampada en la página {CurrentPage}.",
+                keepPage: pageIndex + 1);
         }
         catch (Exception exception) when (exception is InvalidOperationException or PdfiumException)
         {
@@ -2684,12 +2786,12 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                         Rect = new AnnotationRect(
                             left, bottom, Math.Max(right, left + 1), Math.Max(top, bottom + 1)),
                         Points = points,
-                        Color = "#111111",
+                        Color = InkColor,
                         Author = Environment.UserName,
                     });
                 }
 
-                AnnotationBridge.Apply(documento, annotations);
+                AnnotationBridge.Apply(documento, annotations, InkWidth);
                 return documento.SaveBytes();
             },
             $"{description} en la página {pageIndex + 1}. Guarda para conservarla.",
@@ -3068,7 +3170,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         if (value)
         {
             ApagarModosExcepto(MarcadoMode.Zona);
-            StatusText = "Arrastra sobre la página para marcar la zona. Luego podrás copiarla, cortarla o borrarla.";
+            StatusText = "Selecciona arrastrando un marco sobre la página. Al soltar tendrás las opciones.";
         }
 
         OnPropertyChanged(nameof(CanSelectArea));
@@ -3344,7 +3446,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
             OnPropertyChanged(nameof(HasPendingArea));
             OnPropertyChanged(nameof(PendingAreaText));
-            StatusText = "Zona marcada. Puedes copiarla, cortarla o borrar lo que hay dentro.";
+            StatusText = "Selección hecha. Elige copiar, cortar, borrar, guardar como PDF o imprimir.";
             return;
         }
 
@@ -3696,7 +3798,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             }
 
             var inches = $"{(pending.Rect.Width / 72):0.##} × {(pending.Rect.Height / 72):0.##} in";
-            return $"Zona de la página {pending.PageIndex + 1}: {pending.Rect.Width:0} × {pending.Rect.Height:0} pt ({inches})";
+            return $"Selección de la página {pending.PageIndex + 1}: {pending.Rect.Width:0} × {pending.Rect.Height:0} pt ({inches})";
         }
     }
 
@@ -3706,6 +3808,17 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         PendingArea = null;
         OnPropertyChanged(nameof(HasPendingArea));
         OnPropertyChanged(nameof(PendingAreaText));
+    }
+
+    /// <summary>Copia la selección al recorte, para poder imprimirla o guardarla como PDF.</summary>
+    public void UsarSeleccionComoRecorte()
+    {
+        if (PendingArea is { } area)
+        {
+            PendingCrop = area;
+            OnPropertyChanged(nameof(HasPendingCrop));
+            OnPropertyChanged(nameof(PendingCropText));
+        }
     }
 
     /// <summary>Copia la zona marcada al portapapeles como imagen, para pegarla aquí o fuera.</summary>

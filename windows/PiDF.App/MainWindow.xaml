@@ -474,7 +474,7 @@
                     Command="{Binding AddWatermarkCommand}"
                     AutomationProperties.Name="Marca de agua" ToolTip="Escribir una marca de agua en las páginas">
               <StackPanel>
-                <ui:SymbolIcon Symbol="TextFont24" FontSize="22" HorizontalAlignment="Center" />
+                <ui:SymbolIcon Symbol="Drop24" FontSize="22" HorizontalAlignment="Center" />
                 <TextBlock Style="{StaticResource RibbonLabel}" Text="Marca de agua" />
               </StackPanel>
             </Button>
@@ -531,11 +531,11 @@
             <Border Style="{StaticResource RibbonSeparator}" />
             <ToggleButton Style="{StaticResource RibbonToggle}"
                           IsChecked="{Binding IsAreaSelectMode}"
-                          AutomationProperties.Name="Marcar zona"
-                          ToolTip="Arrastra para marcar un trozo de la hoja y poder copiarlo, cortarlo o borrarlo">
+                          AutomationProperties.Name="Seleccionar"
+                          ToolTip="Selecciona un trozo de la hoja arrastrando un marco. Después eliges qué hacer con lo seleccionado: copiar, cortar, borrar, recortar…">
               <StackPanel>
-                <ui:SymbolIcon Symbol="Crop24" FontSize="22" HorizontalAlignment="Center" />
-                <TextBlock Style="{StaticResource RibbonLabel}" Text="Marcar zona" />
+                <ui:SymbolIcon Symbol="SelectObject24" FontSize="22" HorizontalAlignment="Center" />
+                <TextBlock Style="{StaticResource RibbonLabel}" Text="Seleccionar" />
               </StackPanel>
             </ToggleButton>
             <Button Style="{StaticResource RibbonButton}"

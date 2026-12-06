@@ -18,7 +18,8 @@ public readonly record struct PdfAnnotSpec(
     string? Contents = null,
     IReadOnlyList<(double X, double Y)>? Ink = null,
     string? Author = null,
-    bool Filled = false)
+    bool Filled = false,
+    double BorderWidth = 0)
 {
     /// <summary>Convierte el nombre del tipo al número que espera PDFium (-1 si no se conoce).</summary>
     public static int SubtypeToPdfium(string subtype) => subtype switch

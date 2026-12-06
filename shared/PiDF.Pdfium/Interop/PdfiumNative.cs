@@ -312,7 +312,6 @@ internal static unsafe partial class PdfiumNative
     [LibraryImport(Library)]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     internal static partial int FPDFAnnot_GetInkListCount(nint annot);
-
     [LibraryImport(Library)]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     internal static unsafe partial uint FPDFAnnot_GetInkListPath(
@@ -332,6 +331,11 @@ internal static unsafe partial class PdfiumNative
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     [return: MarshalAs(UnmanagedType.Bool)]
     internal static partial bool FPDFAnnot_RemoveInkList(nint annot);
+
+    [LibraryImport(Library)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool FPDFAnnot_SetBorder(nint annot, float horizontal, float vertical, float borderWidth);
 
 
     [LibraryImport(Library)]

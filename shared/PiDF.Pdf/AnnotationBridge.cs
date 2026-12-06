@@ -11,7 +11,7 @@ namespace PiDF.Pdf;
 public static class AnnotationBridge
 {
     /// <summary>Convierte una anotación del modelo en lo que entiende el motor.</summary>
-    public static PdfAnnotSpec ToSpec(Annotation annotation)
+    public static PdfAnnotSpec ToSpec(Annotation annotation, double borderWidth = 0)
     {
         ArgumentNullException.ThrowIfNull(annotation);
 
@@ -33,14 +33,19 @@ public static class AnnotationBridge
             (byte)Math.Clamp(Math.Round(annotation.Opacity * 255), 0, 255),
             annotation.Contents,
             trazo,
-            annotation.Author);
+            annotation.Author,
+            false,
+            borderWidth);
     }
 
     /// <summary>
     /// Escribe todas las anotaciones en el documento. Devuelve cuántas se pudieron
     /// escribir; las de páginas que no existen se descartan.
     /// </summary>
-    public static int Apply(PdfiumDocument document, IEnumerable<Annotation> annotations)
+    public static int Apply(
+        PdfiumDocument document,
+        IEnumerable<Annotation> annotations,
+        double borderWidth = 0)
     {
         ArgumentNullException.ThrowIfNull(document);
         ArgumentNullException.ThrowIfNull(annotations);
@@ -63,7 +68,7 @@ public static class AnnotationBridge
                     abiertas[anotacion.Page] = pagina;
                 }
 
-                if (pagina.AddAnnotation(ToSpec(anotacion)))
+                if (pagina.AddAnnotation(ToSpec(anotacion, borderWidth)))
                 {
                     escritas++;
                 }

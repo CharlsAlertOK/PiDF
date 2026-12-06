@@ -91,6 +91,66 @@ public sealed class SignatureMoveTests
         Assert.InRange(despues.Value.Y, antes.Value.Y - 3, antes.Value.Y + 3);
     }
 
+    [Fact]
+    public void AThickerPenLeavesMoreInk()
+    {
+        // El mismo trazo con pluma normal y con pluma gruesa.
+        var fino = PixelesDeTinta(1);
+        var grueso = PixelesDeTinta(8);
+
+        Assert.True(fino > 0, "la pluma normal no dibujó nada");
+        Assert.True(grueso > fino * 2, $"la pluma gruesa dibujó {grueso} px y la normal {fino} px");
+    }
+
+    private static int PixelesDeTinta(double grosor)
+    {
+        var puntos = Enumerable.Range(0, 40)
+            .Select(i => new AnnotationPoint(200 + (i * 4), 400))
+            .ToArray();
+
+        byte[] pdf;
+        using (var documento = PdfiumDocument.Load(MinimalPdfFactory.BlankPage(Ancho, Alto)))
+        {
+            AnnotationBridge.Apply(
+                documento,
+                [
+                    new Annotation
+                    {
+                        Page = 0,
+                        Kind = AnnotationKind.Ink,
+                        Rect = new AnnotationRect(200, 398, 360, 402),
+                        Points = puntos,
+                        Color = "#111111",
+                        Author = "prueba",
+                    },
+                ],
+                grosor);
+
+            pdf = documento.SaveBytes();
+        }
+
+        using var cargado = PdfiumDocument.Load(pdf);
+        using var pagina = cargado.LoadPage(0);
+
+        var mapa = new byte[Ancho * Alto * 4];
+        pagina.RenderPage(mapa, Ancho, Alto, Ancho * 4);
+
+        var cuenta = 0;
+        for (var y = 0; y < Alto; y++)
+        {
+            for (var x = 0; x < Ancho; x++)
+            {
+                var i = ((y * Ancho) + x) * 4;
+                if ((mapa[i] + mapa[i + 1] + mapa[i + 2]) / 3 < 200)
+                {
+                    cuenta++;
+                }
+            }
+        }
+
+        return cuenta;
+    }
+
     /// <summary>Centro de los píxeles oscuros de la página, en puntos con el eje Y hacia abajo.</summary>
     private static (double X, double Y)? CentroDeLaTinta(byte[] pdf)
     {

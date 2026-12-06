@@ -527,6 +527,11 @@ public sealed unsafe class PdfiumPage : IDisposable
         _ = PdfiumNative.FPDFAnnot_SetRect(annot, &rect);
         _ = PdfiumNative.FPDFAnnot_SetColor(annot, PdfiumNative.AnnotColor, spec.Red, spec.Green, spec.Blue, spec.Alpha);
 
+        if (spec.BorderWidth > 0)
+        {
+            _ = PdfiumNative.FPDFAnnot_SetBorder(annot, 0, 0, (float)spec.BorderWidth);
+        }
+
         if (spec.Filled)
         {
             _ = PdfiumNative.FPDFAnnot_SetColor(
