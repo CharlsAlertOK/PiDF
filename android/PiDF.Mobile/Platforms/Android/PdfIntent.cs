@@ -16,6 +16,8 @@ public static class PdfIntent
     /// <summary>Lee el PDF que trae el intent, si trae alguno.</summary>
     public static async Task<(string? Nombre, byte[]? Contenido, bool Compartido)> LeerAsync(Intent? intent)
     {
+        UltimoError = null;
+
         var uri = Direccion(intent);
         if (uri is null)
         {
@@ -27,6 +29,9 @@ public static class PdfIntent
 
         return (nombre, contenido, compartido);
     }
+
+    /// <summary>Qué falló la última vez que se intentó leer un PDF recibido.</summary>
+    public static string? UltimoError { get; private set; }
 
     private static Android.Net.Uri? Direccion(Intent? intent)
     {
@@ -42,9 +47,17 @@ public static class PdfIntent
         }
 
         Android.Net.Uri? uri = ver ? intent.Data : null;
+
         if (uri is null && intent.GetParcelableExtra(Intent.ExtraStream) is Android.Net.Uri compartido)
         {
             uri = compartido;
+        }
+
+        // Muchas apps mandan el archivo en el ClipData, que es lo que lleva pegado
+        // el permiso de lectura.
+        if (uri is null && intent.ClipData is { ItemCount: > 0 } datos)
+        {
+            uri = datos.GetItemAt(0)?.Uri;
         }
 
         Android.Util.Log.Info("PiDF", $"Intento {intent.Action}: {(uri is null ? "sin PDF" : "con PDF")}");
@@ -70,6 +83,7 @@ public static class PdfIntent
         }
         catch (Exception exception)
         {
+            UltimoError = "No se pudo leer el archivo. Prueba a compartirlo otra vez desde la app de origen.";
             Android.Util.Log.Error("PiDF", $"No se pudo leer el PDF recibido: {exception}");
             return (null, null);
         }

@@ -53,14 +53,36 @@ public class MainActivity : MauiAppCompatActivity
     private static async Task AbrirDelIntentoAsync(Intent? intent)
     {
         var (nombre, contenido, compartido) = await PdfIntent.LeerAsync(intent);
+
         if (nombre is null || contenido is null)
         {
+            if (PdfIntent.UltimoError is { } error)
+            {
+                await AvisarAsync(error);
+            }
+
             return;
         }
 
         if (Microsoft.Maui.Controls.Application.Current is App aplicacion)
         {
             await aplicacion.AbrirPdfAsync(nombre, contenido, compartido);
+        }
+    }
+
+    private static async Task AvisarAsync(string mensaje)
+    {
+        try
+        {
+            var pagina = Microsoft.Maui.Controls.Application.Current?.Windows.FirstOrDefault()?.Page;
+            if (pagina is not null)
+            {
+                await pagina.DisplayAlertAsync("No se pudo abrir", mensaje, "Vale");
+            }
+        }
+        catch (Exception)
+        {
+            // Si no hay ventana todavía, el aviso se pierde: no es grave.
         }
     }
 }

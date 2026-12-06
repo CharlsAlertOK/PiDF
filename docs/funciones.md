@@ -192,6 +192,8 @@ interfaz, archivos, notificaciones y el binario de PDFium.
 | Girar para que salga vertical (288×432) | `LabelExportOptions` | Hecho | Hecho | Planificado |
 | Recorte manual arrastrando sobre la hoja | `PiDF.App` | Hecho | **Hecho** (Más → Recortar zona: dos esquinas) | Planificado |
 | Lote: todas las etiquetas del documento | `LabelAssistantWindow` | Hecho | Hecho (envía todas las que encuentra) | Planificado |
+| Quedarse solo con las páginas de etiquetas | `LabelExtractor.CreateDocument` | Hecho (pestaña Nube → «Solo etiquetas») | Hecho (visor → Más → «Escanear las etiquetas 4×6») | Planificado |
+| Historial de los últimos PDF abiertos | `Recientes` (Android) | — | Hecho (inicio, con miniatura y fecha) | Planificado |
 | Imprimir a tamaño exacto sin escalar | `PiDF.Printing` | Hecho | — | — |
 | Elegir impresora e imprimir | `PiDF.Printing` | Hecho | — | — |
 

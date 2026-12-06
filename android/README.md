@@ -19,18 +19,26 @@ versión de iPhone sin reescribir nada.
 verlo, sin cuenta y sin conexión; lo demás son opciones al lado.
 
 1. **Abrir un PDF** del teléfono y verlo (visor con PDFium, sin conexión).
-2. **Abrir un PDF desde otra app**: πDF se registra como visor de PDF, así que
-   aparece en «Abrir con» de Archivos, Correo, WhatsApp… y puede quedar como
-   visor predeterminado.
-3. **Crear un PDF** tamaño carta con fotos, en el propio teléfono.
-4. **Cuenta** (opción aparte): crear la cuenta, entrar, ver el plan y los puntos,
+2. **Recientes**: los últimos documentos abiertos, con miniatura y fecha, para
+   volver a ellos de un toque. Se guarda una copia dentro de la app, así que se
+   reabren aunque el original se mueva o se borre.
+3. **Abrir un PDF desde otra app**: πDF se registra como visor de PDF, así que
+   aparece en «Abrir con» y en el menú de compartir de Archivos, Correo,
+   WhatsApp… Con «Abrir los PDF con πDF» (en el inicio) se llega a los ajustes de
+   Android para dejarlo como visor predeterminado. Si el PDF llega compartido, se
+   abre en el visor y se ofrece mandarlo a imprimir.
+4. **Crear un PDF** tamaño carta con fotos, en el propio teléfono.
+5. **Escanear las etiquetas 4×6** de un documento: se buscan las etiquetas, se
+   recortan y se deja un PDF **solo con ellas** (una página por etiqueta, derecha y
+   a tamaño 4×6). El resto de las páginas se descarta.
+6. **Cuenta** (opción aparte): crear la cuenta, entrar, ver el plan y los puntos,
    pagar o renovar la licencia con Stripe, gestionar la suscripción y cambiar la
    contraseña o recuperarla por código de correo.
-5. **Imprimir en el PC** desde el propio documento: al imprimir se mira qué
+7. **Imprimir en el PC** desde el propio documento: al imprimir se mira qué
    impresoras tiene la cuenta (las de tu PC o las que te comparta otra cuenta) y,
    si no hay ninguna, se dice en vez de fallar. Si la impresora es de etiquetas,
    antes se recortan las 4×6 en el móvil, sin perder calidad.
-6. **Historial**: ver qué se ha impreso, descargar los archivos y borrar.
+8. **Historial**: ver qué se ha impreso, descargar los archivos y borrar.
 
 El móvil **envía**, no imprime: la impresión la hace el PC que esté como servidor.
 
@@ -76,10 +84,11 @@ android/
     MauiProgram.cs
     App.xaml.cs           Abre StartPage dentro de un NavigationPage
     Views/
-      StartPage.cs        Inicio: abrir, crear desde fotos, imprimir a distancia
+      StartPage.cs        Inicio: abrir, recientes con miniatura, crear desde fotos
+      Recientes.cs        Historial de los últimos PDF, con copia para reabrirlos
       ViewerPage.cs       Visor y herramientas del PDF
       AccountPage.cs      Cuenta: entrar o crearla, licencia, impresoras e historial
-      Cloud.cs            Cliente de la nube, Stripe y recorte de etiquetas
+      Nube.cs             Cliente de la nube, Stripe y recorte de etiquetas
       SignaturePadPage.cs Firma con el dedo
     Platforms/Android/    MainActivity (visor de PDF del sistema) y PdfIntent
   README.md               Este archivo
@@ -88,8 +97,9 @@ android/
 ## Lista de comprobación
 
 - [x] Proyecto MAUI con `net10.0-android` (y `net10.0-ios` preparado).
-- [x] Pantalla de inicio centrada en el visor; la cuenta solo hace falta para imprimir a distancia.
-- [x] Visor de PDF del sistema: abre PDF desde Archivos, Correo o WhatsApp.
+- [x] Pantalla de inicio centrada en el visor, con los últimos documentos abiertos.
+- [x] Visor de PDF del sistema: abre PDF desde Archivos, Correo o WhatsApp y ofrece imprimirlos.
+- [x] Escanear las etiquetas 4×6 de un documento y quedarse solo con esas páginas.
 - [x] Referencias a `shared/PiDF.Cloud`, `shared/PiDF.Labels` y `shared/PiDF.Pdf`.
 - [x] Pantalla de sesión: entrar, salir, restaurar la sesión al abrir.
 - [x] Selector de PDF y subida a la nube.
