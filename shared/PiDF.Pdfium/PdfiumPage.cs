@@ -603,11 +603,74 @@ public sealed unsafe class PdfiumPage : IDisposable
             rect.Top += (float)offsetY;
             rect.Bottom += (float)offsetY;
 
-            return PdfiumNative.FPDFAnnot_SetRect(annot, &rect);
+            var movida = PdfiumNative.FPDFAnnot_SetRect(annot, &rect);
+
+            // En una firma dibujada a mano los trazos se guardan aparte de la caja. Si solo
+            // se mueve la caja, se mueve el recuadro y la firma se queda donde estaba.
+            MoverTrazosDeTinta(annot, offsetX, offsetY);
+
+            return movida;
         }
         finally
         {
             PdfiumNative.FPDFPage_CloseAnnot(annot);
+        }
+    }
+
+    /// <summary>Desplaza todos los trazos de tinta de una anotación de tipo Ink.</summary>
+    private static unsafe void MoverTrazosDeTinta(nint annot, double offsetX, double offsetY)
+    {
+        var rutas = PdfiumNative.FPDFAnnot_GetInkListCount(annot);
+        if (rutas <= 0)
+        {
+            return;
+        }
+
+        var trazos = new List<FsPointF[]>(rutas);
+
+        for (var ruta = 0; ruta < rutas; ruta++)
+        {
+            var cantidad = PdfiumNative.FPDFAnnot_GetInkListPath(annot, ruta, null, 0);
+            if (cantidad == 0)
+            {
+                continue;
+            }
+
+            var puntos = new FsPointF[cantidad];
+            fixed (FsPointF* puntero = puntos)
+            {
+                if (PdfiumNative.FPDFAnnot_GetInkListPath(annot, ruta, puntero, cantidad) == 0)
+                {
+                    continue;
+                }
+            }
+
+            for (var i = 0; i < puntos.Length; i++)
+            {
+                puntos[i].X += (float)offsetX;
+                puntos[i].Y += (float)offsetY;
+            }
+
+            trazos.Add(puntos);
+        }
+
+        if (trazos.Count == 0)
+        {
+            return;
+        }
+
+        // La lista de tinta no se puede modificar en sitio: se reemplaza entera.
+        if (!PdfiumNative.FPDFAnnot_RemoveInkList(annot))
+        {
+            return;
+        }
+
+        foreach (var puntos in trazos)
+        {
+            fixed (FsPointF* puntero = puntos)
+            {
+                _ = PdfiumNative.FPDFAnnot_AddInkStroke(annot, puntero, (nuint)puntos.Length);
+            }
         }
     }
 

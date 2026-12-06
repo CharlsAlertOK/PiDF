@@ -328,6 +328,11 @@ internal static unsafe partial class PdfiumNative
     [return: MarshalAs(UnmanagedType.Bool)]
     internal static unsafe partial bool FPDFAnnot_AddInkStroke(nint annot, FsPointF* points, nuint count);
 
+    [LibraryImport(Library)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool FPDFAnnot_RemoveInkList(nint annot);
+
 
     [LibraryImport(Library)]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
