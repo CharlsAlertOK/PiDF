@@ -1,3 +1,5 @@
+using PiDF.Pdfium.Interop;
+
 namespace PiDF.Pdfium;
 
 /// <summary>
@@ -185,6 +187,56 @@ public static class PdfPageOperations
 
         var order = Enumerable.Range(0, document.PageCount).ToList();
         return Build(source, order, rotations, password);
+    }
+
+    /// <summary>
+    /// Recorta la página al área indicada (coordenadas PDF, cero abajo a la izquierda): la
+    /// página queda de ese tamaño y el contenido se desplaza para que el trozo elegido ocupe
+    /// toda la hoja nueva.
+    /// </summary>
+    public static byte[] CropPage(
+        byte[] source,
+        int pageIndex,
+        double left,
+        double bottom,
+        double right,
+        double top,
+        string? password = null)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+
+        var ancho = right - left;
+        var alto = top - bottom;
+
+        if (ancho < 4 || alto < 4)
+        {
+            throw new InvalidOperationException("La zona para recortar es demasiado pequeña.");
+        }
+
+        using var document = PdfiumDocument.Load(source, password);
+
+        if (pageIndex < 0 || pageIndex >= document.PageCount)
+        {
+            throw new ArgumentOutOfRangeException(nameof(pageIndex));
+        }
+
+        using var page = document.LoadPage(pageIndex);
+
+        // Se mueve el contenido (objetos y anotaciones) para que la esquina elegida quede en (0,0).
+        var izquierda = Math.Min(left, right);
+        var abajo = Math.Min(bottom, top);
+
+        for (var index = 0; index < PdfPageContent.CountObjects(page); index++)
+        {
+            _ = PdfPageContent.MoveObject(page, index, -izquierda, -abajo);
+        }
+
+        page.TransformAnnotations(1, 0, 0, 1, -izquierda, -abajo);
+
+        PdfiumNative.FPDFPage_SetMediaBox(page.Handle, 0, 0, (float)ancho, (float)alto);
+        PdfiumNative.FPDFPage_SetCropBox(page.Handle, 0, 0, (float)ancho, (float)alto);
+
+        return document.SaveBytes();
     }
 
     private static byte[] Build(

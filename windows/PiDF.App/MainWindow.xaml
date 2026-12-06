@@ -1212,6 +1212,11 @@
                          Text="{Binding PendingCropText}"
                          TextTrimming="CharacterEllipsis" />
               <Button Padding="12,6"
+                      Command="{Binding CropPageToSelectionCommand}"
+                      Content="Recortar la página"
+                      ToolTip="Deja la página con el tamaño de esta zona" />
+              <Button Margin="6,0,0,0"
+                      Padding="12,6"
                       Command="{Binding PrintCropCommand}"
                       Content="Imprimir etiqueta" />
               <Button Margin="6,0,0,0"

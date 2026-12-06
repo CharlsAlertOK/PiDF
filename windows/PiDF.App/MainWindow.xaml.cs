@@ -274,6 +274,10 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
             || alto <= 0
             || e.Points.Count < 2)
         {
+            ViewModel.StatusText = tipo is null
+                ? "No hay ninguna herramienta de dibujo activa."
+                : $"No se puede dibujar aquí (herramienta {tipo}, puntos {e.Points.Count}).";
+
             return;
         }
 

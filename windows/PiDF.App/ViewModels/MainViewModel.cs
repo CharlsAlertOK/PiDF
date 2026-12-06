@@ -1595,6 +1595,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     {
         if (points.Count < 2 || kind is not (AnnotationKind.Ink or AnnotationKind.Arrow))
         {
+            Traza($"trazo ignorado kind={kind} puntos={points.Count}");
             return Task.CompletedTask;
         }
 
@@ -1607,19 +1608,27 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             var inicio = points[0];
             var fin = points[^1];
 
+            Traza($"flecha {inicio.X:0},{inicio.Y:0} -> {fin.X:0},{fin.Y:0} color={InkColor} grosor={grosor}");
+
             return ApplyEditAsync(
-                content => PdfStamping.Arrow(
-                    content,
-                    pageIndex,
-                    inicio.X,
-                    inicio.Y,
-                    fin.X,
-                    fin.Y,
-                    rojo,
-                    verde,
-                    azul,
-                    grosor,
-                    _password),
+                content =>
+                {
+                    var resultado = PdfStamping.Arrow(
+                        content,
+                        pageIndex,
+                        inicio.X,
+                        inicio.Y,
+                        fin.X,
+                        fin.Y,
+                        rojo,
+                        verde,
+                        azul,
+                        grosor,
+                        _password);
+
+                    Traza($"flecha pintada {content.Length} -> {resultado.Length}");
+                    return resultado;
+                },
                 $"Flecha añadida en la página {pageIndex + 1}. Guarda para conservarla.",
                 keepPage: pageIndex + 1);
         }
@@ -4133,6 +4142,41 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             OnPropertyChanged(nameof(HasPendingCrop));
             OnPropertyChanged(nameof(PendingCropText));
         }
+    }
+
+    /// <summary>
+    /// Recorta la página de verdad: la hoja queda del tamaño de la zona marcada y el resto del
+    /// documento no se toca.
+    /// </summary>
+    [RelayCommand]
+    private Task CropPageToSelection()
+    {
+        var pending = PendingArea ?? PendingCrop;
+        if (pending is null || _content is null)
+        {
+            StatusText = "Marca primero la zona con la que quieres recortar la página.";
+            return Task.CompletedTask;
+        }
+
+        var pagina = pending.PageIndex;
+        var alto = GetPageHeightPoints(pagina);
+        if (alto <= 0)
+        {
+            return Task.CompletedTask;
+        }
+
+        var izquierda = pending.Rect.X;
+        var derecha = pending.Rect.X + pending.Rect.Width;
+        var arriba = alto - pending.Rect.Y;
+        var abajo = alto - pending.Rect.Y - pending.Rect.Height;
+
+        ClearArea();
+        ClearCrop();
+
+        return ApplyEditAsync(
+            content => PdfPageOperations.CropPage(content, pagina, izquierda, abajo, derecha, arriba, _password),
+            $"Página {pagina + 1} recortada a {derecha - izquierda:0} × {arriba - abajo:0} pt. Guarda para conservarlo.",
+            keepPage: pagina + 1);
     }
 
     /// <summary>Copia la zona marcada al portapapeles como imagen, para pegarla aquí o fuera.</summary>

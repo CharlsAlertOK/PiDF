@@ -227,6 +227,28 @@ public sealed class TextMarkTests
         Assert.True(tinta > soloLinea, $"flecha {tinta} px, línea sola {soloLinea} px");
     }
 
+    [Fact]
+    public void RecortarLaPaginaCambiaSuTamanoYDesplazaElContenido()
+    {
+        // Página de 200x100 con un cuadrado azul de (20,20) a (80,60).
+        var pdf = MinimalPdfFactory.SolidPage(200, 100);
+
+        // Se recorta de (10,10) a (110,80): la hoja debe quedar de 100x70.
+        var recortado = PdfPageOperations.CropPage(pdf, 0, 10, 10, 110, 80);
+
+        using var documento = PdfiumDocument.Load(recortado);
+        using var pagina = documento.LoadPage(0);
+
+        Assert.InRange(pagina.Width, 99, 101);
+        Assert.InRange(pagina.Height, 69, 71);
+
+        // El cuadrado estaba a 10 pt del borde elegido: ahora debe empezar en (10,10).
+        var caja = PdfPageContent.GetObjectBounds(pagina, 0);
+        Assert.NotNull(caja);
+        Assert.InRange(caja.Value.Left, 9, 11);
+        Assert.InRange(caja.Value.Bottom, 9, 11);
+    }
+
     private static int PixelesPintados(byte[] pdf)
         => ContarTinta(pdf);
 
