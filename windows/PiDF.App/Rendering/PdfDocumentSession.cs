@@ -51,20 +51,16 @@ public sealed class PdfDocumentSession : IDisposable
 
     public IReadOnlyList<PdfPageGeometry> Pages { get; }
 
-    /// <summary>
-    /// Objeto de contenido que hay en un punto de la página (en puntos del PDF, desde
-    /// arriba). Devuelve el índice y sus límites, o <c>null</c> si no hay nada.
-    /// </summary>
-    public (int Index, (double Left, double Bottom, double Right, double Top) Bounds)? FindObjectAt(int pageIndex, double x, double y)
+    /// <summary>Lo que hay en un punto de la página: contenido, anotación o nada.</summary>
+    public PdfStamping.PageHit FindHit(int pageIndex, double x, double y)
     {
         try
         {
-            var index = PdfStamping.FindObjectAt(Content, pageIndex, x, y, out var bounds, _password);
-            return index < 0 ? null : (index, bounds);
+            return PdfStamping.FindHit(Content, pageIndex, x, y, _password);
         }
         catch (Exception exception) when (exception is PdfiumException or InvalidOperationException or ArgumentException)
         {
-            return null;
+            return default;
         }
     }
 

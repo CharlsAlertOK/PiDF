@@ -609,22 +609,23 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             $"Objeto quitado de la página {pageIndex + 1}. Guarda para conservarlo.",
             keepPage: pageIndex + 1);
 
-    /// <summary>Datos del objeto que hay en un punto, para el menú del botón derecho.</summary>
-    public (int Index, (double Left, double Bottom, double Right, double Top) Bounds)? HitTestObject(int pageIndex, double x, double y)
-        => Session is { } session ? session.FindObjectAt(pageIndex, x, y) : null;
+    /// <summary>Datos de lo que hay en un punto, para la mano y el menú del botón derecho.</summary>
+    public PdfStamping.PageHit HitTestObject(int pageIndex, double x, double y)
+        => Session is { } session ? session.FindHit(pageIndex, x, y) : default;
 
-    /// <summary>Quita el objeto de contenido que hay en un punto de la página.</summary>
-    public async Task RemoveObjectAtAsync(int pageIndex, double x, double y)
-    {
-        if (HitTestObject(pageIndex, x, y) is { } encontrado)
-        {
-            await RemoveObjectAsync(pageIndex, encontrado.Index);
-        }
-        else
-        {
-            StatusText = "Ahí no hay ningún objeto que quitar.";
-        }
-    }
+    /// <summary>Quita lo que haya en un punto: contenido o anotación.</summary>
+    public Task RemoveObjectAtAsync(int pageIndex, double x, double y)
+        => ApplyEditAsync(
+            content => PdfStamping.RemoveHit(content, pageIndex, x, y, _password),
+            $"Quitado lo que había en la página {pageIndex + 1}. Guarda para conservarlo.",
+            keepPage: pageIndex + 1);
+
+    /// <summary>Mueve lo que haya en un punto el desplazamiento indicado.</summary>
+    public Task MoveHitAsync(int pageIndex, double x, double y, double offsetX, double offsetY)
+        => ApplyEditAsync(
+            content => PdfStamping.MoveHit(content, pageIndex, x, y, offsetX, offsetY, _password),
+            $"Objeto movido en la página {pageIndex + 1}. Guarda para conservarlo.",
+            keepPage: pageIndex + 1);
 
     /// <summary>Anotación que hay en un punto (para leer o quitar una nota).</summary>
     public PdfAnnotData? FindAnnotationAt(int pageIndex, double x, double y)

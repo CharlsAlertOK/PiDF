@@ -101,6 +101,7 @@ public sealed class PdfPagePresenter : FrameworkElement
     private bool _annotating;
     private int? _handObject;
     private Point? _handOrigin;
+    private (double X, double Y) _handStart;
     private Rect _objectRect;
     private Vector _objectOffset;
     private bool _handDragging;
@@ -536,18 +537,17 @@ public sealed class PdfPagePresenter : FrameworkElement
         {
             var punto = e.GetPosition(this);
             var zoomImagen = Zoom <= 0 ? 1 : Zoom;
-            var encontrada = Session.FindObjectAt(PageIndex, punto.X / zoomImagen, punto.Y / zoomImagen);
+            var encontrada = Session.FindHit(PageIndex, punto.X / zoomImagen, punto.Y / zoomImagen);
 
-            if (encontrada is { } objeto)
+            if (encontrada.Kind != PdfStamping.HitKind.None)
             {
                 var alto = Session.Pages[PageIndex].Height;
-                var limites = objeto.Bounds;
 
                 _objectRect = new Rect(
-                    limites.Left * zoomImagen,
-                    (alto - limites.Top) * zoomImagen,
-                    Math.Max(1, (limites.Right - limites.Left) * zoomImagen),
-                    Math.Max(1, (limites.Top - limites.Bottom) * zoomImagen));
+                    encontrada.Left * zoomImagen,
+                    (alto - encontrada.Top) * zoomImagen,
+                    Math.Max(1, (encontrada.Right - encontrada.Left) * zoomImagen),
+                    Math.Max(1, (encontrada.Top - encontrada.Bottom) * zoomImagen));
             }
 
             _handOrigin = punto;
@@ -601,14 +601,15 @@ public sealed class PdfPagePresenter : FrameworkElement
 
         if (Session is { } session && PageIndex >= 0 && PageIndex < session.PageCount)
         {
-            var encontrado = session.FindObjectAt(PageIndex, punto.X / zoom, punto.Y / zoom);
+            var encontrado = session.FindHit(PageIndex, punto.X / zoom, punto.Y / zoom);
 
-            if (encontrado is { } objeto)
+            if (encontrado.Kind != PdfStamping.HitKind.None)
             {
                 var alto = session.Pages[PageIndex].Height;
-                var limites = objeto.Bounds;
+                var limites = encontrado;
 
-                _handObject = objeto.Index;
+                _handObject = encontrado.Index;
+                _handStart = (punto.X / zoom, punto.Y / zoom);
                 _objectRect = new Rect(
                     limites.Left * zoom,
                     (alto - limites.Top) * zoom,
@@ -772,7 +773,7 @@ public sealed class PdfPagePresenter : FrameworkElement
 
                 ObjectMoveRequested?.Invoke(
                     this,
-                    new PageObjectEventArgs(PageIndex, objeto, desplazamiento.X / zoomObjeto, desplazamiento.Y / zoomObjeto));
+                    new PageObjectEventArgs(PageIndex, objeto, desplazamiento.X / zoomObjeto, desplazamiento.Y / zoomObjeto, _handStart.X, _handStart.Y));
                 return;
             }
 

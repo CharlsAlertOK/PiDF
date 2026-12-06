@@ -130,6 +130,8 @@ Si Windows bloquea el `.exe` recién compilado (`0x800711C7`), ejecuta con el ho
 pwsh build/run.ps1 -Document C:\ruta\documento.pdf
 ```
 
+> Con Smart App Control activo, **no firmes** los binarios de desarrollo: la firma con un certificado propio hace que Windows los bloquee, mientras que sin firmar arrancan. `build/build.ps1` ya no firma salvo que se pida `-Sign`.
+
 ## Estructura del repositorio
 
 ```

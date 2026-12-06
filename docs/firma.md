@@ -43,6 +43,13 @@ Consecuencias prácticas:
   dando permiso a los binarios que va viendo. Si necesitas iterar rápido, la vía
   es compilar y probar en una máquina virtual, o desactivar SAC (decisión del
   usuario: desactivarlo **no se puede volver a activar** sin reinstalar Windows).
+- **Medido el 5 de diciembre de 2026, con la app ya instalada y usada**: tras
+  recompilar, el binario **firmado** con el certificado de desarrollo fue
+  bloqueado (`PiDF.Cloud.dll`, `0x800711C7`), mientras que el mismo código
+  **sin firmar** arrancó a la primera. Por eso `build/build.ps1` ya **no firma
+  por omisión**: la firma local con un certificado propio solo añade bloqueos.
+  Para firmar hay que pedirlo con `-Sign`, y solo tiene sentido con una CA
+  pública o en un equipo sin SAC.
 - **Para publicar**, hay dos caminos: la Microsoft Store (gratis, firma Microsoft) o un
   certificado de CA pública. Con un `.exe` sin firma, la app no arranca en un Windows 11
   recién instalado que tenga SAC activo.

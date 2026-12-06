@@ -574,6 +574,43 @@ public sealed unsafe class PdfiumPage : IDisposable
     /// Lee las anotaciones que hay en la página, con su tipo, caja, color, texto, autor y
     /// trazos. Es lo que necesita la exportación a XFDF.
     /// </summary>
+    /// <summary>Mueve la anotación indicada el desplazamiento dado, en puntos del PDF.</summary>
+    public unsafe bool MoveAnnotation(int index, double offsetX, double offsetY)
+    {
+        ObjectDisposedException.ThrowIf(_disposed != 0, this);
+
+        if (index < 0 || index >= AnnotationCount)
+        {
+            return false;
+        }
+
+        var annot = PdfiumNative.FPDFPage_GetAnnot(_page, index);
+        if (annot == 0)
+        {
+            return false;
+        }
+
+        try
+        {
+            var rect = new FsRectF();
+            if (!PdfiumNative.FPDFAnnot_GetRect(annot, &rect))
+            {
+                return false;
+            }
+
+            rect.Left += (float)offsetX;
+            rect.Right += (float)offsetX;
+            rect.Top += (float)offsetY;
+            rect.Bottom += (float)offsetY;
+
+            return PdfiumNative.FPDFAnnot_SetRect(annot, &rect);
+        }
+        finally
+        {
+            PdfiumNative.FPDFPage_CloseAnnot(annot);
+        }
+    }
+
     /// <summary>Quita la anotación indicada de la página.</summary>
     public bool RemoveAnnotation(int index)
     {

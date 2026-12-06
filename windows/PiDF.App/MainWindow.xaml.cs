@@ -12,6 +12,7 @@ using PiDF.App.Shell;
 using PiDF.App.ViewModels;
 using PiDF.App.Views;
 using PiDF.App.Controls;
+using PiDF.Pdfium;
 using PiDF.Printing;
 
 namespace PiDF.App;
@@ -432,7 +433,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
     }
 
     private void OnPageObjectMoveRequested(object? sender, PageObjectEventArgs e)
-        => _ = ViewModel.MoveObjectAsync(e.PageIndex, e.ObjectIndex, e.OffsetX, e.OffsetY);
+        => _ = ViewModel.MoveHitAsync(e.PageIndex, e.StartX, e.StartY, e.OffsetX, e.OffsetY);
 
     /// <summary>
     /// Menú del botón derecho: lo que se puede hacer con lo que hay bajo el cursor.
@@ -477,7 +478,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
             menu.Items.Add(quitarNota);
         }
 
-        if (objeto is { } encontrado)
+        if (objeto.Kind != PdfStamping.HitKind.None)
         {
             var mover = new MenuItem { Header = "Mover este objeto" };
 
@@ -490,20 +491,19 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
             })
             {
                 var elemento = new MenuItem { Header = titulo };
-                elemento.Click += (_, _) => _ = ViewModel.MoveObjectAsync(e.PageIndex, encontrado.Index, dx, dy);
+                elemento.Click += (_, _) => _ = ViewModel.MoveHitAsync(e.PageIndex, e.X, e.Y, dx, dy);
                 mover.Items.Add(elemento);
             }
 
             menu.Items.Add(mover);
 
             var quitar = new MenuItem { Header = "Quitar este objeto" };
-            quitar.Click += (_, _) => _ = ViewModel.RemoveObjectAsync(e.PageIndex, encontrado.Index);
+            quitar.Click += (_, _) => _ = ViewModel.RemoveObjectAtAsync(e.PageIndex, e.X, e.Y);
             menu.Items.Add(quitar);
         }
         else
         {
-            var quitarZona = new MenuItem { Header = "Quitar lo que hay en este punto" };
-            quitarZona.Click += (_, _) => _ = ViewModel.RemoveObjectAtAsync(e.PageIndex, e.X, e.Y);
+            var quitarZona = new MenuItem { Header = "Quitar lo que hay en este punto", IsEnabled = false };
             menu.Items.Add(quitarZona);
         }
 

@@ -401,6 +401,143 @@ public static class PdfStamping
         return document.SaveBytes();
     }
 
+    /// <summary>Qué hay en un punto de la página.</summary>
+    public enum HitKind
+    {
+        /// <summary>Nada.</summary>
+        None,
+
+        /// <summary>Un objeto del contenido (imagen, texto, forma).</summary>
+        Content,
+
+        /// <summary>Una anotación (firma, nota, resaltado de otro programa…).</summary>
+        Annotation,
+    }
+
+    /// <summary>Objeto encontrado en un punto, con lo que hace falta para moverlo o quitarlo.</summary>
+    public readonly record struct PageHit(
+        HitKind Kind,
+        int Index,
+        double Left,
+        double Bottom,
+        double Right,
+        double Top);
+
+    /// <summary>
+    /// Busca lo que hay en un punto (puntos del PDF, desde arriba). Se mira primero las
+    /// anotaciones, que se dibujan encima del contenido.
+    /// </summary>
+    public static PageHit FindHit(byte[] source, int pageIndex, double x, double y, string? password = null)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+
+        using var document = PdfiumDocument.Load(source, password);
+        if (pageIndex < 0 || pageIndex >= document.PageCount)
+        {
+            return default;
+        }
+
+        using var page = document.LoadPage(pageIndex);
+
+        var pdfY = page.Height - y;
+        var anotaciones = page.ReadAnnotations();
+        var totalAnotaciones = page.AnnotationCount;
+
+        for (var index = Math.Min(anotaciones.Count, totalAnotaciones) - 1; index >= 0; index--)
+        {
+            var anotacion = anotaciones[index];
+
+            if (x >= anotacion.Left && x <= anotacion.Right && pdfY >= anotacion.Bottom && pdfY <= anotacion.Top)
+            {
+                return new PageHit(HitKind.Annotation, index, anotacion.Left, anotacion.Bottom, anotacion.Right, anotacion.Top);
+            }
+        }
+
+        // El contenido se busca en la misma página ya abierta: no hace falta recargar nada.
+        for (var index = PdfPageContent.CountObjects(page) - 1; index >= 0; index--)
+        {
+            if (PdfPageContent.GetObjectBounds(page, index) is not { } limites)
+            {
+                continue;
+            }
+
+            if (x >= limites.Left && x <= limites.Right && pdfY >= limites.Bottom && pdfY <= limites.Top)
+            {
+                return new PageHit(HitKind.Content, index, limites.Left, limites.Bottom, limites.Right, limites.Top);
+            }
+        }
+
+        return default;
+    }
+
+    /// <summary>Mueve lo que hay en un punto (contenido o anotación) y devuelve el PDF.</summary>
+    public static byte[] MoveHit(
+        byte[] source,
+        int pageIndex,
+        double x,
+        double y,
+        double offsetX,
+        double offsetY,
+        string? password = null)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+
+        var encontrado = FindHit(source, pageIndex, x, y, password);
+        if (encontrado.Kind == HitKind.None)
+        {
+            return source;
+        }
+
+        using var document = PdfiumDocument.Load(source, password);
+        if (pageIndex < 0 || pageIndex >= document.PageCount)
+        {
+            return source;
+        }
+
+        using var page = document.LoadPage(pageIndex);
+
+        if (encontrado.Kind == HitKind.Annotation)
+        {
+            // La Y de la pantalla va hacia abajo; la del PDF, hacia arriba.
+            _ = page.MoveAnnotation(encontrado.Index, offsetX, -offsetY);
+            return document.SaveBytes();
+        }
+
+        _ = PdfPageContent.MoveObject(page, encontrado.Index, offsetX, -offsetY);
+        return document.SaveBytes();
+    }
+
+    /// <summary>Quita lo que hay en un punto, sea contenido o anotación.</summary>
+    public static byte[] RemoveHit(byte[] source, int pageIndex, double x, double y, string? password = null)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+
+        var encontrado = FindHit(source, pageIndex, x, y, password);
+        if (encontrado.Kind == HitKind.None)
+        {
+            return source;
+        }
+
+        using var document = PdfiumDocument.Load(source, password);
+        if (pageIndex < 0 || pageIndex >= document.PageCount)
+        {
+            return source;
+        }
+
+        using var page = document.LoadPage(pageIndex);
+
+        if (encontrado.Kind == HitKind.Annotation)
+        {
+            _ = page.RemoveAnnotation(encontrado.Index);
+        }
+        else
+        {
+            _ = PdfPageContent.RemoveObject(page, encontrado.Index);
+        }
+
+        return document.SaveBytes();
+    }
+
     /// <summary>Quita el objeto de contenido indicado y devuelve el PDF resultante.</summary>
     public static byte[] RemoveObject(byte[] source, int pageIndex, int objectIndex, string? password = null)
     {

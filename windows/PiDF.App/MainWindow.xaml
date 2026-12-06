@@ -404,15 +404,7 @@
                 <TextBlock Style="{StaticResource RibbonLabel}" Text="Ajustar" />
               </StackPanel>
             </Button>
-            <ToggleButton Style="{StaticResource RibbonToggle}"
-                          IsChecked="{Binding IsHandMode}"
-                          AutomationProperties.Name="Mover objetos"
-                          ToolTip="Mano: arrastra cualquier objeto de la página (imágenes, firmas, recuadros) para moverlo">
-              <StackPanel>
-                <ui:SymbolIcon Symbol="HandLeft24" FontSize="22" HorizontalAlignment="Center" />
-                <TextBlock Style="{StaticResource RibbonLabel}" Text="Mover" />
-              </StackPanel>
-            </ToggleButton>
+            <Border Style="{StaticResource RibbonSeparator}" />
             <Border Style="{StaticResource RibbonSeparator}" />
             <Button Style="{StaticResource RibbonButton}"
                     Command="{Binding PreviousPageCommand}"
@@ -550,6 +542,15 @@
                 <TextBlock Style="{StaticResource RibbonLabel}" Text="Enlace" />
               </StackPanel>
             </Button>
+            <ToggleButton Style="{StaticResource RibbonToggle}"
+                          IsChecked="{Binding IsHandMode}"
+                          AutomationProperties.Name="Mover objetos"
+                          ToolTip="Mano: arrastra cualquier objeto de la página (imágenes, firmas, notas, recuadros) para moverlo">
+              <StackPanel>
+                <ui:SymbolIcon Symbol="HandLeft24" FontSize="22" HorizontalAlignment="Center" />
+                <TextBlock Style="{StaticResource RibbonLabel}" Text="Mover" />
+              </StackPanel>
+            </ToggleButton>
             <Border Style="{StaticResource RibbonSeparator}" />
             <Button Style="{StaticResource RibbonButton}"
                     Command="{Binding InsertPagesCommand}"

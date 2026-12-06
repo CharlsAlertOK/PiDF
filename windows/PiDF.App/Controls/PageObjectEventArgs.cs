@@ -6,7 +6,7 @@ namespace PiDF.App.Controls;
 /// Arrastre de un objeto de contenido con la herramienta de mano. El desplazamiento va en
 /// puntos PDF, con el eje Y hacia abajo, igual que el ratón.
 /// </summary>
-public sealed class PageObjectEventArgs(int pageIndex, int objectIndex, double offsetX, double offsetY)
+public sealed class PageObjectEventArgs(int pageIndex, int objectIndex, double offsetX, double offsetY, double startX = 0, double startY = 0)
     : EventArgs
 {
     public int PageIndex { get; } = pageIndex;
@@ -17,6 +17,11 @@ public sealed class PageObjectEventArgs(int pageIndex, int objectIndex, double o
     public double OffsetX { get; } = offsetX;
 
     public double OffsetY { get; } = offsetY;
+
+    /// <summary>Dónde se empezó a arrastrar, en puntos desde la esquina superior izquierda.</summary>
+    public double StartX { get; } = startX;
+
+    public double StartY { get; } = startY;
 }
 
 /// <summary>

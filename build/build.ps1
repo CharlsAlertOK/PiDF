@@ -1,16 +1,13 @@
 ﻿<#
 .SYNOPSIS
-    Compila PiDF y firma los binarios resultantes.
+    Compila PiDF.
 
 .DESCRIPTION
-    Windows 11 con Smart App Control activo bloquea los ejecutables y DLL sin
-    reputacion que no tienen una firma valida. Por eso el ciclo de desarrollo
-    local termina con una firma Authenticode usando el certificado de desarrollo
-    creado por build/new-dev-cert.ps1.
-
-    Si no hay certificado, se avisa y se deja la compilacion sin firmar: en ese
-    caso la aplicacion solo se podra ejecutar en equipos sin Smart App Control
-    (o mediante CI).
+    Por omision NO firma: con Smart App Control activo, una firma hecha con un
+    certificado propio (que no es de una CA publica) hace que Windows bloquee el
+    arranque con 0x800711C7, mientras que el mismo binario sin firmar se ejecuta
+    sin problema. La firma se reserva para el CI, que es donde se publican las
+    versiones.
 
 .PARAMETER Configuration
     Debug (por defecto) o Release.
@@ -18,8 +15,8 @@
 .PARAMETER Thumbprint
     Huella del certificado. Si se omite se busca uno con asunto "piDF Development".
 
-.PARAMETER SkipSign
-    Compila sin firmar.
+.PARAMETER Sign
+    Firma los binarios (solo fuera de un equipo con Smart App Control).
 
 .PARAMETER Run
     Ejecuta la aplicacion al terminar (con el primer archivo PDF que se indique).
@@ -31,7 +28,7 @@ param(
 
     [string] $Thumbprint,
 
-    [switch] $SkipSign,
+    [switch] $Sign,
 
     [switch] $Run,
 
@@ -57,7 +54,7 @@ try {
     & $DotNet build -c $Configuration --nologo
     if ($LASTEXITCODE -ne 0) { throw 'La compilacion ha fallado.' }
 
-    if (-not $SkipSign) {
+    if ($Sign) {
         if ([string]::IsNullOrWhiteSpace($Thumbprint)) {
             $Thumbprint = (Get-ChildItem Cert:\CurrentUser\My |
                 Where-Object { $_.Subject -like '*CN=piDF Development*' -and $_.HasPrivateKey } |
@@ -66,7 +63,7 @@ try {
         }
 
         if ([string]::IsNullOrWhiteSpace($Thumbprint)) {
-            Write-Warning 'No hay certificado de desarrollo. Ejecuta build/new-dev-cert.ps1 o usa -SkipSign.'
+            Write-Warning 'No hay certificado de desarrollo. Ejecuta build/new-dev-cert.ps1 o compila sin -Sign.'
         }
         else {
             $output = "windows\PiDF.App\bin\$Configuration\net10.0-windows10.0.19041.0"
