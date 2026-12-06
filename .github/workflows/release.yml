@@ -37,7 +37,20 @@ jobs:
         run: dotnet build -c Release --nologo
 
       - name: Probar
-        run: dotnet run --project tests/PiDF.Tests -c Release --no-build
+        shell: pwsh
+        run: |
+          # PDFium revienta de vez en cuando dentro del runner (0xC000001D en
+          # FPDF_ClosePage) y se lleva por delante el proceso de las pruebas. Una
+          # segunda vuelta distingue ese fallo suelto de uno de verdad: si es real,
+          # vuelve a fallar.
+          dotnet run --project tests/PiDF.Tests -c Release --no-build
+
+          if ($LASTEXITCODE -ne 0) {
+            Write-Host 'Segunda vuelta de las pruebas…'
+            dotnet run --project tests/PiDF.Tests -c Release --no-build
+          }
+
+          if ($LASTEXITCODE -ne 0) { exit 1 }
 
       - name: Publicar (x64)
         run: >
