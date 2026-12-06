@@ -384,7 +384,7 @@ public sealed class RemotePrintPage : ContentPage
                 trabajo.StoragePath,
                 CancellationToken.None);
 
-            var ruta = Path.Combine(FileSystem.CacheDirectory, trabajo.FileName);
+            var ruta = System.IO.Path.Combine(FileSystem.CacheDirectory, trabajo.FileName);
             await File.WriteAllBytesAsync(ruta, contenido);
 
             await Launcher.Default.OpenAsync(new OpenFileRequest(trabajo.FileName, new ReadOnlyFile(ruta)));
@@ -524,7 +524,7 @@ public sealed class RemotePrintPage : ContentPage
                 detectadas,
                 new LabelExportOptions { LabelSize = LabelSize.FourBySix, RotateToFitLabel = true });
 
-            var baseNombre = Path.GetFileNameWithoutExtension(nombre);
+            var baseNombre = System.IO.Path.GetFileNameWithoutExtension(nombre);
             for (var i = 0; i < recortadas.Count; i++)
             {
                 resultado.Add(($"{baseNombre}-etiqueta-{i + 1}.pdf", recortadas[i]));

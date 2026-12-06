@@ -1,5 +1,4 @@
 using Android.Content;
-using Android.Provider;
 
 namespace PiDF.Mobile;
 
@@ -9,6 +8,10 @@ namespace PiDF.Mobile;
 /// </summary>
 public static class PdfIntent
 {
+    // Es el nombre de columna de OpenableColumns, que en las bibliotecas nuevas
+    // quedó obsoleto: la cadena no cambia nunca.
+    private const string ColumnaNombre = "_display_name";
+
     private static string? _nombre;
     private static byte[]? _contenido;
 
@@ -75,10 +78,10 @@ public static class PdfIntent
 
         try
         {
-            using var cursor = contexto.ContentResolver?.Query(uri, [OpenableColumns.DisplayName], null, null, null);
+            using var cursor = contexto.ContentResolver?.Query(uri, [ColumnaNombre], null, null, null);
             if (cursor is not null && cursor.MoveToFirst())
             {
-                var indice = cursor.GetColumnIndex(OpenableColumns.DisplayName);
+                var indice = cursor.GetColumnIndex(ColumnaNombre);
                 if (indice >= 0)
                 {
                     return cursor.GetString(indice);
