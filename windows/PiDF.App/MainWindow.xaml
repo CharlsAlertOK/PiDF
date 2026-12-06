@@ -1157,21 +1157,140 @@
           </Border>
         </Popup>
 
-        <!-- Estado vacío -->
-        <StackPanel HorizontalAlignment="Center"
-                    VerticalAlignment="Center"
-                    IsHitTestVisible="False"
-                    Visibility="{Binding Session, Converter={StaticResource NullToVisibility}}">
-          <TextBlock HorizontalAlignment="Center"
-                     FontSize="44"
-                     FontWeight="Light"
-                     Text="πDF" />
-          <TextBlock Margin="0,10,0,0"
-                     HorizontalAlignment="Center"
-                     FontSize="14"
-                     Opacity="0.65"
-                     Text="Arrastra un PDF aquí o pulsa Abrir" />
-        </StackPanel>
+        <!-- Inicio: qué se puede hacer y los últimos documentos -->
+        <Grid Margin="36,28,36,20"
+              Visibility="{Binding Session, Converter={StaticResource NullToVisibility}}">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto" MinWidth="300" />
+            <ColumnDefinition Width="*" />
+          </Grid.ColumnDefinitions>
+
+          <StackPanel Grid.Column="0"
+                      Width="300"
+                      Margin="0,0,34,0"
+                      VerticalAlignment="Top">
+            <TextBlock FontSize="42" FontWeight="Light" Text="πDF" />
+            <TextBlock Margin="0,6,0,0"
+                       FontSize="13"
+                       Opacity="0.7"
+                       TextWrapping="Wrap"
+                       Text="Visor y editor de PDF. Gratis, sin cuenta y sin conexión: nada sale del equipo salvo que tú lo mandes a la nube." />
+            <Button Margin="0,22,0,0"
+                    Height="44"
+                    Command="{Binding OpenCommand}"
+                    Content="Abrir un PDF"
+                    FontSize="14"
+                    FontWeight="SemiBold" />
+            <Button Margin="0,8,0,0"
+                    Height="38"
+                    Command="{Binding ShowCloudCommand}"
+                    Content="Nube e impresión" />
+            <Button Margin="0,8,0,0"
+                    Height="38"
+                    Command="{Binding ShowAccountCommand}"
+                    Content="Mi cuenta y licencia" />
+            <TextBlock Margin="0,16,0,0"
+                       FontSize="12"
+                       Opacity="0.65"
+                       TextWrapping="Wrap"
+                       Text="{Binding CloudSummary}" />
+          </StackPanel>
+
+          <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto">
+            <StackPanel>
+              <TextBlock FontSize="15" FontWeight="SemiBold" Text="Últimos documentos" />
+              <TextBlock Margin="0,4,0,0"
+                         FontSize="12"
+                         Opacity="0.6"
+                         Text="Se abre de un clic, con el sitio del que salió cada uno." />
+
+              <ItemsControl Margin="0,10,0,0" ItemsSource="{Binding RecentDocumentsItems}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <Button Margin="0,0,0,4"
+                            Padding="10,8"
+                            HorizontalContentAlignment="Stretch"
+                            Background="Transparent"
+                            BorderThickness="0"
+                            Command="{Binding DataContext.OpenRecentCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                            CommandParameter="{Binding}"
+                            ToolTip="{Binding Path}">
+                      <StackPanel>
+                        <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                        <TextBlock FontSize="11" Opacity="0.6" Text="{Binding Detail}" />
+                      </StackPanel>
+                    </Button>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+
+              <TextBlock Margin="0,10,0,0"
+                         FontSize="12"
+                         Opacity="0.6"
+                         Text="Aquí irán saliendo los PDF que abras, también los de la nube.">
+                <TextBlock.Style>
+                  <Style TargetType="TextBlock">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                    <Style.Triggers>
+                      <DataTrigger Binding="{Binding RecentDocumentsItems.Count}" Value="0">
+                        <Setter Property="Visibility" Value="Visible" />
+                      </DataTrigger>
+                    </Style.Triggers>
+                  </Style>
+                </TextBlock.Style>
+              </TextBlock>
+
+              <StackPanel Margin="0,18,0,0">
+                <StackPanel.Style>
+                  <Style TargetType="StackPanel">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                    <Style.Triggers>
+                      <DataTrigger Binding="{Binding CloudSignedIn}" Value="True">
+                        <Setter Property="Visibility" Value="Visible" />
+                      </DataTrigger>
+                    </Style.Triggers>
+                  </Style>
+                </StackPanel.Style>
+
+                <TextBlock FontSize="15" FontWeight="SemiBold" Text="En la nube" />
+                <TextBlock Margin="0,4,0,0"
+                           FontSize="12"
+                           Opacity="0.6"
+                           Text="Los últimos trabajos de la cuenta: se abren aquí mismo." />
+
+                <ListBox Margin="0,8,0,0"
+                         MaxHeight="190"
+                         Background="Transparent"
+                         BorderThickness="0"
+                         ItemsSource="{Binding CloudJobs}"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                  <ListBox.ItemContainerStyle>
+                    <Style TargetType="ListBoxItem">
+                      <Setter Property="Padding" Value="0" />
+                      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                    </Style>
+                  </ListBox.ItemContainerStyle>
+                  <ListBox.ItemTemplate>
+                    <DataTemplate>
+                      <Button Margin="0,0,0,4"
+                              Padding="10,8"
+                              HorizontalContentAlignment="Stretch"
+                              Background="Transparent"
+                              BorderThickness="0"
+                              Command="{Binding DataContext.OpenCloudJobCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                              CommandParameter="{Binding}">
+                        <StackPanel>
+                          <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+                          <TextBlock FontSize="11" Opacity="0.6" Text="{Binding Subtitle}" />
+                        </StackPanel>
+                      </Button>
+                    </DataTemplate>
+                  </ListBox.ItemTemplate>
+                </ListBox>
+              </StackPanel>
+            </StackPanel>
+          </ScrollViewer>
+        </Grid>
 
         <!-- Avisos de la zona marcada: recorte, redacción y campo, apilados arriba -->
         <StackPanel HorizontalAlignment="Center" VerticalAlignment="Top">

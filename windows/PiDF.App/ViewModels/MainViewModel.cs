@@ -325,7 +325,171 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     private int _searchHitIndex = -1;
     private string _searchQuery = string.Empty;
 
-    public MainViewModel(Dispatcher dispatcher) => _dispatcher = dispatcher;
+    private readonly PiDF.App.Cloud.CloudViewModel? _cloud;
+
+    public MainViewModel(Dispatcher dispatcher, PiDF.App.Cloud.CloudViewModel? cloud = null)
+    {
+        _dispatcher = dispatcher;
+        _cloud = cloud;
+
+        foreach (var reciente in RecentDocuments.Load())
+        {
+            RecentDocumentsItems.Add(reciente);
+        }
+
+        if (_cloud is not null)
+        {
+            _cloud.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName is nameof(PiDF.App.Cloud.CloudViewModel.IsSignedIn)
+                    or nameof(PiDF.App.Cloud.CloudViewModel.AccountText))
+                {
+                    OnPropertyChanged(nameof(CloudSummary));
+                    OnPropertyChanged(nameof(CloudSignedIn));
+                }
+            };
+        }
+    }
+
+    /// <summary>Últimos documentos abiertos, con el sitio del que salieron.</summary>
+    public System.Collections.ObjectModel.ObservableCollection<RecentDocument> RecentDocumentsItems { get; } = [];
+
+    /// <summary>Trabajos de la nube de la cuenta, para abrirlos desde el inicio.</summary>
+    public System.Collections.ObjectModel.ObservableCollection<PiDF.App.Cloud.CloudJobItem>? CloudJobs => _cloud?.Jobs;
+
+    /// <summary>Resumen de la cuenta para el inicio: correo y plan, o «sin sesión».</summary>
+    public string CloudSummary => _cloud is null
+        ? "Sin nube configurada."
+        : _cloud.IsSignedIn
+            ? _cloud.AccountText
+            : "Sin sesión: entra en la nube para imprimir a distancia y ver tus documentos.";
+
+    /// <summary>Hay sesión abierta en la nube.</summary>
+    public bool CloudSignedIn => _cloud?.IsSignedIn == true;
+
+    /// <summary>El usuario pidió ver la cuenta y la licencia.</summary>
+    public event Action? AccountRequested;
+
+    [RelayCommand]
+    private void ShowCloud() => CloudRequested?.Invoke();
+
+    [RelayCommand]
+    private void ShowAccount() => AccountRequested?.Invoke();
+
+    /// <summary>Apunta el documento en el historial del inicio.</summary>
+    private void Remember(string name, string? path, string? cloudPath, string origin)
+    {
+        var existente = RecentDocumentsItems.FirstOrDefault(otro =>
+            string.Equals(otro.Path, path, StringComparison.OrdinalIgnoreCase)
+            && string.Equals(otro.CloudStoragePath, cloudPath, StringComparison.OrdinalIgnoreCase));
+
+        if (existente is not null)
+        {
+            RecentDocumentsItems.Remove(existente);
+        }
+
+        RecentDocumentsItems.Insert(0, new RecentDocument
+        {
+            Name = name,
+            Path = path,
+            CloudStoragePath = cloudPath,
+            Origin = origin,
+            OpenedAt = DateTimeOffset.Now,
+        });
+
+        while (RecentDocumentsItems.Count > 15)
+        {
+            RecentDocumentsItems.RemoveAt(RecentDocumentsItems.Count - 1);
+        }
+
+        RecentDocuments.Save(RecentDocumentsItems);
+    }
+
+    [RelayCommand]
+    private async Task OpenRecentAsync(RecentDocument? item)
+    {
+        if (item is null)
+        {
+            return;
+        }
+
+        try
+        {
+            if (!string.IsNullOrWhiteSpace(item.Path) && File.Exists(item.Path))
+            {
+                await LoadAsync(item.Path).ConfigureAwait(true);
+                return;
+            }
+
+            if (!string.IsNullOrWhiteSpace(item.CloudStoragePath)
+                && _cloud?.Client is { IsSignedIn: true } cliente)
+            {
+                await DescargarYAbrirAsync(cliente, item.CloudStoragePath, item.Name).ConfigureAwait(true);
+                return;
+            }
+
+            StatusText = $"«{item.Name}» ya no está donde estaba.";
+            RecentDocumentsItems.Remove(item);
+            RecentDocuments.Save(RecentDocumentsItems);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or PdfiumException)
+        {
+            StatusText = $"No se pudo abrir «{item.Name}»: {exception.Message}";
+        }
+    }
+
+    /// <summary>Abre en el editor un trabajo de la nube y lo apunta en el historial.</summary>
+    [RelayCommand]
+    private async Task OpenCloudJobAsync(PiDF.App.Cloud.CloudJobItem? item)
+    {
+        if (item is null)
+        {
+            return;
+        }
+
+        if (_cloud?.Client is not { IsSignedIn: true } cliente)
+        {
+            StatusText = "Entra en la nube para abrir sus documentos.";
+            CloudRequested?.Invoke();
+            return;
+        }
+
+        try
+        {
+            await DescargarYAbrirAsync(cliente, item.Job.StoragePath, item.Job.FileName).ConfigureAwait(true);
+        }
+        catch (Exception exception) when (exception is PiDF.Cloud.CloudException or IOException or PdfiumException)
+        {
+            StatusText = $"No se pudo abrir desde la nube: {exception.Message}";
+        }
+    }
+
+    private async Task DescargarYAbrirAsync(PiDF.Cloud.SupabaseClient cliente, string storagePath, string nombre)
+    {
+        IsBusy = true;
+        try
+        {
+            StatusText = $"Descargando «{nombre}» de la nube…";
+
+            var content = await cliente.DownloadFileAsync(
+                PiDF.Cloud.CloudPrintService.BucketName,
+                storagePath,
+                CancellationToken.None).ConfigureAwait(true);
+
+            var carpeta = Path.Combine(Path.GetTempPath(), "PiDF");
+            Directory.CreateDirectory(carpeta);
+
+            var ruta = Path.Combine(carpeta, Path.GetFileName(nombre));
+            await File.WriteAllBytesAsync(ruta, content).ConfigureAwait(true);
+
+            await LoadAsync(ruta).ConfigureAwait(true);
+            Remember(nombre, ruta, storagePath, "nube");
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
 
     public System.Collections.ObjectModel.ObservableCollection<PdfPageItem> Pages { get; } = [];
 
@@ -399,6 +563,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                 IsThumbnailsVisible = true;
                 UpdateTitle();
                 StatusText = $"{session.PageCount} página(s) · PDFium";
+                Remember(Path.GetFileName(path), path, null, "local");
                 return;
             }
             catch (PdfiumException exception) when (exception.IsPasswordError)

@@ -42,13 +42,14 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         // La cuenta y el servidor viven con la ventana, aunque esté oculta en la bandeja.
         _cloud = new CloudViewModel(AppSettings.Load());
 
-        var viewModel = new MainViewModel(Dispatcher);
+        var viewModel = new MainViewModel(Dispatcher, _cloud);
         viewModel.ScrollToPageRequested += ScrollToPage;
         viewModel.EditViewRestoreRequested += RestoreEditView;
         viewModel.FitWidthRequested += ApplyFitWidth;
         viewModel.LabelsRequested += OpenLabelAssistant;
         viewModel.PrintRequested += PrintCurrentDocument;
         viewModel.CloudRequested += OpenCloud;
+        viewModel.AccountRequested += OpenAccount;
         viewModel.PropertyChanged += OnViewModelPropertyChanged;
         DataContext = viewModel;
 
@@ -1092,6 +1093,19 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
 
     private void OnPageTextSelectionChanged(object? sender, PageTextSelectionEventArgs e)
         => ViewModel.SetTextSelection(e.PageIndex, e.Start, e.Length);
+
+    /// <summary>Ventana «Mi cuenta»: plan, licencia, puntos y dispositivos.</summary>
+    private void OpenAccount()
+    {
+        var cuenta = new PiDF.App.Cloud.AccountViewModel(
+            _cloud.Client,
+            _cloud.ProjectUrl,
+            _cloud.ProjectKey,
+            _cloud.DeviceKey,
+            _cloud.AccountText);
+
+        new AccountWindow(cuenta) { Owner = this }.ShowDialog();
+    }
 
     /// <summary>
     /// La ventana de la nube se abre sin bloquear, y el modelo se conserva para que el
