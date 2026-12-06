@@ -722,6 +722,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
     {
         if (_notaIndice < 0)
         {
+            ViewModel.StatusText = "Esta nota ya no está en el documento. Vuelve a abrirla desde el sobre.";
             return;
         }
 
@@ -764,8 +765,28 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
             return;
         }
 
+        // Los clics dentro del propio panel (lápiz, disco, cerrar, el texto) no la cierran.
+        if (NotePopup.Child is DependencyObject panel && EsDentro(e.OriginalSource as DependencyObject, panel))
+        {
+            return;
+        }
+
         _notaIndice = -1;
         NotePopup.IsOpen = false;
+    }
+
+    /// <summary>Si el elemento está dentro del panel de la nota.</summary>
+    private static bool EsDentro(DependencyObject? elemento, DependencyObject panel)
+    {
+        for (var actual = elemento; actual is not null; actual = System.Windows.Media.VisualTreeHelper.GetParent(actual))
+        {
+            if (ReferenceEquals(actual, panel))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private void OnPageHandStatus(object? sender, string mensaje) => ViewModel.StatusText = mensaje;
