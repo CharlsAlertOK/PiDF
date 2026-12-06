@@ -879,9 +879,26 @@ public sealed class ViewerPage : ContentPage
             _estado.Text = "Anotando…";
             await Task.Yield();
 
+            string? texto = null;
+
+            if (tipo.Value == AnnotationKind.Note)
+            {
+                texto = await DisplayPromptAsync(
+                    "Nueva nota",
+                    "Escribe el texto de la nota:",
+                    "Guardar",
+                    "Cancelar",
+                    "Texto de la nota",
+                    maxLength: 1000);
+
+                if (texto is null)
+                {
+                    _estado.Text = "Nota cancelada.";
+                    return;
+                }
+            }
+
             byte[] actualizado;
-            AnnotationRect rectGuardado = default;
-            string colorGuardado = "#FFD400";
 
             using (var documento = PdfiumDocument.Load(_contenido, _clave))
             {
@@ -900,30 +917,79 @@ public sealed class ViewerPage : ContentPage
 
                 var izquierda = Math.Clamp(x - (ancho / 2), 0, Math.Max(0, pagina.Width - ancho));
                 var abajo = Math.Clamp(y - (alto / 2), 0, Math.Max(0, pagina.Height - alto));
+                var derecha = izquierda + ancho;
+                var arriba = abajo + alto;
 
-                var anotacion = new Annotation
+                // Las marcas y la flecha se pintan dentro del contenido: si no, solo se verían
+                // en esta app, porque el motor no genera la apariencia de esas anotaciones.
+                if (tipo.Value is AnnotationKind.Highlight
+                    or AnnotationKind.Underline
+                    or AnnotationKind.StrikeOut
+                    or AnnotationKind.Square)
                 {
-                    Page = pageIndex,
-                    Kind = tipo.Value,
-                    Rect = new AnnotationRect(izquierda, abajo, izquierda + ancho, abajo + alto),
-                    Color = ColorForKind(tipo.Value),
-                    Contents = tipo.Value == AnnotationKind.Note ? "Nota" : null,
-                };
+                    var (rojo, verde, azul) = AnnotationBridge.DescomponerColor(ColorForKind(tipo.Value));
 
-                rectGuardado = anotacion.Rect;
-                colorGuardado = anotacion.Color;
+                    var marca = tipo.Value switch
+                    {
+                        AnnotationKind.Highlight => PdfStamping.PageMark.Highlight,
+                        AnnotationKind.Underline => PdfStamping.PageMark.Underline,
+                        AnnotationKind.StrikeOut => PdfStamping.PageMark.StrikeOut,
+                        _ => PdfStamping.PageMark.Box,
+                    };
 
-                var anotacionEscrita = AnnotationBridge.Apply(documento, [anotacion]);
-                if (anotacionEscrita == 0)
-                {
-                    throw new InvalidOperationException("el motor no aceptó la anotación (página fuera de rango o tipo no soportado).");
+                    var area = new EditArea(
+                        pageIndex,
+                        izquierda,
+                        pagina.Height - arriba,
+                        derecha,
+                        pagina.Height - abajo);
+
+                    actualizado = PdfStamping.Mark(_contenido, area, marca, rojo, verde, azul, 1.5, _clave);
                 }
-                actualizado = documento.SaveBytes();
+                else if (tipo.Value == AnnotationKind.Arrow)
+                {
+                    var (rojo, verde, azul) = AnnotationBridge.DescomponerColor(ColorForKind(tipo.Value));
+                    var medio = abajo + (alto / 2);
+
+                    actualizado = PdfStamping.Arrow(
+                        _contenido,
+                        pageIndex,
+                        izquierda,
+                        medio,
+                        derecha,
+                        medio,
+                        rojo,
+                        verde,
+                        azul,
+                        2,
+                        _clave);
+                }
+                else
+                {
+                    var anotacion = new Annotation
+                    {
+                        Page = pageIndex,
+                        Kind = tipo.Value,
+                        Rect = new AnnotationRect(izquierda, abajo, derecha, arriba),
+                        Color = ColorForKind(tipo.Value),
+                        Contents = tipo.Value == AnnotationKind.Note
+                            ? (string.IsNullOrWhiteSpace(texto) ? "Nota" : texto)
+                            : null,
+                    };
+
+                    if (AnnotationBridge.Apply(documento, [anotacion]) == 0)
+                    {
+                        throw new InvalidOperationException(
+                            "el motor no aceptó la anotación (página fuera de rango o tipo no soportado).");
+                    }
+
+                    _pintadas.Add(new Pintada(pageIndex, anotacion.Rect, anotacion.Color, null));
+                    actualizado = documento.SaveBytes();
+                }
             }
 
             _contenido = actualizado;
             _pendiente = null;
-            _pintadas.Add(new Pintada(pageIndex, rectGuardado, colorGuardado, null));
 
             await RenderAsync();
             _estado.Text = $"Anotación añadida en la página {pageIndex + 1}. Usa «Más → Compartir el PDF» para guardarla.";
