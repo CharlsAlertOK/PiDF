@@ -1003,6 +1003,7 @@
                                            Session="{Binding Session}"
                                            TextSelection="{Binding DataContext.TextSelection, RelativeSource={RelativeSource AncestorType={x:Type Window}}}"
                                            TextSelectionChanged="OnPageTextSelectionChanged"
+                                           TextMarkRequested="OnPageTextMarkRequested"
                                            Zoom="{Binding DataContext.Zoom, RelativeSource={RelativeSource AncestorType={x:Type Window}}}" />
               </DataTemplate>
             </ItemsControl.ItemTemplate>

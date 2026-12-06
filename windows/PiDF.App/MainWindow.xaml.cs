@@ -548,6 +548,9 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
     private void OnPageObjectResizeRequested(object? sender, PageObjectResizeEventArgs e)
         => _ = ViewModel.ScaleObjectAtAsync(e.PageIndex, e.X, e.Y, e.FactorX, e.FactorY);
 
+    private void OnPageTextMarkRequested(object? sender, PageTextMarkEventArgs e)
+        => _ = ViewModel.MarkTextAsync(e.PageIndex, e.Boxes);
+
     private void OnPageHandStatus(object? sender, string mensaje) => ViewModel.StatusText = mensaje;
 
     /// <summary>Menú «Insertar»: todo lo que se puede añadir al documento en un solo sitio.</summary>

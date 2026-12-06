@@ -327,6 +327,85 @@ public static class PdfStamping
     }
 
     /// <summary>
+    /// Pinta la misma marca en varias zonas de una página de golpe. Es lo que necesita
+    /// resaltar un texto seleccionado, que ocupa varias líneas y hay que abrir el PDF una vez.
+    /// </summary>
+    /// <returns>El PDF con las marcas, o el mismo si ninguna zona era válida.</returns>
+    public static byte[] MarkMany(
+        byte[] source,
+        int pageIndex,
+        IReadOnlyList<(double Left, double Top, double Right, double Bottom)> areas,
+        PageMark mark,
+        byte red,
+        byte green,
+        byte blue,
+        double strokeWidth = 1.5,
+        string? password = null)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        ArgumentNullException.ThrowIfNull(areas);
+
+        if (areas.Count == 0)
+        {
+            return source;
+        }
+
+        using var document = PdfiumDocument.Load(source, password);
+
+        if (pageIndex < 0 || pageIndex >= document.PageCount)
+        {
+            return source;
+        }
+
+        using var page = document.LoadPage(pageIndex);
+        var alto = page.Height;
+        var pintadas = 0;
+
+        foreach (var area in areas)
+        {
+            var izquierda = Math.Min(area.Left, area.Right);
+            var derecha = Math.Max(area.Left, area.Right);
+            var arriba = Math.Min(area.Top, area.Bottom);
+            var abajo = Math.Max(area.Top, area.Bottom);
+
+            if (derecha - izquierda < 0.5 || abajo - arriba < 0.5)
+            {
+                continue;
+            }
+
+            var abajoPdf = alto - abajo;
+            var arribaPdf = alto - arriba;
+
+            var hecho = mark switch
+            {
+                PageMark.Highlight => PdfPageContent.HighlightArea(
+                    page, izquierda, abajoPdf, derecha, arribaPdf, red, green, blue),
+                PageMark.Box => PdfPageContent.StrokeRectangle(
+                    page, izquierda, abajoPdf, derecha, arribaPdf, red, green, blue, strokeWidth),
+                PageMark.Underline => PdfPageContent.StrokeLine(
+                    page, izquierda, abajoPdf, derecha, abajoPdf, red, green, blue, strokeWidth),
+                _ => PdfPageContent.StrokeLine(
+                    page,
+                    izquierda,
+                    (abajoPdf + arribaPdf) / 2,
+                    derecha,
+                    (abajoPdf + arribaPdf) / 2,
+                    red,
+                    green,
+                    blue,
+                    strokeWidth),
+            };
+
+            if (hecho)
+            {
+                pintadas++;
+            }
+        }
+
+        return pintadas == 0 ? source : document.SaveBytes();
+    }
+
+    /// <summary>
     /// Busca el objeto de contenido que hay en un punto y devuelve sus límites en puntos del
     /// PDF (origen abajo a la izquierda), o <c>null</c> si no hay nada ahí.
     /// </summary>

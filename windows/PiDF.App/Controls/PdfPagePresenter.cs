@@ -120,6 +120,8 @@ public sealed class PdfPagePresenter : FrameworkElement
     private Task<PdfTextLayout>? _layoutTask;
     private int _layoutPageIndex = -1;
     private int _textAnchor = -1;
+    private int _textoInicio;
+    private int _textoLongitud;
     private bool _selecting;
     private PdfSearchHighlight? _pendingFocus;
     private List<Point>? _stroke;
@@ -209,6 +211,9 @@ public sealed class PdfPagePresenter : FrameworkElement
 
     /// <summary>El usuario ha estirado una esquina del objeto seleccionado.</summary>
     public event EventHandler<PageObjectResizeEventArgs>? ObjectResizeRequested;
+
+    /// <summary>El usuario ha seleccionado texto con una herramienta de marca.</summary>
+    public event EventHandler<PageTextMarkEventArgs>? TextMarkRequested;
 
     /// <summary>El usuario ha pulsado con el botón derecho sobre la página.</summary>
     public event EventHandler<PageContextEventArgs>? ContextRequested;
@@ -601,6 +606,13 @@ public sealed class PdfPagePresenter : FrameworkElement
             return;
         }
 
+        // Resaltar, subrayar y tachar trabajan sobre el texto: se selecciona texto y se marca.
+        if (EsHerramientaDeTexto)
+        {
+            SelectText(e);
+            return;
+        }
+
         // Doble clic sobre una nota o un comentario: se abre su menú para poder leerlo.
         if (e.ClickCount >= 2
             && string.IsNullOrEmpty(AnnotationTool)
@@ -672,6 +684,13 @@ public sealed class PdfPagePresenter : FrameworkElement
     }
 
     private bool IsInkTool => AnnotationTool is "Ink" or "Arrow";
+
+    /// <summary>
+    /// Herramientas que se aplican sobre el texto que se selecciona, como en Word: se arrastra
+    /// por encima de las palabras y se marca exactamente eso, no un recuadro.
+    /// </summary>
+    private bool EsHerramientaDeTexto
+        => AnnotationTool is "Highlight" or "Underline" or "StrikeOut";
 
     /// <summary>
     /// Si la herramienta de mano está activa. Se mira la propiedad enlazada y, como
@@ -851,9 +870,22 @@ public sealed class PdfPagePresenter : FrameworkElement
         if (e.ClickCount >= 2)
         {
             var word = _layout.WordAt(index);
+            _textoInicio = word.Start;
+            _textoLongitud = word.Length;
+
             TextSelectionChanged?.Invoke(
                 this,
                 new PageTextSelectionEventArgs(PageIndex, word.Start, word.Length));
+
+            // Doble clic con una herramienta de marca: se marca la palabra entera.
+            if (EsHerramientaDeTexto && word.Length > 0)
+            {
+                var cajas = _layout.Rectangles(word.Start, word.Length);
+                if (cajas.Count > 0)
+                {
+                    TextMarkRequested?.Invoke(this, new PageTextMarkEventArgs(PageIndex, cajas));
+                }
+            }
 
             e.Handled = true;
             return;
@@ -876,9 +908,12 @@ public sealed class PdfPagePresenter : FrameworkElement
     {
         var start = Math.Min(anchor, focus);
         var end = Math.Max(anchor, focus) + 1;
+        _textoInicio = start;
+        _textoLongitud = Math.Max(0, end - start);
+
         TextSelectionChanged?.Invoke(
             this,
-            new PageTextSelectionEventArgs(PageIndex, start, Math.Max(0, end - start)));
+            new PageTextSelectionEventArgs(PageIndex, start, _textoLongitud));
     }
 
     private void OnMouseMove(object sender, System.Windows.Input.MouseEventArgs e)
@@ -1067,6 +1102,17 @@ public sealed class PdfPagePresenter : FrameworkElement
         {
             _selecting = false;
             ReleaseMouseCapture();
+
+            // Con resaltar, subrayar o tachar: se marca justo el texto seleccionado.
+            if (EsHerramientaDeTexto && _textoLongitud > 0 && _layout is not null)
+            {
+                var cajas = _layout.Rectangles(_textoInicio, _textoLongitud);
+                if (cajas.Count > 0)
+                {
+                    TextMarkRequested?.Invoke(this, new PageTextMarkEventArgs(PageIndex, cajas));
+                }
+            }
+
             return;
         }
 
@@ -1199,7 +1245,16 @@ public sealed class PdfPagePresenter : FrameworkElement
     }
 
     private static void OnAnnotationToolChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
-        => ((PdfPagePresenter)d).ActualizarCursor();
+    {
+        var presenter = (PdfPagePresenter)d;
+        presenter.ActualizarCursor();
+
+        // Marcar texto necesita el texto medido: se pide ya para que el primer arrastre sirva.
+        if (e.NewValue is "Highlight" or "Underline" or "StrikeOut")
+        {
+            presenter.EnsureTextLayout();
+        }
+    }
 
     private static Pen CreateObjectPen()
     {

@@ -990,6 +990,48 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             $"Tamaño cambiado en la página {pageIndex + 1}.").ConfigureAwait(true);
     }
 
+    /// <summary>
+    /// Resalta, subraya o tacha exactamente el texto seleccionado: una marca por cada línea
+    /// que ocupa la selección, igual que en Word.
+    /// </summary>
+    public Task MarkTextAsync(int pageIndex, IReadOnlyList<PdfTextBox> boxes)
+    {
+        if (CurrentAnnotationKind is not { } kind
+            || kind is not (AnnotationKind.Highlight or AnnotationKind.Underline or AnnotationKind.StrikeOut)
+            || boxes.Count == 0)
+        {
+            return Task.CompletedTask;
+        }
+
+        var marca = kind switch
+        {
+            AnnotationKind.Highlight => PdfStamping.PageMark.Highlight,
+            AnnotationKind.Underline => PdfStamping.PageMark.Underline,
+            _ => PdfStamping.PageMark.StrikeOut,
+        };
+
+        var color = kind == AnnotationKind.Highlight ? HighlightColor : MarkColor;
+        var (rojo, verde, azul) = ParseColor(color, kind);
+        var grosor = kind == AnnotationKind.Highlight ? 1 : MarkStrokeWidth;
+
+        var areas = new List<(double Left, double Top, double Right, double Bottom)>(boxes.Count);
+
+        foreach (var box in boxes)
+        {
+            // El marcador engorda hacia arriba, como cuando se pasa el rotulador por encima.
+            var top = kind == AnnotationKind.Highlight && HighlightWidth > 1.01
+                ? box.Top - ((box.Bottom - box.Top) * (HighlightWidth - 1))
+                : box.Top;
+
+            areas.Add((box.Left, top, box.Right, box.Bottom));
+        }
+
+        return ApplyEditAsync(
+            content => PdfStamping.MarkMany(content, pageIndex, areas, marca, rojo, verde, azul, grosor, _password),
+            $"{DescribirMarca(kind)} aplicado al texto de la página {pageIndex + 1}. Guarda para conservarlo.",
+            keepPage: pageIndex + 1);
+    }
+
     /// <summary>Traza de diagnóstico del movimiento, en el mismo archivo que usa el visor.</summary>
     private static void Traza(string mensaje)    {
         try
