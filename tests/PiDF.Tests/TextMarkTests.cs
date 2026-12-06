@@ -249,6 +249,43 @@ public sealed class TextMarkTests
         Assert.InRange(caja.Value.Bottom, 9, 11);
     }
 
+    [Fact]
+    public void DosResaltadosQueSeSolapanParcialmenteNoOscurecenElTrozoComun()
+    {
+        var pdf = MinimalPdfFactory.BlankPage(Ancho, Alto);
+
+        // Primero una frase; después otra que la pisa a medias (el caso que antes apilaba
+        // capas: el trozo común salía amarillo plano, sin transparencia).
+        var conFrase = PdfStamping.MarkMany(
+            pdf, 0, [(100, 100, 400, 116)], PdfStamping.PageMark.Highlight, 255, 212, 0);
+
+        var conDos = PdfStamping.MarkMany(
+            conFrase, 0, [(300, 100, 500, 116)], PdfStamping.PageMark.Highlight, 255, 212, 0);
+
+        using var documento = PdfiumDocument.Load(conDos);
+        using var pagina = documento.LoadPage(0);
+
+        var mapa = new byte[Ancho * Alto * 4];
+        pagina.RenderPage(mapa, Ancho, Alto, Ancho * 4);
+
+        // Un punto de la primera zona que no pisa la segunda (x=200) y otro del solape (x=350).
+        var soloPrimera = ColorEn(mapa, 200, 108);
+        var solape = ColorEn(mapa, 350, 108);
+        var soloSegunda = ColorEn(mapa, 450, 108);
+
+        Assert.Equal(soloPrimera, solape);
+        Assert.Equal(soloSegunda, solape);
+
+        // Y sigue habiendo transparencia: el amarillo no llega a ser plano.
+        Assert.True(solape.B > 60, $"el solape quedó sin transparencia: {solape}");
+    }
+
+    private static (byte R, byte G, byte B) ColorEn(byte[] mapa, int x, int y)
+    {
+        var i = ((y * Ancho) + x) * 4;
+        return (mapa[i + 2], mapa[i + 1], mapa[i]);
+    }
+
     private static int PixelesPintados(byte[] pdf)
         => ContarTinta(pdf);
 
