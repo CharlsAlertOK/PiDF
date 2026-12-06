@@ -121,7 +121,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             IsLinkMode = false;
             IsAreaSelectMode = false;
 
-            StatusText = "Mano activa: arrastra una imagen, una firma o un recuadro y suéltalo donde quieras. Vuelve a pulsar «Mover» para soltarla.";
+            StatusText = HasPendingArea
+                ? "Mano activa: arrastra dentro de la zona marcada para mover todo el bloque de una vez. Vuelve a pulsar «Mover» para soltarla."
+                : "Mano activa: arrastra una imagen, una firma o un recuadro y suéltalo donde quieras. Vuelve a pulsar «Mover» para soltarla.";
         }
         else
         {
@@ -3735,6 +3737,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     /// <summary>Los modos de marcado son excluyentes: activar uno apaga todos los demás.</summary>
     private void ApagarModosExcepto(MarcadoMode activo)
     {
+        // La mano y las herramientas de marcar se estorban: usan el mismo arrastre.
+        IsHandMode = false;
+
         if (activo != MarcadoMode.Recortar)
         {
             IsSelectionMode = false;
@@ -3926,6 +3931,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
             OnPropertyChanged(nameof(HasPendingArea));
             OnPropertyChanged(nameof(PendingAreaText));
+            OnPropertyChanged(nameof(MarkedArea));
+            OnPropertyChanged(nameof(MarkedAreaPage));
             StatusText = "Selección hecha. Elige copiar, cortar, borrar, guardar como PDF o imprimir.";
             return;
         }
@@ -4288,6 +4295,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         PendingArea = null;
         OnPropertyChanged(nameof(HasPendingArea));
         OnPropertyChanged(nameof(PendingAreaText));
+        OnPropertyChanged(nameof(MarkedArea));
+        OnPropertyChanged(nameof(MarkedAreaPage));
 
         // Escape también cancela la colocación de la firma estampada.
         if (IsSignatureStampMode)
@@ -4368,10 +4377,62 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         }
     }
 
+    /// <summary>
+    /// Mueve el bloque de la zona marcada: todo el contenido y las anotaciones que caben
+    /// dentro se desplazan a la vez. La zona se queda en el sitio nuevo, así se puede
+    /// seguir arrastrando.
+    /// </summary>
+    public async Task MoveAreaAsync(double offsetX, double offsetY)
+    {
+        var pending = PendingArea;
+        if (pending is null || _content is null)
+        {
+            return;
+        }
+
+        var pagina = pending.PageIndex;
+        var rect = pending.Rect;
+
+        await ApplyEditAsync(
+            content =>
+            {
+                var (pdf, movidos) = PdfStamping.MoveArea(
+                    content,
+                    pagina,
+                    rect.X,
+                    rect.Y,
+                    rect.X + rect.Width,
+                    rect.Y + rect.Height,
+                    offsetX,
+                    offsetY,
+                    _password);
+
+                return movidos == 0 ? content : pdf;
+            },
+            $"Zona movida {offsetX:0} × {offsetY:0} pt en la página {pagina + 1}. Guarda para conservarlo.",
+            keepPage: pagina + 1).ConfigureAwait(true);
+
+        // La marca sigue al bloque para poder seguir arrastrando.
+        PendingArea = new CropSelection(
+            pagina,
+            new PdfRect(rect.X + offsetX, rect.Y + offsetY, rect.Width, rect.Height));
+
+        OnPropertyChanged(nameof(PendingAreaText));
+        OnPropertyChanged(nameof(MarkedArea));
+        OnPropertyChanged(nameof(MarkedAreaPage));
+    }
+
+    /// <summary>Zona marcada para el visor, en puntos PDF y con el cero arriba a la izquierda.</summary>
+    public Rect MarkedArea => PendingArea is { } area
+        ? new Rect(area.Rect.X, area.Rect.Y, area.Rect.Width, area.Rect.Height)
+        : Rect.Empty;
+
+    /// <summary>Página de la zona marcada. -1 si no hay ninguna.</summary>
+    public int MarkedAreaPage => PendingArea?.PageIndex ?? -1;
+
     /// <summary>Copia la zona y borra lo que hay dentro.</summary>
     [RelayCommand]
-    private async Task CutArea()
-    {
+    private async Task CutArea()    {
         if ((PendingArea ?? PendingCrop) is null)
         {
             StatusText = "Marca primero una zona con «Marcar zona».";

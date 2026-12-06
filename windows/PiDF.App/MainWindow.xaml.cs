@@ -484,9 +484,14 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         window.ShowDialog();
     }
 
-    private void OnPageSelectionCompleted(object? sender, PageSelectionEventArgs e)
+    /// <summary>El usuario arrastró dentro de la zona marcada: se mueve el bloque entero.</summary>
+    private async void OnPageMarkedAreaMoveRequested(object? sender, PageAreaMoveEventArgs e)
     {
-        ViewModel.SetCropSelection(e.PageIndex, e.ToRect());
+        await ViewModel.MoveAreaAsync(e.OffsetX, e.OffsetY);
+    }
+
+    private void OnPageSelectionCompleted(object? sender, PageSelectionEventArgs e)
+    {        ViewModel.SetCropSelection(e.PageIndex, e.ToRect());
 
         // Al soltar un marco de selección se ofrecen las acciones, como en un editor de imagen.
         if (ViewModel.HasPendingArea)

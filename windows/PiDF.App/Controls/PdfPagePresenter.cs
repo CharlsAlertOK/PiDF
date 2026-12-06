@@ -76,6 +76,20 @@ public sealed class PdfPagePresenter : FrameworkElement
         typeof(PdfPagePresenter),
         new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender));
 
+    /// <summary>Página donde está la zona marcada (recorte o selección). -1 si no hay.</summary>
+    public static readonly DependencyProperty MarkedAreaPageProperty = DependencyProperty.Register(
+        nameof(MarkedAreaPage),
+        typeof(int),
+        typeof(PdfPagePresenter),
+        new FrameworkPropertyMetadata(-1, FrameworkPropertyMetadataOptions.AffectsRender));
+
+    /// <summary>Zona marcada en puntos PDF, con el cero arriba a la izquierda.</summary>
+    public static readonly DependencyProperty MarkedAreaProperty = DependencyProperty.Register(
+        nameof(MarkedArea),
+        typeof(Rect),
+        typeof(PdfPagePresenter),
+        new FrameworkPropertyMetadata(Rect.Empty, FrameworkPropertyMetadataOptions.AffectsRender));
+
     public static readonly DependencyProperty SearchHighlightsProperty = DependencyProperty.Register(
         nameof(SearchHighlights),
         typeof(IReadOnlyList<PdfSearchHighlight>),
@@ -97,6 +111,12 @@ public sealed class PdfPagePresenter : FrameworkElement
     private Point? _dragOrigin;
     private Rect _selection;
     private bool _dragging;
+
+    // Arrastrar dentro de la zona marcada mueve todo su contenido.
+    private bool _areaDragging;
+    private Point _areaOrigin;
+    private Vector _areaOffset;
+    private static readonly Pen MarkedAreaPen = CreateMarkedAreaPen();
 
     private bool _imageDragging;
     private bool _annotating;
@@ -195,6 +215,20 @@ public sealed class PdfPagePresenter : FrameworkElement
         set => SetValue(IsSelectionEnabledProperty, value);
     }
 
+    /// <summary>Página donde está la zona marcada. -1 si no hay ninguna.</summary>
+    public int MarkedAreaPage
+    {
+        get => (int)GetValue(MarkedAreaPageProperty);
+        set => SetValue(MarkedAreaPageProperty, value);
+    }
+
+    /// <summary>Zona marcada en puntos PDF, con el cero arriba a la izquierda.</summary>
+    public Rect MarkedArea
+    {
+        get => (Rect)GetValue(MarkedAreaProperty);
+        set => SetValue(MarkedAreaProperty, value);
+    }
+
     public string AnnotationTool
     {
         get => (string)GetValue(AnnotationToolProperty);
@@ -243,6 +277,9 @@ public sealed class PdfPagePresenter : FrameworkElement
 
     /// <summary>El usuario ha pulsado con el botón derecho sobre la página.</summary>
     public event EventHandler<PageContextEventArgs>? ContextRequested;
+
+    /// <summary>El usuario arrastró dentro de la zona marcada para recolocar su contenido.</summary>
+    public event EventHandler<PageAreaMoveEventArgs>? MarkedAreaMoveRequested;
 
     /// <summary>Mensaje para la barra de estado mientras se usa la mano.</summary>
     public event EventHandler<string>? HandStatusChanged;
@@ -437,6 +474,20 @@ public sealed class PdfPagePresenter : FrameworkElement
         if (!_selection.IsEmpty && Session is not null)
         {
             drawingContext.DrawRectangle(SelectionFill, SelectionPen, _selection);
+        }
+
+        // Zona marcada: se ve dónde está y, si se arrastra, hacia dónde va.
+        if (MarkedAreaPage == PageIndex && !MarkedArea.IsEmpty)
+        {
+            var zoomZona = Zoom <= 0 ? 1 : Zoom;
+            var zona = new Rect(
+                (MarkedArea.X * zoomZona) + _areaOffset.X,
+                (MarkedArea.Y * zoomZona) + _areaOffset.Y,
+                MarkedArea.Width * zoomZona,
+                MarkedArea.Height * zoomZona);
+
+            var relleno = _areaDragging ? SelectionFill : null;
+            drawingContext.DrawRectangle(relleno, MarkedAreaPen, zona);
         }
 
         if (!_objectRect.IsEmpty)
@@ -737,6 +788,12 @@ public sealed class PdfPagePresenter : FrameworkElement
             return;
         }
 
+        // Con una zona marcada, arrastrar dentro mueve todo lo que hay en ella.
+        if (EmpezarArrastreDeZona(e))
+        {
+            return;
+        }
+
         if (ManoActiva)
         {
             // Primero, si se pulsa en una de las esquinas del objeto seleccionado, se estira.
@@ -826,8 +883,7 @@ public sealed class PdfPagePresenter : FrameworkElement
             return;
         }
 
-        _annotating = !string.IsNullOrEmpty(AnnotationTool);
-        _dragOrigin = e.GetPosition(this);
+        _annotating = !string.IsNullOrEmpty(AnnotationTool);        _dragOrigin = e.GetPosition(this);
         _selection = new Rect(_dragOrigin.Value, _dragOrigin.Value);
         _dragging = true;
 
@@ -838,6 +894,40 @@ public sealed class PdfPagePresenter : FrameworkElement
 
         CaptureMouse();
         e.Handled = true;
+    }
+
+    /// <summary>
+    /// Si hay una zona marcada en esta página y se pulsa dentro, empieza a moverse el
+    /// bloque completo. Devuelve <c>true</c> cuando el clic ya está atendido.
+    /// </summary>
+    private bool EmpezarArrastreDeZona(System.Windows.Input.MouseButtonEventArgs e)
+    {
+        // Solo con la mano: así «Seleccionar» marca y «Mover» recoloca, sin pisarse.
+        if (!ManoActiva || MarkedAreaPage != PageIndex || MarkedArea.IsEmpty)
+        {
+            return false;
+        }
+
+        var zoom = Zoom <= 0 ? 1 : Zoom;
+        var punto = e.GetPosition(this);
+        var enPdf = new Point(punto.X / zoom, punto.Y / zoom);
+
+        var zona = MarkedArea;
+        if (!zona.Contains(enPdf))
+        {
+            return false;
+        }
+
+        _areaDragging = true;
+        _areaOrigin = punto;
+        _areaOffset = default;
+
+        CaptureMouse();
+        Cursor = System.Windows.Input.Cursors.SizeAll;
+        InvalidateVisual();
+        e.Handled = true;
+
+        return true;
     }
 
     private bool IsInkTool => AnnotationTool is "Ink" or "Arrow";
@@ -1094,9 +1184,21 @@ public sealed class PdfPagePresenter : FrameworkElement
     {
         _raton = e.GetPosition(this);
 
-        if (!_handDragging && _esquinaActiva < 0 && !_dragging && !_selecting)
+        if (!_handDragging && _esquinaActiva < 0 && !_dragging && !_selecting && !_areaDragging)
         {
             ActualizarCursor();
+        }
+
+        if (_areaDragging)
+        {
+            if (e.LeftButton != System.Windows.Input.MouseButtonState.Pressed)
+            {
+                return;
+            }
+
+            _areaOffset = e.GetPosition(this) - _areaOrigin;
+            InvalidateVisual();
+            return;
         }
 
         if (AnnotationTool == "Note")
@@ -1198,6 +1300,28 @@ public sealed class PdfPagePresenter : FrameworkElement
 
     private void OnMouseUp(object sender, System.Windows.Input.MouseButtonEventArgs e)
     {
+        if (_areaDragging)
+        {
+            _areaDragging = false;
+            ReleaseMouseCapture();
+
+            var zoomZona = Zoom <= 0 ? 1 : Zoom;
+            var dx = _areaOffset.X / zoomZona;
+            var dy = _areaOffset.Y / zoomZona;
+
+            _areaOffset = default;
+            Cursor = System.Windows.Input.Cursors.Arrow;
+            InvalidateVisual();
+
+            if (Math.Abs(dx) >= 1 || Math.Abs(dy) >= 1)
+            {
+                MarkedAreaMoveRequested?.Invoke(this, new PageAreaMoveEventArgs(PageIndex, dx, dy));
+            }
+
+            e.Handled = true;
+            return;
+        }
+
         if (_esquinaActiva >= 0)
         {
             var factorX = _objectRect.Width / Math.Max(1, _rectAlEmpezarTamano.Width);
@@ -1624,6 +1748,21 @@ public sealed class PdfPagePresenter : FrameworkElement
         {
             DashStyle = new DashStyle([4, 3], 0),
         };
+        pen.Freeze();
+        return pen;
+    }
+
+    /// <summary>Contorno de la zona marcada, para ver qué bloque se va a mover.</summary>
+    private static Pen CreateMarkedAreaPen()
+    {
+        var brush = new SolidColorBrush(Color.FromRgb(0x4C, 0xD1, 0x37));
+        brush.Freeze();
+
+        var pen = new Pen(brush, 1.5)
+        {
+            DashStyle = new DashStyle([6, 3], 0),
+        };
+
         pen.Freeze();
         return pen;
     }

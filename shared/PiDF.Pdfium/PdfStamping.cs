@@ -804,6 +804,79 @@ public static class PdfStamping
         return quitados == 0 ? (source, 0) : (document.SaveBytes(), quitados);
     }
 
+    /// <summary>
+    /// Mueve todos los objetos de contenido y las anotaciones que estén dentro de la zona
+    /// marcada. Sirve para recolocar un bloque entero (un recorte, una firma con su texto,
+    /// una tabla) sin tocar lo de fuera. Las coordenadas de la zona van en puntos PDF con
+    /// el cero arriba a la izquierda, como se ven en pantalla.
+    /// </summary>
+    /// <returns>Cuántos objetos y anotaciones se movieron.</returns>
+    public static (byte[] Pdf, int Movidos) MoveArea(
+        byte[] source,
+        int pageIndex,
+        double left,
+        double top,
+        double right,
+        double bottom,
+        double offsetX,
+        double offsetY,
+        string? password = null)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+
+        using var document = PdfiumDocument.Load(source, password);
+        if (pageIndex < 0 || pageIndex >= document.PageCount)
+        {
+            return (source, 0);
+        }
+
+        if (Math.Abs(offsetX) < 0.01 && Math.Abs(offsetY) < 0.01)
+        {
+            return (source, 0);
+        }
+
+        using var page = document.LoadPage(pageIndex);
+
+        var alto = page.Height;
+
+        // La pantalla cuenta desde arriba; el PDF, desde abajo.
+        var pdfLeft = Math.Min(left, right);
+        var pdfRight = Math.Max(left, right);
+        var pdfBottom = alto - Math.Max(top, bottom);
+        var pdfTop = alto - Math.Min(top, bottom);
+
+        var movidos = PdfPageContent.TransformObjectsInArea(
+            page,
+            pdfLeft,
+            pdfBottom,
+            pdfRight,
+            pdfTop,
+            offsetX,
+            -offsetY);
+
+        var anotaciones = page.ReadAnnotations();
+        for (var index = Math.Min(anotaciones.Count, page.AnnotationCount) - 1; index >= 0; index--)
+        {
+            var anotacion = anotaciones[index];
+
+            // Solo las que caben dentro de la zona.
+            if (anotacion.Left < pdfLeft
+                || anotacion.Right > pdfRight
+                || anotacion.Bottom < pdfBottom
+                || anotacion.Top > pdfTop)
+            {
+                continue;
+            }
+
+            if (page.MoveAnnotation(index, offsetX, -offsetY))
+            {
+                movidos++;
+            }
+        }
+
+        return movidos == 0 ? (source, 0) : (document.SaveBytes(), movidos);
+    }
+
     /// <summary>Una nota del documento: en qué página está, su índice y su hueco.</summary>
     public readonly record struct NoteInfo(
         int PageIndex,

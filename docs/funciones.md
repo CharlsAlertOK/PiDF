@@ -74,6 +74,7 @@ interfaz, archivos, notificaciones y el binario de PDFium.
 | Tapar una zona para corregirla sin borrarla | `PiDF.Pdfium` | **Hecho** (relleno opaco; el contenido sigue debajo) | **Hecho** (Más → Tapar una zona) | Planificado |
 | Mover y editar líneas de texto existentes | `PiDF.Pdf` + PDFium | **Hecho** (clic derecho → Editar el texto: cambia el texto del propio objeto, conservando fuente, tamaño y posición) | Planificado | Planificado |
 | Mover, escalar y sustituir imágenes | igual | **Hecho** (herramienta de mano: el contorno sigue al ratón; también con el botón derecho) | Planificado | Planificado |
+| Mover un bloque entero de una vez | `PdfStamping.MoveArea` | **Hecho** (marca la zona y, con «Mover», arrastra dentro: se recoloca todo lo que cabe en ella) | Planificado | Planificado |
 | Editar enlaces | igual | **Hecho** (cinta: Enlace, arrastra la zona y escribe la dirección) | Planificado | Planificado |
 
 ### Módulo 5 · Formularios (E6)
@@ -270,12 +271,12 @@ Esta es la tabla que hay que mirar al añadir un sistema operativo nuevo.
 
 | | Windows | Android | iOS |
 |---|---|---|---|
-| Visor | Hecho | Planificado | Planificado |
-| Etiquetas 4×6 | Hecho | Planificado | Planificado |
+| Visor | Hecho | Hecho | Planificado |
+| Etiquetas 4×6 | Hecho | Hecho | Planificado |
 | Impresión local | Hecho | — | — |
-| Nube | Hecho | Planificado | Planificado |
+| Nube | Hecho | Hecho | Planificado |
 | Servidor de impresión | En curso | — | — |
-| Editor completo | Planificado (E2–E10) | Después | Después |
+| Editor completo | En curso (faltan E8–E10) | En curso (herramientas básicas) | Después |
 
 ---
 

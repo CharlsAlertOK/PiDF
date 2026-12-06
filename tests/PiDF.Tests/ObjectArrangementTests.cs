@@ -84,4 +84,43 @@ public sealed class ObjectArrangementTests
         Assert.Single(PdfPageContent.FindObjectsInArea(pagina, 0, 0, 80, 100));
         Assert.Equal(2, PdfPageContent.FindObjectsInArea(pagina, 0, 0, 200, 100).Count);
     }
+
+    [Fact]
+    public void TheWholeBlockMovesWithItsZoneAndNothingOutside()
+    {
+        var pdf = DosRectangulos();
+
+        // Zona de pantalla (cero arriba) que cubre solo el cuadrado rojo, que en el PDF
+        // está de (10,10) a (50,50): abajo a la izquierda. Se mueve 30 a la derecha.
+        var (movido, cuantos) = PdfStamping.MoveArea(pdf, 0, 0, 45, 60, 95, 30, 0);
+
+        Assert.Equal(1, cuantos);
+
+        using var resultante = PdfiumDocument.Load(movido);
+        using var pagina = resultante.LoadPage(0);
+
+        var cajas = PdfPageContent.FindObjectsInArea(pagina, 0, 0, 200, 100)
+            .Select(indice => PdfPageContent.GetObjectBounds(pagina, indice))
+            .Where(caja => caja is not null)
+            .Select(caja => caja!.Value)
+            .OrderBy(caja => caja.Left)
+            .ToList();
+
+        Assert.Equal(2, cajas.Count);
+
+        // El azul se queda donde estaba (120) y el rojo pasa de 10 a 40.
+        Assert.InRange(cajas[0].Left, 39, 41);
+        Assert.InRange(cajas[1].Left, 119, 121);
+    }
+
+    [Fact]
+    public void MovingAnEmptyZoneChangesNothing()
+    {
+        var pdf = DosRectangulos();
+
+        var (resultado, cuantos) = PdfStamping.MoveArea(pdf, 0, 0, 0, 0, 0, 20, 20);
+
+        Assert.Equal(0, cuantos);
+        Assert.Same(pdf, resultado);
+    }
 }
