@@ -1,4 +1,4 @@
-<Project>
+﻿<Project>
 
   <PropertyGroup>
     <LangVersion>latest</LangVersion>
@@ -13,11 +13,11 @@
   </PropertyGroup>
 
   <PropertyGroup>
-    <Product>πDF</Product>
-    <Company>πDF contributors</Company>
-    <Authors>πDF contributors</Authors>
-    <Copyright>Copyright (C) 2026 πDF contributors</Copyright>
-    <Version>0.3.0</Version>
+    <Product>Ï€DF</Product>
+    <Company>Ï€DF contributors</Company>
+    <Authors>Ï€DF contributors</Authors>
+    <Copyright>Copyright (C) 2026 Ï€DF contributors</Copyright>
+    <Version>0.3.1</Version>
     <PackageLicenseExpression>GPL-3.0-or-later</PackageLicenseExpression>
     <NeutralLanguage>es</NeutralLanguage>
     <SatelliteResourceLanguages>en;es</SatelliteResourceLanguages>
