@@ -436,14 +436,16 @@
           <!-- Editar: contenido de la página -->
           <StackPanel Orientation="Horizontal"
                       Visibility="{Binding IsEditSection, Converter={StaticResource BoolToVisibility}}">
-            <ToggleButton Style="{StaticResource RibbonToggle}"
-                          IsChecked="{Binding IsTextMode}"
-                          AutomationProperties.Name="Escribir texto" ToolTip="Arrastra el recuadro y escribe texto nuevo encima">
+            <Button x:Name="InsertButton"
+                    Style="{StaticResource RibbonButton}"
+                    AutomationProperties.Name="Insertar" ToolTip="Todo lo que se puede añadir al documento"
+                    Click="OnInsertMenu">
               <StackPanel>
-                <ui:SymbolIcon Symbol="TextT24" FontSize="22" HorizontalAlignment="Center" />
-                <TextBlock Style="{StaticResource RibbonLabel}" Text="Texto" />
+                <ui:SymbolIcon Symbol="Add24" FontSize="22" HorizontalAlignment="Center" />
+                <TextBlock Style="{StaticResource RibbonLabel}" Text="Insertar" />
               </StackPanel>
-            </ToggleButton>
+            </Button>
+            <Border Style="{StaticResource RibbonSeparator}" />
             <ToggleButton Style="{StaticResource RibbonToggle}"
                           IsChecked="{Binding IsCoverMode}"
                           AutomationProperties.Name="Tapar zona" ToolTip="Tapa un recuadro con blanco para corregir sin borrar">
@@ -462,14 +464,6 @@
             </ToggleButton>
             <Border Style="{StaticResource RibbonSeparator}" />
             <Button Style="{StaticResource RibbonButton}"
-                    Command="{Binding InsertImageCommand}"
-                    AutomationProperties.Name="Insertar imagen" ToolTip="Insertar una imagen en la página">
-              <StackPanel>
-                <ui:SymbolIcon Symbol="Image24" FontSize="22" HorizontalAlignment="Center" />
-                <TextBlock Style="{StaticResource RibbonLabel}" Text="Imagen" />
-              </StackPanel>
-            </Button>
-            <Button Style="{StaticResource RibbonButton}"
                     Command="{Binding AddWatermarkCommand}"
                     AutomationProperties.Name="Marca de agua" ToolTip="Escribir una marca de agua en las páginas">
               <StackPanel>
@@ -486,22 +480,6 @@
               </StackPanel>
             </Button>
             <Border Style="{StaticResource RibbonSeparator}" />
-            <ToggleButton Style="{StaticResource RibbonToggle}"
-                          IsChecked="{Binding IsFieldMode}"
-                          AutomationProperties.Name="Crear un campo de formulario" ToolTip="Arrastra la zona donde quieres el campo: texto, casillas con opciones o zona de firma">
-              <StackPanel>
-                <ui:SymbolIcon Symbol="Form24" FontSize="22" HorizontalAlignment="Center" />
-                <TextBlock Style="{StaticResource RibbonLabel}" Text="Crear campo" />
-              </StackPanel>
-            </ToggleButton>
-            <Button Style="{StaticResource RibbonButton}"
-                    Command="{Binding SignWithDrawingCommand}"
-                    AutomationProperties.Name="Firma dibujada" ToolTip="Dibujar la firma con el ratón y estamparla">
-              <StackPanel>
-                <ui:SymbolIcon Symbol="DrawShape24" FontSize="22" HorizontalAlignment="Center" />
-                <TextBlock Style="{StaticResource RibbonLabel}" Text="Firma" />
-              </StackPanel>
-            </Button>
             <Button Style="{StaticResource RibbonButton}"
                     Command="{Binding FlattenFormCommand}"
                     AutomationProperties.Name="Aplanar formulario" ToolTip="Convertir los campos en contenido fijo">
@@ -534,14 +512,6 @@
                 <TextBlock Style="{StaticResource RibbonLabel}" Text="Traer FDF" />
               </StackPanel>
             </Button>
-            <Button Style="{StaticResource RibbonButton}"
-                    Command="{Binding StartLinkCommand}"
-                    AutomationProperties.Name="Poner un enlace" ToolTip="Poner un enlace web en una zona de la página">
-              <StackPanel>
-                <ui:SymbolIcon Symbol="Link24" FontSize="22" HorizontalAlignment="Center" />
-                <TextBlock Style="{StaticResource RibbonLabel}" Text="Enlace" />
-              </StackPanel>
-            </Button>
             <ToggleButton Style="{StaticResource RibbonToggle}"
                           IsChecked="{Binding IsHandMode}"
                           AutomationProperties.Name="Mover objetos"
@@ -551,15 +521,6 @@
                 <TextBlock Style="{StaticResource RibbonLabel}" Text="Mover" />
               </StackPanel>
             </ToggleButton>
-            <Border Style="{StaticResource RibbonSeparator}" />
-            <Button Style="{StaticResource RibbonButton}"
-                    Command="{Binding InsertPagesCommand}"
-                    AutomationProperties.Name="Insertar otro PDF" ToolTip="Insertar las páginas de otro PDF aquí">
-              <StackPanel>
-                <ui:SymbolIcon Symbol="DocumentAdd24" FontSize="22" HorizontalAlignment="Center" />
-                <TextBlock Style="{StaticResource RibbonLabel}" Text="Insertar PDF" />
-              </StackPanel>
-            </Button>
           </StackPanel>
 
           <!-- Comentar: anotaciones y firma estampada -->

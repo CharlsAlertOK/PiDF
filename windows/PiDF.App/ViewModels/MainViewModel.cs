@@ -609,6 +609,87 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             $"Objeto quitado de la página {pageIndex + 1}. Guarda para conservarlo.",
             keepPage: pageIndex + 1);
 
+    /// <summary>
+    /// Edita el texto que hay bajo un punto: se tapa la palabra y se escribe la nueva con
+    /// el mismo tamaño. El PDF no guarda «palabras», así que se sustituye por encima.
+    /// </summary>
+    public async Task ReplaceTextAtAsync(int pageIndex, double x, double y)
+    {
+        if (Session is not { } session)
+        {
+            return;
+        }
+
+        PdfTextLayout layout;
+        try
+        {
+            layout = await session.GetTextLayoutAsync(pageIndex).ConfigureAwait(true);
+        }
+        catch (Exception exception) when (exception is InvalidOperationException or PdfiumException)
+        {
+            StatusText = $"No se pudo leer el texto: {exception.Message}";
+            return;
+        }
+
+        var index = layout.IndexAt(x, y);
+        if (index < 0)
+        {
+            StatusText = "Ahí no hay texto. Usa «Insertar → Texto» para escribir uno nuevo.";
+            return;
+        }
+
+        var rango = layout.WordAt(index);
+        if (rango.Length <= 0)
+        {
+            StatusText = "Ahí no hay texto que reemplazar.";
+            return;
+        }
+
+        var original = layout.GetText(rango.Start, rango.Length);
+        var caja = layout.BoundsOf(rango.Start, rango.Length);
+        var tamano = layout.FontSizeAt(rango.Start);
+        var alto = GetPageHeightPoints(pageIndex);
+
+        if (alto <= 0 || caja.Width < 1 || caja.Height < 1)
+        {
+            StatusText = "No se pudo medir el texto de esa zona.";
+            return;
+        }
+
+        var dialogo = new TextPromptDialog(
+            "Reemplazar texto",
+            $"Ahora dice «{original}». Escribe lo que debe decir:",
+            original)
+        {
+            Owner = Application.Current?.MainWindow,
+        };
+
+        if (dialogo.ShowDialog() != true || dialogo.Text.Length == 0 || dialogo.Text == original)
+        {
+            return;
+        }
+
+        var reemplazo = dialogo.Text;
+        var fuente = tamano > 2 ? tamano : 11;
+
+        // Un poco de aire alrededor para que el tapado cubra los bordes de las letras.
+        var area = new EditArea(
+            pageIndex,
+            caja.Left - 1,
+            alto - caja.Bottom + 1,
+            caja.Right + 1,
+            alto - caja.Top - 1);
+
+        await ApplyEditAsync(
+            content =>
+            {
+                var tapado = PdfStamping.Cover(content, area, 255, 255, 255, _password);
+                return PdfStamping.WriteText(tapado, area, [reemplazo], fuente, 0, 0, 0, _password);
+            },
+            $"Texto reemplazado por «{reemplazo}». Guarda para conservarlo.",
+            keepPage: pageIndex + 1);
+    }
+
     /// <summary>Datos de lo que hay en un punto, para la mano y el menú del botón derecho.</summary>
     public PdfStamping.PageHit HitTestObject(int pageIndex, double x, double y)
         => Session is { } session ? session.FindHit(pageIndex, x, y) : default;
@@ -622,10 +703,18 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     /// <summary>Mueve lo que haya en un punto el desplazamiento indicado.</summary>
     public Task MoveHitAsync(int pageIndex, double x, double y, double offsetX, double offsetY)
-        => ApplyEditAsync(
+    {
+        if (HitTestObject(pageIndex, x, y).Kind == PdfStamping.HitKind.None)
+        {
+            StatusText = "Ahí no hay nada que mover: la mano agarra justo lo que esté debajo del puntero.";
+            return Task.CompletedTask;
+        }
+
+        return ApplyEditAsync(
             content => PdfStamping.MoveHit(content, pageIndex, x, y, offsetX, offsetY, _password),
             $"Objeto movido en la página {pageIndex + 1}. Guarda para conservarlo.",
             keepPage: pageIndex + 1);
+    }
 
     /// <summary>Anotación que hay en un punto (para leer o quitar una nota).</summary>
     public PdfAnnotData? FindAnnotationAt(int pageIndex, double x, double y)
@@ -2371,6 +2460,11 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         IsBusy = true;
         try
         {
+            // Antes de reemplazar la sesión se apunta dónde estaba el usuario: recrear las
+            // páginas devuelve el visor al principio, y eso hacía que los cambios «no se
+            // vieran» porque aparecían en otra página.
+            var paginaVisible = keepPage ?? CurrentPage;
+
             var updated = await Task.Run(() => transform(content)).ConfigureAwait(true);
             var newSession = await PdfDocumentSession
                 .OpenAsync(FilePath, updated, _password, _dispatcher)
@@ -2380,11 +2474,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             ReplaceSession(newSession);
             IsModified = true;
 
-            if (keepPage is { } page)
-            {
-                CurrentPage = Math.Clamp(page, 1, newSession.PageCount);
-                ScrollToPageRequested?.Invoke(CurrentPage - 1);
-            }
+            CurrentPage = Math.Clamp(paginaVisible, 1, newSession.PageCount);
+            ScrollToPageRequested?.Invoke(CurrentPage - 1);
 
             StatusText = status;
         }

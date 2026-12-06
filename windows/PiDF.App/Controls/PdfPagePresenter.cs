@@ -123,6 +123,17 @@ public sealed class PdfPagePresenter : FrameworkElement
         MouseMove += OnMouseMove;
         MouseLeftButtonUp += OnMouseUp;
         MouseRightButtonUp += OnMouseRightButtonUp;
+
+        // En túnel: la mano tiene que enterarse antes que cualquier hijo del visor.
+        PreviewMouseLeftButtonDown += OnPreviewMouseDown;
+    }
+
+    private void OnPreviewMouseDown(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        if (IsHandTool && Session is not null)
+        {
+            Cursor = System.Windows.Input.Cursors.SizeAll;
+        }
     }
 
     /// <summary>Botón derecho: se avisa a la ventana para que abra el menú de esa zona.</summary>
@@ -587,17 +598,19 @@ public sealed class PdfPagePresenter : FrameworkElement
     private bool IsInkTool => AnnotationTool is "Ink" or "Arrow";
 
     /// <summary>
-    /// Herramienta de mano: si hay un objeto bajo el cursor se prepara para arrastrarlo.
-    /// El contorno sigue al ratón y el cambio se aplica al soltar.
+    /// Herramienta de mano: si hay un objeto bajo el cursor se prepara para arrastrarlo y se
+    /// dibuja su contorno. Aunque el contorno no se localice, el arrastre se aplica igual: el
+    /// motor busca el objeto al soltar con el punto donde se pulsó.
     /// </summary>
     private void EmpezarArrastreObjeto(System.Windows.Input.MouseButtonEventArgs e)
     {
         var punto = e.GetPosition(this);
         var zoom = Zoom <= 0 ? 1 : Zoom;
 
-        _handObject = null;
+        _handObject = -1;
         _objectRect = Rect.Empty;
         _objectOffset = default;
+        _handStart = (punto.X / zoom, punto.Y / zoom);
 
         if (Session is { } session && PageIndex >= 0 && PageIndex < session.PageCount)
         {
@@ -606,28 +619,22 @@ public sealed class PdfPagePresenter : FrameworkElement
             if (encontrado.Kind != PdfStamping.HitKind.None)
             {
                 var alto = session.Pages[PageIndex].Height;
-                var limites = encontrado;
 
                 _handObject = encontrado.Index;
-                _handStart = (punto.X / zoom, punto.Y / zoom);
                 _objectRect = new Rect(
-                    limites.Left * zoom,
-                    (alto - limites.Top) * zoom,
-                    Math.Max(1, (limites.Right - limites.Left) * zoom),
-                    Math.Max(1, (limites.Top - limites.Bottom) * zoom));
-
-                _handOrigin = punto;
-                _handDragging = true;
-                Cursor = System.Windows.Input.Cursors.SizeAll;
-                CaptureMouse();
-                InvalidateVisual();
-                e.Handled = true;
-                return;
+                    encontrado.Left * zoom,
+                    (alto - encontrado.Top) * zoom,
+                    Math.Max(1, (encontrado.Right - encontrado.Left) * zoom),
+                    Math.Max(1, (encontrado.Top - encontrado.Bottom) * zoom));
             }
         }
 
-        Cursor = System.Windows.Input.Cursors.Hand;
+        _handOrigin = punto;
+        _handDragging = true;
+        Cursor = System.Windows.Input.Cursors.SizeAll;
+        CaptureMouse();
         InvalidateVisual();
+        e.Handled = true;
     }
 
     /// <summary>Selección de texto: arrastrar para marcar, doble clic para una palabra.</summary>
@@ -764,8 +771,7 @@ public sealed class PdfPagePresenter : FrameworkElement
             var desplazamiento = _objectOffset;
             _objectOffset = default;
 
-            if (_handObject is { } objeto
-                && (Math.Abs(desplazamiento.X) >= 1 || Math.Abs(desplazamiento.Y) >= 1))
+            if ((Math.Abs(desplazamiento.X) >= 3 || Math.Abs(desplazamiento.Y) >= 3))
             {
                 var zoomObjeto = Zoom <= 0 ? 1 : Zoom;
                 _objectRect = Rect.Empty;
@@ -773,7 +779,7 @@ public sealed class PdfPagePresenter : FrameworkElement
 
                 ObjectMoveRequested?.Invoke(
                     this,
-                    new PageObjectEventArgs(PageIndex, objeto, desplazamiento.X / zoomObjeto, desplazamiento.Y / zoomObjeto, _handStart.X, _handStart.Y));
+                    new PageObjectEventArgs(PageIndex, _handObject ?? -1, desplazamiento.X / zoomObjeto, desplazamiento.Y / zoomObjeto, _handStart.X, _handStart.Y));
                 return;
             }
 

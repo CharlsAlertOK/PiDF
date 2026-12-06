@@ -435,6 +435,36 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
     private void OnPageObjectMoveRequested(object? sender, PageObjectEventArgs e)
         => _ = ViewModel.MoveHitAsync(e.PageIndex, e.StartX, e.StartY, e.OffsetX, e.OffsetY);
 
+    /// <summary>Menú «Insertar»: todo lo que se puede añadir al documento en un solo sitio.</summary>
+    private void OnInsertMenu(object sender, RoutedEventArgs e)
+    {
+        var menu = new ContextMenu
+        {
+            PlacementTarget = InsertButton,
+            Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom,
+        };
+
+        void Anyadir(string titulo, Action accion, string? atajo = null)
+        {
+            var elemento = new MenuItem { Header = titulo, InputGestureText = atajo };
+            elemento.Click += (_, _) => accion();
+            menu.Items.Add(elemento);
+        }
+
+        Anyadir("Texto para escribir…", () => ViewModel.IsTextMode = true);
+        Anyadir("Imagen…", () => ViewModel.InsertImageCommand.Execute(null));
+        Anyadir("Páginas de otro PDF…", () => ViewModel.InsertPagesCommand.Execute(null));
+        menu.Items.Add(new Separator());
+        Anyadir("Enlace web…", () => ViewModel.StartLinkCommand.Execute(null));
+        Anyadir("Campo de formulario…", () => ViewModel.IsFieldMode = true);
+        Anyadir("Firma dibujada…", () => ViewModel.SignWithDrawingCommand.Execute(null));
+        menu.Items.Add(new Separator());
+        Anyadir("Marca de agua…", () => ViewModel.AddWatermarkCommand.Execute(null));
+        Anyadir("Numerar páginas…", () => ViewModel.AddPageNumbersCommand.Execute(null));
+
+        menu.IsOpen = true;
+    }
+
     /// <summary>
     /// Menú del botón derecho: lo que se puede hacer con lo que hay bajo el cursor.
     /// </summary>
@@ -456,6 +486,10 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         };
 
         menu.Items.Add(copiar);
+
+        var editarTexto = new MenuItem { Header = "Editar el texto de aquí…" };
+        editarTexto.Click += (_, _) => _ = ViewModel.ReplaceTextAtAsync(e.PageIndex, e.X, e.Y);
+        menu.Items.Add(editarTexto);
 
         var anotacion = ViewModel.FindAnnotationAt(e.PageIndex, e.X, e.Y);
 
