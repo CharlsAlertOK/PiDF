@@ -823,9 +823,90 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             keepPage: pageIndex + 1);
     }
 
-    /// <summary>Estira el objeto seleccionado con los factores indicados (los de las esquinas).</summary>
-    public Task ScaleObjectAtAsync(int pageIndex, double x, double y, double factorX, double factorY)
+    /// <summary>
+    /// Recorta el objeto de un punto a la zona marcada: se queda solo el trozo que cae dentro.
+    /// El resultado se dibuja como imagen, así que el recorte es exactamente lo que se ve.
+    /// </summary>
+    public Task CropObjectToAreaAsync(int pageIndex, double x, double y)
     {
+        var encontrado = HitTestObject(pageIndex, x, y);
+        var zona = PendingArea ?? PendingCrop;
+
+        if (encontrado.Kind != PdfStamping.HitKind.Content || zona is null || _content is null)
+        {
+            StatusText = "Marca primero una zona con «Marcar zona» y pulsa encima de la imagen.";
+            return Task.CompletedTask;
+        }
+
+        if (zona.PageIndex != pageIndex)
+        {
+            StatusText = "La zona marcada está en otra página.";
+            return Task.CompletedTask;
+        }
+
+        var session = Session;
+        if (session is null)
+        {
+            return Task.CompletedTask;
+        }
+
+        var alto = session.Pages[pageIndex].Height;
+
+        // La caja del objeto viene del PDF (cero abajo); la zona, de la pantalla (cero arriba).
+        var izquierda = Math.Max(zona.Rect.X, encontrado.Left);
+        var derecha = Math.Min(zona.Rect.X + zona.Rect.Width, encontrado.Right);
+        var arriba = Math.Max(zona.Rect.Y, alto - encontrado.Top);
+        var abajo = Math.Min(zona.Rect.Y + zona.Rect.Height, alto - encontrado.Bottom);
+
+        if (derecha - izquierda < 4 || abajo - arriba < 4)
+        {
+            StatusText = "La zona marcada no se cruza con la imagen. Marca una parte de la imagen.";
+            return Task.CompletedTask;
+        }
+
+        var recorte = new PdfRect(izquierda, arriba, derecha - izquierda, abajo - arriba);
+        var objeto = encontrado.Index;
+        var izquierdaPdf = izquierda;
+        var abajoPdf = alto - abajo;
+        var anchoPdf = derecha - izquierda;
+        var altoPdf = abajo - arriba;
+
+        var png = RenderAreaPng(new CropSelection(pageIndex, recorte));
+
+        ClearArea();
+        ClearCrop();
+
+        return ApplyEditAsync(
+            content =>
+            {
+                byte[] sinOriginal;
+                using (var documento = PdfiumDocument.Load(content, _password))
+                {
+                    using var pagina = documento.LoadPage(pageIndex);
+                    if (!PdfPageContent.RemoveObject(pagina, objeto))
+                    {
+                        return content;
+                    }
+
+                    sinOriginal = documento.SaveBytes();
+                }
+
+                return PdfImageStamper.AddImage(
+                    sinOriginal,
+                    pageIndex,
+                    png,
+                    izquierdaPdf,
+                    abajoPdf,
+                    anchoPdf,
+                    altoPdf,
+                    _password);
+            },
+            $"Imagen recortada a la zona marcada en la página {pageIndex + 1}. Guarda para conservarlo.",
+            keepPage: pageIndex + 1);
+    }
+
+    /// <summary>Estira el objeto seleccionado con los factores indicados (los de las esquinas).</summary>
+    public Task ScaleObjectAtAsync(int pageIndex, double x, double y, double factorX, double factorY)    {
         if (factorX <= 0 || factorY <= 0 || (Math.Abs(factorX - 1) < 0.005 && Math.Abs(factorY - 1) < 0.005))
         {
             return Task.CompletedTask;

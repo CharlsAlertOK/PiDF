@@ -567,6 +567,14 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
             tamano.Click += (_, _) => _ = ViewModel.ResizeObjectAsync(e.PageIndex, e.X, e.Y);
             menu.Items.Add(tamano);
 
+            var recortarObjeto = new MenuItem
+            {
+                Header = "Recortar a la zona marcada",
+                IsEnabled = ViewModel.HasPendingArea || ViewModel.HasPendingCrop,
+            };
+            recortarObjeto.Click += (_, _) => _ = ViewModel.CropObjectToAreaAsync(e.PageIndex, e.X, e.Y);
+            menu.Items.Add(recortarObjeto);
+
             var frente = new MenuItem { Header = "Traer al frente" };
             frente.Click += (_, _) => _ = ViewModel.ReorderObjectAsync(e.PageIndex, e.X, e.Y, alFrente: true);
             menu.Items.Add(frente);
