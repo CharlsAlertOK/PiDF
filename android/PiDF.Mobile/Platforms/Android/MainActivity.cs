@@ -38,7 +38,7 @@ public class MainActivity : MauiAppCompatActivity
         base.OnCreate(savedInstanceState);
 
         // La barra de estado, del mismo tono que la app.
-        Window?.SetStatusBarColor(Android.Graphics.Color.ParseColor("#10141A"));
+        Window?.SetStatusBarColor(Android.Graphics.Color.ParseColor("#0D1117"));
 
         _ = AbrirDelIntentoAsync(Intent);
     }
@@ -52,7 +52,7 @@ public class MainActivity : MauiAppCompatActivity
     /// <summary>Abre en el visor el PDF con el que otra app nos ha abierto a nosotros.</summary>
     private static async Task AbrirDelIntentoAsync(Intent? intent)
     {
-        var (nombre, contenido) = await PdfIntent.LeerAsync(intent);
+        var (nombre, contenido, compartido) = await PdfIntent.LeerAsync(intent);
         if (nombre is null || contenido is null)
         {
             return;
@@ -60,7 +60,7 @@ public class MainActivity : MauiAppCompatActivity
 
         if (Microsoft.Maui.Controls.Application.Current is App aplicacion)
         {
-            await aplicacion.AbrirPdfAsync(nombre, contenido);
+            await aplicacion.AbrirPdfAsync(nombre, contenido, compartido);
         }
     }
 }

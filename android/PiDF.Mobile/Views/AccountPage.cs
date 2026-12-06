@@ -54,7 +54,7 @@ public sealed class AccountPage : ContentPage
     public AccountPage()
     {
         Title = "Cuenta";
-        BackgroundColor = Color.FromArgb("#10141A");
+        BackgroundColor = Color.FromArgb("#0D1117");
 
         _entrar.Clicked += async (_, _) => await EntrarAsync();
         _crearCuenta.Clicked += async (_, _) => await CrearCuentaAsync();

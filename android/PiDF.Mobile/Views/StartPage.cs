@@ -5,136 +5,335 @@ using PiDF.Pdf;
 namespace PiDF.Mobile.Views;
 
 /// <summary>
-/// Pantalla de inicio. Lo normal es abrir un PDF y verlo: el visor manda. Lo demás
-/// (crear desde fotos, imprimir a distancia) son opciones al lado, no la entrada.
+/// Inicio: abrir un PDF manda. Debajo, los últimos documentos abiertos para
+/// volver a ellos de un toque, y crear uno con fotos como opción secundaria.
 /// </summary>
 public sealed class StartPage : ContentPage
 {
     private static readonly Color Tenue = Color.FromArgb("#A7B0BC");
     private static readonly Color Acento = Color.FromArgb("#4CD137");
+    private static readonly Color Tarjeta = Color.FromArgb("#161C24");
 
-    private readonly Label _estado = new() { TextColor = Tenue, FontSize = 12, LineBreakMode = LineBreakMode.WordWrap };
+    private readonly VerticalStackLayout _lista = new() { Spacing = 8 };
+    private readonly Label _cuantos = new() { FontSize = 12, TextColor = Tenue, VerticalTextAlignment = TextAlignment.Center };
+    private readonly Label _vacio = new()
+    {
+        Text = "Aquí saldrán los PDF que abras, para volver a ellos de un toque.",
+        FontSize = 12,
+        TextColor = Color.FromArgb("#6C7784"),
+    };
+
+    private readonly Label _estado = new() { FontSize = 12, TextColor = Tenue, LineBreakMode = LineBreakMode.WordWrap };
 
     public StartPage()
     {
         Title = "πDF";
-        BackgroundColor = Color.FromArgb("#10141A");
+        BackgroundColor = Color.FromArgb("#0D1117");
+
+        var cuenta = new ToolbarItem { Text = "Cuenta", Order = ToolbarItemOrder.Primary };
+        cuenta.Clicked += async (_, _) => await Navigation.PushAsync(new AccountPage());
+        ToolbarItems.Add(cuenta);
+
+        var abrir = new Button
+        {
+            Text = "Abrir un PDF",
+            HeightRequest = 58,
+            FontSize = 17,
+            FontAttributes = FontAttributes.Bold,
+            CornerRadius = 18,
+            BackgroundColor = Acento,
+            TextColor = Colors.Black,
+        };
+
+        abrir.Clicked += async (_, _) => await AbrirAsync();
+
+        var crear = new Button
+        {
+            Text = "Crear un PDF con fotos",
+            HeightRequest = 50,
+            FontSize = 14,
+            CornerRadius = 14,
+            BackgroundColor = Tarjeta,
+            TextColor = Colors.White,
+        };
+
+        crear.Clicked += async (_, _) => await CrearDesdeFotosAsync();
+
+        var cabecera = new Grid
+        {
+            ColumnDefinitions = [new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Auto)],
+        };
+
+        cabecera.Add(Titulo("Recientes"), 0);
+        cabecera.Add(_cuantos, 1);
 
         Content = new ScrollView
         {
             Content = new VerticalStackLayout
             {
-                Padding = new Thickness(20, 24, 20, 28),
-                Spacing = 14,
+                Padding = new Thickness(20, 18, 20, 28),
+                Spacing = 20,
                 Children =
                 {
-                    new Label { Text = "πDF", FontSize = 44, FontAttributes = FontAttributes.Bold, TextColor = Colors.White },
-                    new Label
+                    new VerticalStackLayout
                     {
-                        Text = "Visor y editor de PDF. Gratis, sin cuenta y sin conexión.",
-                        FontSize = 14,
-                        TextColor = Tenue,
+                        Spacing = 4,
+                        Children =
+                        {
+                            new Label { Text = "πDF", FontSize = 34, FontAttributes = FontAttributes.Bold, TextColor = Colors.White },
+                            new Label
+                            {
+                                Text = "Visor y editor de PDF. Gratis, sin cuenta y sin conexión.",
+                                FontSize = 13,
+                                TextColor = Tenue,
+                            },
+                        },
                     },
-                    Accion("Abrir un PDF", "Del teléfono, Descargas o la nube", AbrirAsync, destacada: true),
-                    Accion("Crear un PDF con fotos", "Una página por foto, tamaño carta", CrearDesdeFotosAsync),
-                    new BoxView { HeightRequest = 1, Color = Color.FromArgb("#1B2128") },
-                    Accion("Cuenta", "Crear cuenta, licencia e impresoras del PC", CuentaAsync),
+                    abrir,
+                    new VerticalStackLayout
+                    {
+                        Spacing = 10,
+                        Children =
+                        {
+                            cabecera,
+                            _vacio,
+                            _lista,
+                        },
+                    },
+                    crear,
+                    Predeterminado(),
                     _estado,
-                    new Label
-                    {
-                        Text = "Nada sale del teléfono salvo que tú lo envíes.",
-                        FontSize = 11,
-                        TextColor = Color.FromArgb("#6C7784"),
-                    },
                 },
             },
         };
+
+        RefrescarRecientes();
     }
 
-    private Border Accion(string titulo, string detalle, Func<Task> accion, bool destacada = false)
+    protected override void OnAppearing()
     {
-        var texto = new VerticalStackLayout { Spacing = 2 };
-        texto.Add(new Label
-        {
-            Text = titulo,
-            FontSize = 17,
-            FontAttributes = FontAttributes.Bold,
-            TextColor = destacada ? Colors.Black : Colors.White,
-        });
-        texto.Add(new Label
-        {
-            Text = detalle,
-            FontSize = 12,
-            TextColor = destacada ? Color.FromArgb("#1F2A1C") : Tenue,
-        });
+        base.OnAppearing();
+        RefrescarRecientes();
+    }
 
-        var contenido = new Grid
+    private static Label Titulo(string texto) => new()
+    {
+        Text = texto,
+        FontSize = 13,
+        FontAttributes = FontAttributes.Bold,
+        TextColor = Color.FromArgb("#8B96A5"),
+    };
+
+    /// <summary>Fila para pedirle a Android que abra los PDF con πDF.</summary>
+    private View Predeterminado()
+    {
+#if ANDROID
+        var boton = new Button
+        {
+            Text = "Elegir",
+            FontSize = 12,
+            Padding = new Thickness(12, 4),
+            BackgroundColor = Color.FromArgb("#232B36"),
+            TextColor = Colors.White,
+        };
+
+        boton.Clicked += async (_, _) => await HacerPredeterminadoAsync();
+
+        var fila = new Grid
         {
             ColumnDefinitions = [new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Auto)],
+            ColumnSpacing = 10,
         };
 
-        contenido.Add(texto, 0);
-        contenido.Add(
-            new Label
-            {
-                Text = "›",
-                FontSize = 22,
-                VerticalTextAlignment = TextAlignment.Center,
-                TextColor = destacada ? Colors.Black : Tenue,
-            },
-            1);
-
-        var tarjeta = new Border
+        fila.Add(new Label
         {
-            BackgroundColor = destacada ? Acento : Color.FromArgb("#161C24"),
+            Text = "Abrir los PDF con πDF",
+            FontSize = 13,
+            TextColor = Colors.White,
+            VerticalTextAlignment = TextAlignment.Center,
+        }, 0);
+
+        fila.Add(boton, 1);
+        return fila;
+#else
+        return new BoxView { HeightRequest = 0 };
+#endif
+    }
+
+#if ANDROID
+    private async Task HacerPredeterminadoAsync()
+    {
+        await DisplayAlertAsync(
+            "Abrir los PDF con πDF",
+            "En la pantalla que se abre elige «Abrir de forma predeterminada» y marca πDF para los PDF. Android lo pregunta así por seguridad: ninguna app puede elegirse sola.",
+            "Abrir los ajustes");
+
+        try
+        {
+            var intent = new Android.Content.Intent(Android.Provider.Settings.ActionApplicationDetailsSettings);
+            intent.SetData(Android.Net.Uri.Parse($"package:{AppInfo.Current.PackageName}"));
+            intent.AddFlags(Android.Content.ActivityFlags.NewTask);
+            Android.App.Application.Context.StartActivity(intent);
+        }
+        catch (Exception exception)
+        {
+            _estado.Text = $"No se pudieron abrir los ajustes: {exception.Message}";
+        }
+    }
+#endif
+
+    private void RefrescarRecientes()
+    {
+        var entradas = Recientes.Leer();
+
+        _lista.Clear();
+
+        _cuantos.Text = entradas.Count == 1 ? "1 documento" : string.Create(CultureInfo.CurrentCulture, $"{entradas.Count} documentos");
+        _cuantos.IsVisible = entradas.Count > 0;
+        _vacio.IsVisible = entradas.Count == 0;
+
+        foreach (var entrada in entradas)
+        {
+            _lista.Add(Fila(entrada));
+        }
+    }
+
+    private View Fila(Reciente entrada)
+    {
+        var miniatura = new Border
+        {
+            BackgroundColor = Color.FromArgb("#F2F4F7"),
             Stroke = Colors.Transparent,
             StrokeThickness = 0,
-            Padding = new Thickness(18, 14),
-            StrokeShape = new RoundRectangle { CornerRadius = new CornerRadius(16) },
-            Content = contenido,
+            WidthRequest = 40,
+            HeightRequest = 52,
+            Padding = 2,
+            StrokeShape = new RoundRectangle { CornerRadius = new CornerRadius(6) },
+            Content = entrada.Miniatura is not null && File.Exists(entrada.Miniatura)
+                ? new Image { Source = ImageSource.FromFile(entrada.Miniatura), Aspect = Aspect.AspectFit }
+                : new Label
+                {
+                    Text = "PDF",
+                    FontSize = 10,
+                    TextColor = Color.FromArgb("#6C7784"),
+                    HorizontalTextAlignment = TextAlignment.Center,
+                    VerticalTextAlignment = TextAlignment.Center,
+                },
         };
+
+        var textos = new VerticalStackLayout
+        {
+            Spacing = 2,
+            VerticalOptions = LayoutOptions.Center,
+            Children =
+            {
+                new Label
+                {
+                    Text = entrada.Nombre,
+                    FontSize = 14,
+                    TextColor = Colors.White,
+                    LineBreakMode = LineBreakMode.TailTruncation,
+                    MaxLines = 1,
+                },
+                new Label { Text = entrada.Detalle, FontSize = 11, TextColor = Tenue },
+            },
+        };
+
+        var quitar = new Button
+        {
+            Text = "✕",
+            FontSize = 12,
+            WidthRequest = 34,
+            HeightRequest = 34,
+            Padding = 0,
+            CornerRadius = 17,
+            BackgroundColor = Colors.Transparent,
+            TextColor = Color.FromArgb("#6C7784"),
+        };
+
+        quitar.Clicked += (_, _) =>
+        {
+            Recientes.Borrar(entrada);
+            RefrescarRecientes();
+        };
+
+        var fila = new Grid
+        {
+            ColumnDefinitions =
+            [
+                new ColumnDefinition(GridLength.Auto),
+                new ColumnDefinition(GridLength.Star),
+                new ColumnDefinition(GridLength.Auto),
+            ],
+            ColumnSpacing = 12,
+        };
+
+        fila.Add(miniatura, 0);
+        fila.Add(textos, 1);
+        fila.Add(quitar, 2);
 
         var toque = new TapGestureRecognizer();
-        toque.Tapped += async (_, _) =>
-        {
-            try
-            {
-                await accion();
-            }
-            catch (Exception exception)
-            {
-                _estado.Text = $"No se pudo: {exception.Message}";
-            }
-        };
+        toque.Tapped += async (_, _) => await AbrirDeRecientesAsync(entrada);
+        fila.GestureRecognizers.Add(toque);
 
-        tarjeta.GestureRecognizers.Add(toque);
-        return tarjeta;
+        return new Border
+        {
+            BackgroundColor = Tarjeta,
+            Stroke = Colors.Transparent,
+            StrokeThickness = 0,
+            Padding = new Thickness(10, 8),
+            StrokeShape = new RoundRectangle { CornerRadius = new CornerRadius(14) },
+            Content = fila,
+        };
     }
 
-    /// <summary>Abre un PDF del teléfono en el visor propio, sin enviarlo a ninguna parte.</summary>
+    private async Task AbrirDeRecientesAsync(Reciente entrada)
+    {
+        try
+        {
+            var contenido = await File.ReadAllBytesAsync(entrada.Ruta);
+            await Navigation.PushAsync(new ViewerPage(entrada.Nombre, contenido));
+        }
+        catch (Exception exception)
+        {
+            _estado.Text = $"No se pudo abrir «{entrada.Nombre}»: {exception.Message}";
+            Recientes.Borrar(entrada);
+            RefrescarRecientes();
+        }
+    }
+
+    /// <summary>Abre un PDF del teléfono y lo apunta en los recientes.</summary>
     private async Task AbrirAsync()
     {
-        var archivo = await FilePicker.Default.PickAsync(new PickOptions
+        try
         {
-            PickerTitle = "Elige el PDF para verlo",
-            FileTypes = FilePickerFileType.Pdf,
-        });
+            var archivo = await FilePicker.Default.PickAsync(new PickOptions
+            {
+                PickerTitle = "Elige el PDF para verlo",
+                FileTypes = FilePickerFileType.Pdf,
+            });
 
-        if (archivo is null)
-        {
-            return;
+            if (archivo is null)
+            {
+                return;
+            }
+
+            using var original = await archivo.OpenReadAsync();
+            using var memoria = new MemoryStream();
+            await original.CopyToAsync(memoria);
+
+            var contenido = memoria.ToArray();
+
+            await Navigation.PushAsync(new ViewerPage(archivo.FileName, contenido));
+            await Recientes.GuardarAsync(archivo.FileName, contenido);
+            RefrescarRecientes();
+            _estado.Text = string.Empty;
         }
-
-        using var original = await archivo.OpenReadAsync();
-        using var memoria = new MemoryStream();
-        await original.CopyToAsync(memoria);
-
-        _estado.Text = string.Empty;
-        await Navigation.PushAsync(new ViewerPage(archivo.FileName, memoria.ToArray()));
+        catch (Exception exception)
+        {
+            _estado.Text = $"No se pudo abrir: {exception.Message}";
+        }
     }
-
-    private async Task CuentaAsync()
-        => await Navigation.PushAsync(new AccountPage());
 
     /// <summary>
     /// Convierte una o varias fotos en un PDF tamaño carta con una página por imagen,
@@ -142,35 +341,42 @@ public sealed class StartPage : ContentPage
     /// </summary>
     private async Task CrearDesdeFotosAsync()
     {
-        var archivos = await FilePicker.Default.PickMultipleAsync(new PickOptions
+        try
         {
-            PickerTitle = "Elige las fotos",
-            FileTypes = FilePickerFileType.Images,
-        });
+            var archivos = await FilePicker.Default.PickMultipleAsync(new PickOptions
+            {
+                PickerTitle = "Elige las fotos",
+                FileTypes = FilePickerFileType.Images,
+            });
 
-        var elegidas = archivos?.ToList() ?? [];
-        if (elegidas.Count == 0)
-        {
-            return;
+            var elegidas = archivos?.ToList() ?? [];
+            if (elegidas.Count == 0)
+            {
+                return;
+            }
+
+            _estado.Text = "Preparando las fotos…";
+
+            var paginas = new List<byte[]>(elegidas.Count);
+            foreach (var archivo in elegidas)
+            {
+                using var origen = await archivo.OpenReadAsync();
+                paginas.Add(await APdfJpegAsync(origen));
+            }
+
+            _estado.Text = "Montando el PDF…";
+            var pdf = ImageToPdf.FromJpegsFitToPage(paginas, 612, 792);
+
+            await Navigation.PushAsync(new ViewerPage("Fotos.pdf", pdf));
+            await Recientes.GuardarAsync("Fotos.pdf", pdf);
+            RefrescarRecientes();
+
+            _estado.Text = string.Create(CultureInfo.CurrentCulture, $"PDF creado con {paginas.Count} página(s).");
         }
-
-        _estado.Text = "Preparando las fotos…";
-
-        var paginas = new List<byte[]>(elegidas.Count);
-        foreach (var archivo in elegidas)
+        catch (Exception exception)
         {
-            using var origen = await archivo.OpenReadAsync();
-            paginas.Add(await APdfJpegAsync(origen));
+            _estado.Text = $"No se pudo crear el PDF: {exception.Message}";
         }
-
-        _estado.Text = "Montando el PDF…";
-        var pdf = ImageToPdf.FromJpegsFitToPage(paginas, 612, 792);
-
-        _estado.Text = string.Create(
-            CultureInfo.CurrentCulture,
-            $"PDF creado con {paginas.Count} página(s).");
-
-        await Navigation.PushAsync(new ViewerPage("Fotos.pdf", pdf));
     }
 
     /// <summary>

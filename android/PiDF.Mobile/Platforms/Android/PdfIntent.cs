@@ -14,15 +14,18 @@ public static class PdfIntent
     private const string ColumnaNombre = "_display_name";
 
     /// <summary>Lee el PDF que trae el intent, si trae alguno.</summary>
-    public static async Task<(string? Nombre, byte[]? Contenido)> LeerAsync(Intent? intent)
+    public static async Task<(string? Nombre, byte[]? Contenido, bool Compartido)> LeerAsync(Intent? intent)
     {
         var uri = Direccion(intent);
         if (uri is null)
         {
-            return (null, null);
+            return (null, null, false);
         }
 
-        return await Task.Run(() => Leer(uri));
+        var compartido = intent?.Action == Intent.ActionSend;
+        var (nombre, contenido) = await Task.Run(() => Leer(uri));
+
+        return (nombre, contenido, compartido);
     }
 
     private static Android.Net.Uri? Direccion(Intent? intent)

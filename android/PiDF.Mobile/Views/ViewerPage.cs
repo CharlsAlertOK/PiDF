@@ -43,7 +43,7 @@ public sealed class ViewerPage : ContentPage
         _contenido = contenido;
 
         Title = nombre;
-        BackgroundColor = Color.FromArgb("#10141A");
+        BackgroundColor = Color.FromArgb("#0D1117");
 
         _lienzo = new ScrollView
         {
@@ -138,6 +138,7 @@ public sealed class ViewerPage : ContentPage
             "Cancelar",
             null,
             "Imprimir en el PC",
+            "Escanear las etiquetas 4×6",
             "Dividir en páginas",
             "Borrar esta página",
             "Mover esta página",
@@ -157,7 +158,10 @@ public sealed class ViewerPage : ContentPage
         switch (opcion)
         {
             case "Imprimir en el PC":
-                await PrintToPcAsync();
+                await ImprimirAsync();
+                break;
+            case "Escanear las etiquetas 4×6":
+                await ExtraerEtiquetasAsync();
                 break;
             case "Dividir en páginas":
                 await SplitAsync();
@@ -208,10 +212,84 @@ public sealed class ViewerPage : ContentPage
     }
 
     /// <summary>
+    /// Busca las etiquetas 4×6 del documento y deja un PDF nuevo con una página por
+    /// etiqueta, recortada y derecha. El resto de las páginas se descarta.
+    /// </summary>
+    private async Task ExtraerEtiquetasAsync()
+    {
+        try
+        {
+            _estado.Text = "Buscando etiquetas 4×6…";
+            await Task.Yield();
+
+            var etiquetas = await Task.Run(() =>
+            {
+                using var documento = PdfiumDocument.Load(_contenido, _clave);
+
+                return LabelDetector
+                    .Order(LabelDetector.DetectDocument(
+                        documento,
+                        new LabelDetectionOptions { LabelSize = LabelSize.FourBySix },
+                        cancellationToken: CancellationToken.None))
+                    .ToList();
+            });
+
+            if (etiquetas.Count == 0)
+            {
+                _estado.Text = string.Empty;
+                await DisplayAlertAsync(
+                    "Sin etiquetas",
+                    "No se han encontrado etiquetas 4×6 en este documento.",
+                    "Vale");
+                return;
+            }
+
+            var seguir = await DisplayAlertAsync(
+                "Etiquetas encontradas",
+                etiquetas.Count == 1
+                    ? "Hay 1 etiqueta 4×6. Se creará un PDF con esa única página recortada y se quitarán las demás."
+                    : $"Hay {etiquetas.Count} etiquetas 4×6. Se creará un PDF con esas {etiquetas.Count} páginas recortadas y se quitarán las demás.",
+                "Extraer",
+                "Cancelar");
+
+            if (!seguir)
+            {
+                _estado.Text = string.Empty;
+                return;
+            }
+
+            _estado.Text = "Recortando las etiquetas…";
+
+            var soloEtiquetas = await Task.Run(() => LabelExtractor.CreateDocument(
+                _contenido,
+                etiquetas,
+                new LabelExportOptions
+                {
+                    LabelSize = LabelSize.FourBySix,
+                    RotateToFitLabel = true,
+                    Password = _clave,
+                }));
+
+            var nombre = $"{Path.GetFileNameWithoutExtension(_nombre)}-etiquetas.pdf";
+
+            await Navigation.PushAsync(new ViewerPage(nombre, soloEtiquetas));
+            await Recientes.GuardarAsync(nombre, soloEtiquetas);
+
+            _estado.Text = etiquetas.Count == 1
+                ? "1 etiqueta extraída. Puedes imprimirla desde Más → Imprimir en el PC."
+                : string.Create(CultureInfo.CurrentCulture, $"{etiquetas.Count} etiquetas extraídas. Puedes imprimirlas desde Más → Imprimir en el PC.");
+        }
+        catch (Exception exception)
+        {
+            _estado.Text = $"No se pudieron extraer las etiquetas: {exception.Message}";
+        }
+    }
+
+    /// <summary>
     /// Manda este documento a una impresora de la cuenta: las de tu PC o las que te
     /// comparta otra cuenta. Si la impresora es de etiquetas, recorta antes las 4×6.
     /// </summary>
-    private async Task PrintToPcAsync()
+    public async Task ImprimirAsync()
     {
         var cliente = await Nube.ConSesionAsync();
         if (cliente is null)

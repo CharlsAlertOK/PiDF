@@ -4442,6 +4442,74 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         }
     }
 
+    /// <summary>
+    /// Busca las etiquetas 4×6 del documento y deja solo esas páginas, recortadas:
+    /// una página por etiqueta. El resto de páginas se descarta.
+    /// </summary>
+    [RelayCommand]
+    private async Task ExtraerEtiquetas()
+    {
+        var content = _content;
+        if (content is null)
+        {
+            return;
+        }
+
+        var size = _settings.ResolveLabelSize();
+
+        List<LabelCandidate> labels;
+        try
+        {
+            StatusText = "Buscando etiquetas 4×6…";
+
+            labels = await Task.Run(() =>
+            {
+                using var document = PdfiumDocument.Load(content, _password);
+                return LabelDetector
+                    .Order(LabelDetector.DetectDocument(
+                        document,
+                        new LabelDetectionOptions { LabelSize = size },
+                        cancellationToken: CancellationToken.None))
+                    .ToList();
+            }).ConfigureAwait(true);
+        }
+        catch (Exception exception) when (exception is PdfiumException or IOException)
+        {
+            StatusText = $"No se pudo leer el documento: {exception.Message}";
+            return;
+        }
+
+        if (labels.Count == 0)
+        {
+            StatusText = "No se han encontrado etiquetas 4×6 en este documento.";
+            return;
+        }
+
+        var answer = MessageBox.Show(
+            Application.Current?.MainWindow!,
+            labels.Count == 1
+                ? "Hay 1 etiqueta 4×6. Se quedará un documento con esa única página recortada y se quitarán las demás.\n\n¿Continuar?"
+                : $"Hay {labels.Count} etiquetas 4×6. Se quedará un documento con esas {labels.Count} páginas recortadas y se quitarán las demás.\n\n¿Continuar?",
+            "Solo las etiquetas",
+            MessageBoxButton.OKCancel,
+            MessageBoxImage.Question);
+
+        if (answer != MessageBoxResult.OK)
+        {
+            StatusText = string.Empty;
+            return;
+        }
+
+        await ApplyEditAsync(
+            bytes => LabelExtractor.CreateDocument(
+                bytes,
+                labels,
+                new LabelExportOptions { LabelSize = size, RotateToFitLabel = true }),
+            labels.Count == 1
+                ? "1 etiqueta extraída; el resto de páginas fuera."
+                : $"{labels.Count} etiquetas extraídas; el resto de páginas fuera.").ConfigureAwait(true);
+    }
+
     [RelayCommand]
     private async Task CopyCrop()
     {

@@ -875,6 +875,14 @@
                 <TextBlock Style="{StaticResource RibbonLabel}" Text="Etiquetas 4×6" />
               </StackPanel>
             </Button>
+            <Button Style="{StaticResource RibbonButton}"
+                    Command="{Binding ExtraerEtiquetasCommand}"
+                    AutomationProperties.Name="Solo etiquetas" ToolTip="Buscar las etiquetas 4×6 del documento y dejar solo esas páginas, recortadas">
+              <StackPanel>
+                <ui:SymbolIcon Symbol="DocumentTextExtract24" FontSize="22" HorizontalAlignment="Center" />
+                <TextBlock Style="{StaticResource RibbonLabel}" Text="Solo etiquetas" />
+              </StackPanel>
+            </Button>
           </StackPanel>
         </Grid>
       </ScrollViewer>
