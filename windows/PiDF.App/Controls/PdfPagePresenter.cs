@@ -524,6 +524,9 @@ public sealed class PdfPagePresenter : FrameworkElement
             }
         }
 
+        Traza($"sobres pagina={PageIndex} notas={notas?.Count ?? 0} dibujados={_sobresVisibles.Count} herramienta='{AnnotationTool}'"
+            + string.Concat(_sobresVisibles.Select(s => $" [{s.Area.X:0},{s.Area.Y:0},{s.Area.Width:0}x{s.Area.Height:0}]")));
+
         if (AnnotationTool == "Note" && _raton is { } raton)
         {
             var fantasma = new Rect(raton.X, raton.Y, 26 * zoom, 26 * zoom);
@@ -568,6 +571,7 @@ public sealed class PdfPagePresenter : FrameworkElement
     private bool AbrirNotaSiSePulso(System.Windows.Input.MouseButtonEventArgs e)
     {
         var punto = e.GetPosition(this);
+        Traza($"clic nota en ({punto.X:0},{punto.Y:0}) sobres={_sobresVisibles.Count}");
 
         foreach (var sobre in _sobresVisibles)
         {

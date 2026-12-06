@@ -58,6 +58,9 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
 
         Loaded += OnLoaded;
         Closing += OnClosing;
+
+        // Un clic en cualquier sitio de la ventana comprime el panel de la nota.
+        PreviewMouseDown += OnWindowPreviewMouseDown;
         Closed += (_, _) =>
         {
             _cloud.Dispose();
@@ -636,27 +639,25 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
     private int _notaIndice = -1;
 
     private void OnNoteOpenRequested(object? sender, PageNoteEventArgs e)
-        => AbrirNota(sender as UIElement, e.PageIndex, e.AnnotationIndex, e.Text, e.Left, e.Top);
+        => AbrirNota(sender as UIElement, e.PageIndex, e.AnnotationIndex, e.Text, e.Left, e.Top, editar: false);
 
     private async void OnNotePlaceRequested(object? sender, PageContextEventArgs e)
     {
         var origen = sender as UIElement;
-        await ViewModel.AddNoteAtAsync(e.PageIndex, e.X, e.Y);
 
-        var nota = ViewModel.Notes.LastOrDefault(n => n.PageIndex == e.PageIndex);
+        // La herramienta se apaga al colocar la nota: si no, el puntero sigue siendo un sobre
+        // y acabas poniendo notas sin querer al arrastrar por la página.
+        ViewModel.IsAnnotationNote = false;
 
-        if (nota is null)
+        var indice = await ViewModel.AddNoteAtAsync(e.PageIndex, e.X, e.Y);
+
+        if (indice < 0)
         {
+            ViewModel.StatusText = "No se pudo crear la nota en ese punto.";
             return;
         }
 
-        AbrirNota(
-            origen,
-            nota.PageIndex,
-            nota.AnnotationIndex,
-            string.Empty,
-            e.Position.X,
-            e.Position.Y);
+        AbrirNota(origen, e.PageIndex, indice, string.Empty, e.Position.X, e.Position.Y, editar: true);
     }
 
     private void AbrirNota(
@@ -665,20 +666,57 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         int annotationIndex,
         string texto,
         double left,
-        double top)
+        double top,
+        bool editar)
     {
         _notaPagina = pageIndex;
         _notaIndice = annotationIndex;
 
         NoteTextBox.Text = texto;
-        NotePopup.PlacementTarget = origen;
-        NotePopup.HorizontalOffset = left;
-        NotePopup.VerticalOffset = top;
-        NotePopup.IsOpen = true;
+        NoteTextRead.Text = string.IsNullOrWhiteSpace(texto) ? "(Esta nota está vacía)" : texto;
 
+        ModoLectura(!editar);
+
+        // El panel sale siempre centrado en la ventana: si se centrara en la página podría
+        // quedar fuera de la vista cuando la página es más alta que la pantalla.
+        NotePopup.PlacementTarget = Viewport;
+        NotePopup.Placement = System.Windows.Controls.Primitives.PlacementMode.Center;
+
+        // Se abre en el turno siguiente al clic: si se abre dentro del propio clic, el mismo
+        // clic puede cerrarlo al instante.
+        Dispatcher.BeginInvoke(
+            DispatcherPriority.Input,
+            new Action(() =>
+            {
+                NotePopup.IsOpen = true;
+
+                if (editar)
+                {
+                    EntrarEnEdicion();
+                }
+            }));
+
+        ViewModel.StatusText = editar
+            ? "Nota nueva: escribe y pulsa el disco para guardarla."
+            : $"Nota de la página {pageIndex + 1}.";
+    }
+
+    /// <summary>Enseña el texto para leerlo o el cuadro para escribirlo.</summary>
+    private void ModoLectura(bool lectura)
+    {
+        NoteReadBox.Visibility = lectura ? Visibility.Visible : Visibility.Collapsed;
+        NoteTextBox.Visibility = lectura ? Visibility.Collapsed : Visibility.Visible;
+        NoteEditButton.IsEnabled = lectura;
+    }
+
+    private void EntrarEnEdicion()
+    {
+        ModoLectura(false);
         NoteTextBox.Focus();
         NoteTextBox.CaretIndex = NoteTextBox.Text.Length;
     }
+
+    private void OnNoteEdit(object sender, RoutedEventArgs e) => EntrarEnEdicion();
 
     private async void OnNoteSave(object sender, RoutedEventArgs e)
     {
@@ -690,8 +728,9 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         var texto = NoteTextBox.Text;
         var pagina = _notaPagina;
         var indice = _notaIndice;
-        _notaIndice = -1;
-        NotePopup.IsOpen = false;
+
+        NoteTextRead.Text = string.IsNullOrWhiteSpace(texto) ? "(Esta nota está vacía)" : texto;
+        ModoLectura(true);
 
         await ViewModel.UpdateNoteAsync(pagina, indice, texto);
     }
@@ -711,7 +750,23 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         await ViewModel.RemoveNoteAsync(pagina, indice);
     }
 
-    private void OnNoteClose(object sender, RoutedEventArgs e) => NotePopup.IsOpen = false;
+    private void OnNoteClose(object sender, RoutedEventArgs e)
+    {
+        _notaIndice = -1;
+        NotePopup.IsOpen = false;
+    }
+
+    /// <summary>Un clic fuera de la nota la comprime otra vez en el sobre.</summary>
+    private void OnWindowPreviewMouseDown(object sender, MouseButtonEventArgs e)
+    {
+        if (!NotePopup.IsOpen)
+        {
+            return;
+        }
+
+        _notaIndice = -1;
+        NotePopup.IsOpen = false;
+    }
 
     private void OnPageHandStatus(object? sender, string mensaje) => ViewModel.StatusText = mensaje;
 

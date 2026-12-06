@@ -1030,7 +1030,7 @@
                Placement="Center"
                PlacementTarget="{Binding ElementName=Viewport}"
                PopupAnimation="Fade"
-               StaysOpen="False">
+               StaysOpen="True">
           <Border Width="400"
                   Height="360"
                   Background="#FFFFF6CF"
@@ -1053,6 +1053,7 @@
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
                   </Grid.ColumnDefinitions>
 
                   <ui:SymbolIcon Grid.Column="0"
@@ -1067,6 +1068,15 @@
                              Text="Nota" />
 
                   <Button Grid.Column="2"
+                          x:Name="NoteEditButton"
+                          Margin="0,0,6,0"
+                          Padding="8,2"
+                          Click="OnNoteEdit"
+                          ToolTip="Editar la nota">
+                    <ui:SymbolIcon FontSize="16" Symbol="Edit24" />
+                  </Button>
+
+                  <Button Grid.Column="3"
                           Margin="0,0,6,0"
                           Padding="8,2"
                           Click="OnNoteSave"
@@ -1074,7 +1084,7 @@
                     <ui:SymbolIcon FontSize="16" Symbol="Save24" />
                   </Button>
 
-                  <Button Grid.Column="3"
+                  <Button Grid.Column="4"
                           Padding="8,2"
                           Click="OnNoteClose"
                           ToolTip="Cerrar la nota">
@@ -1083,33 +1093,54 @@
                 </Grid>
               </Border>
 
-              <TextBox x:Name="NoteTextBox"
-                       Grid.Row="1"
-                       Margin="4,8,4,0"
-                       Padding="4,0"
-                       AcceptsReturn="True"
-                       BorderThickness="0"
-                       FontSize="14"
-                       TextWrapping="Wrap"
-                       VerticalScrollBarVisibility="Auto">
-                <TextBox.Background>
+              <Rectangle Grid.Row="1" Margin="4,8,4,0">
+                <Rectangle.Fill>
                   <DrawingBrush TileMode="Tile"
                                 Viewport="0,0,8,24"
                                 ViewportUnits="Absolute"
                                 Stretch="None">
                     <DrawingBrush.Drawing>
-                      <GeometryDrawing Brush="Transparent">
-                        <GeometryDrawing.Pen>
-                          <Pen Brush="#FFE0C86A" Thickness="1" />
-                        </GeometryDrawing.Pen>
-                        <GeometryDrawing.Geometry>
-                          <LineGeometry StartPoint="0,23" EndPoint="8,23" />
-                        </GeometryDrawing.Geometry>
-                      </GeometryDrawing>
+                      <DrawingGroup>
+                        <GeometryDrawing Brush="#FFFFF6CF">
+                          <GeometryDrawing.Geometry>
+                            <RectangleGeometry Rect="0,0,8,24" />
+                          </GeometryDrawing.Geometry>
+                        </GeometryDrawing>
+                        <GeometryDrawing>
+                          <GeometryDrawing.Pen>
+                            <Pen Brush="#FFE0C86A" Thickness="1" />
+                          </GeometryDrawing.Pen>
+                          <GeometryDrawing.Geometry>
+                            <LineGeometry StartPoint="0,23" EndPoint="8,23" />
+                          </GeometryDrawing.Geometry>
+                        </GeometryDrawing>
+                      </DrawingGroup>
                     </DrawingBrush.Drawing>
                   </DrawingBrush>
-                </TextBox.Background>
-              </TextBox>
+                </Rectangle.Fill>
+              </Rectangle>
+
+              <TextBox x:Name="NoteTextBox"
+                       Grid.Row="1"
+                       Margin="4,8,4,0"
+                       Padding="4,0"
+                       AcceptsReturn="True"
+                       Background="Transparent"
+                       BorderThickness="0"
+                       FontSize="14"
+                       TextWrapping="Wrap"
+                       VerticalScrollBarVisibility="Auto"
+                       Visibility="Collapsed" />
+
+              <ScrollViewer x:Name="NoteReadBox"
+                            Grid.Row="1"
+                            Margin="4,8,4,0"
+                            VerticalScrollBarVisibility="Auto">
+                <TextBlock x:Name="NoteTextRead"
+                           Padding="4,0"
+                           FontSize="14"
+                           TextWrapping="Wrap" />
+              </ScrollViewer>
             </Grid>
           </Border>
         </Popup>

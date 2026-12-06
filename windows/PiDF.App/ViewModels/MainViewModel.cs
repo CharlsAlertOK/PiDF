@@ -483,58 +483,85 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         try
         {
             var lista = new List<PdfNoteMarker>();
+            var altoPorPagina = new Dictionary<int, double>();
 
-            using var documento = PdfiumDocument.Load(_content, _password);
-
-            for (var pagina = 0; pagina < documento.PageCount; pagina++)
+            foreach (var nota in PdfStamping.ListNotes(_content, _password))
             {
-                using var hoja = documento.LoadPage(pagina);
-                var alto = hoja.Height;
-                var anotaciones = hoja.ReadAnnotations();
-                var total = Math.Min(anotaciones.Count, hoja.AnnotationCount);
-
-                for (var index = 0; index < total; index++)
+                if (!altoPorPagina.TryGetValue(nota.PageIndex, out var alto))
                 {
-                    var anotacion = anotaciones[index];
-
-                    if (!string.Equals(anotacion.Subtype, "Text", StringComparison.OrdinalIgnoreCase))
-                    {
-                        continue;
-                    }
-
-                    lista.Add(new PdfNoteMarker(
-                        pagina,
-                        index,
-                        anotacion.Left,
-                        alto - anotacion.Top,
-                        anotacion.Right,
-                        alto - anotacion.Bottom,
-                        anotacion.Contents ?? string.Empty));
+                    using var documento = PdfiumDocument.Load(_content, _password);
+                    using var hoja = documento.LoadPage(nota.PageIndex);
+                    alto = hoja.Height;
+                    altoPorPagina[nota.PageIndex] = alto;
                 }
+
+                lista.Add(new PdfNoteMarker(
+                    nota.PageIndex,
+                    nota.Index,
+                    nota.Left,
+                    alto - nota.Top,
+                    nota.Right,
+                    alto - nota.Bottom,
+                    nota.Text));
             }
 
             Notes = lista;
+            Traza($"notas leidas: {lista.Count}");
         }
         catch (Exception exception) when (exception is PdfiumException or InvalidOperationException)
         {
             Notes = [];
+            Traza($"error leyendo notas: {exception.Message}");
             StatusText = $"No se pudieron leer las notas: {exception.Message}";
         }
     }
 
-    /// <summary>Crea una nota en el punto donde se hizo clic y la deja lista para escribir.</summary>
-    public async Task AddNoteAtAsync(int pageIndex, double x, double y)
+    /// <summary>Crea una nota en el punto donde se hizo clic. Devuelve su índice en la página.</summary>
+    public async Task<int> AddNoteAtAsync(int pageIndex, double x, double y)
     {
         var alto = GetPageHeightPoints(pageIndex);
         if (alto <= 0)
         {
-            return;
+            return -1;
         }
 
         const double lado = 26;
         var rect = new AnnotationRect(x, alto - y - lado, x + lado, alto - y);
+        var indice = -1;
 
-        await AddAnnotationAsync(pageIndex, AnnotationKind.Note, rect, string.Empty).ConfigureAwait(true);
+        await ApplyEditAsync(
+            content =>
+            {
+                using var documento = PdfiumDocument.Load(content, _password);
+                if (pageIndex < 0 || pageIndex >= documento.PageCount)
+                {
+                    return content;
+                }
+
+                using var hoja = documento.LoadPage(pageIndex);
+                indice = hoja.AnnotationCount;
+
+                AnnotationBridge.Apply(
+                    documento,
+                    [
+                        new Annotation
+                        {
+                            Page = pageIndex,
+                            Kind = AnnotationKind.Note,
+                            Rect = rect,
+                            Contents = string.Empty,
+                            Author = Environment.UserName,
+                            Color = ColorFor(AnnotationKind.Note),
+                        },
+                    ]);
+
+                return documento.SaveBytes();
+            },
+            "Nota creada. Escribe dentro y pulsa el disco para guardarla.",
+            keepPage: pageIndex + 1).ConfigureAwait(true);
+
+        Traza($"nota creada pagina={pageIndex} indice={indice}");
+        return indice;
     }
 
     /// <summary>Guarda el texto escrito dentro de una nota.</summary>
