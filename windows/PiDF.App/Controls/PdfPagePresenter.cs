@@ -535,10 +535,10 @@ public sealed class PdfPagePresenter : FrameworkElement
     {
         drawingContext.PushOpacity(opacidad);
 
-        var cuerpo = new SolidColorBrush(Color.FromRgb(0xFF, 0xE0, 0x6B));
+        var cuerpo = new SolidColorBrush(Color.FromRgb(0xFF, 0xF3, 0xC4));
         cuerpo.Freeze();
 
-        var borde = new SolidColorBrush(Color.FromRgb(0xB8, 0x86, 0x0B));
+        var borde = new SolidColorBrush(Color.FromRgb(0xC9, 0xA2, 0x27));
         borde.Freeze();
 
         var lapiz = new Pen(borde, Math.Max(1, area.Width / 22));
@@ -564,24 +564,39 @@ public sealed class PdfPagePresenter : FrameworkElement
         drawingContext.Pop();
     }
 
-    /// <summary>Con la herramienta de notas: sobre pulsado o nota nueva en ese punto.</summary>
-    private void PulsarNota(System.Windows.Input.MouseButtonEventArgs e)
+    /// <summary>Si el clic cae en un sobre, avisa para abrir la nota. Devuelve si lo hizo.</summary>
+    private bool AbrirNotaSiSePulso(System.Windows.Input.MouseButtonEventArgs e)
     {
         var punto = e.GetPosition(this);
-        var zoom = Zoom <= 0 ? 1 : Zoom;
 
         foreach (var sobre in _sobresVisibles)
         {
-            if (sobre.Area.Contains(punto))
+            if (!sobre.Area.Contains(punto))
             {
-                NoteOpenRequested?.Invoke(
-                    this,
-                    new PageNoteEventArgs(PageIndex, sobre.Indice, sobre.Texto, sobre.Area.X, sobre.Area.Y));
-
-                e.Handled = true;
-                return;
+                continue;
             }
+
+            NoteOpenRequested?.Invoke(
+                this,
+                new PageNoteEventArgs(PageIndex, sobre.Indice, sobre.Texto, sobre.Area.X, sobre.Area.Y));
+
+            e.Handled = true;
+            return true;
         }
+
+        return false;
+    }
+
+    /// <summary>Con la herramienta de notas: sobre pulsado o nota nueva en ese punto.</summary>
+    private void PulsarNota(System.Windows.Input.MouseButtonEventArgs e)
+    {
+        if (AbrirNotaSiSePulso(e))
+        {
+            return;
+        }
+
+        var punto = e.GetPosition(this);
+        var zoom = Zoom <= 0 ? 1 : Zoom;
 
         NotePlaceRequested?.Invoke(
             this,
@@ -734,6 +749,13 @@ public sealed class PdfPagePresenter : FrameworkElement
         if (AnnotationTool == "Note")
         {
             PulsarNota(e);
+            return;
+        }
+
+        // En modo normal (ver), un clic encima de un sobre abre la nota igualmente.
+        if (string.IsNullOrEmpty(AnnotationTool) && !IsSelectionEnabled && !IsImageMoveEnabled
+            && AbrirNotaSiSePulso(e))
+        {
             return;
         }
 

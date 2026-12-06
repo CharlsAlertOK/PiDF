@@ -1027,39 +1027,90 @@
         <!-- Ventanita de una nota: se abre sobre el sobre y se cierra al pulsar fuera -->
         <Popup x:Name="NotePopup"
                AllowsTransparency="True"
-               Placement="Relative"
+               Placement="Center"
+               PlacementTarget="{Binding ElementName=Viewport}"
                PopupAnimation="Fade"
                StaysOpen="False">
-          <Border Width="300"
-                  Margin="0,0,8,8"
-                  Padding="12"
-                  Background="#FFFFE06B"
-                  BorderBrush="#FFB8860B"
+          <Border Width="400"
+                  Height="360"
+                  Background="#FFFFF6CF"
+                  BorderBrush="#FFC9A227"
                   BorderThickness="1"
-                  CornerRadius="8">
-            <StackPanel>
-              <DockPanel Margin="0,0,0,8">
-                <TextBlock FontWeight="SemiBold" Text="Nota" VerticalAlignment="Center" />
-                <Button DockPanel.Dock="Right"
-                        HorizontalAlignment="Right"
-                        Padding="8,0"
-                        Click="OnNoteClose"
-                        Content="✕"
-                        ToolTip="Cerrar la nota" />
-              </DockPanel>
+                  CornerRadius="10">
+            <Grid Margin="10">
+              <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+              </Grid.RowDefinitions>
+
+              <Border Grid.Row="0"
+                      Padding="8,4"
+                      Background="#FFFFE79A"
+                      CornerRadius="6">
+                <Grid>
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                  </Grid.ColumnDefinitions>
+
+                  <ui:SymbolIcon Grid.Column="0"
+                                 Margin="0,0,6,0"
+                                 FontSize="16"
+                                 Symbol="Mail24"
+                                 VerticalAlignment="Center" />
+
+                  <TextBlock Grid.Column="1"
+                             VerticalAlignment="Center"
+                             FontWeight="SemiBold"
+                             Text="Nota" />
+
+                  <Button Grid.Column="2"
+                          Margin="0,0,6,0"
+                          Padding="8,2"
+                          Click="OnNoteSave"
+                          ToolTip="Guardar la nota">
+                    <ui:SymbolIcon FontSize="16" Symbol="Save24" />
+                  </Button>
+
+                  <Button Grid.Column="3"
+                          Padding="8,2"
+                          Click="OnNoteClose"
+                          ToolTip="Cerrar la nota">
+                    <ui:SymbolIcon FontSize="14" Symbol="Dismiss24" />
+                  </Button>
+                </Grid>
+              </Border>
 
               <TextBox x:Name="NoteTextBox"
-                       Height="120"
+                       Grid.Row="1"
+                       Margin="4,8,4,0"
+                       Padding="4,0"
                        AcceptsReturn="True"
-                       Background="White"
+                       BorderThickness="0"
+                       FontSize="14"
                        TextWrapping="Wrap"
-                       VerticalScrollBarVisibility="Auto" />
-
-              <StackPanel Margin="0,10,0,0" HorizontalAlignment="Right" Orientation="Horizontal">
-                <Button Margin="0,0,8,0" Click="OnNoteDelete" Content="Quitar" />
-                <Button Click="OnNoteSave" Content="Guardar" IsDefault="True" />
-              </StackPanel>
-            </StackPanel>
+                       VerticalScrollBarVisibility="Auto">
+                <TextBox.Background>
+                  <DrawingBrush TileMode="Tile"
+                                Viewport="0,0,8,24"
+                                ViewportUnits="Absolute"
+                                Stretch="None">
+                    <DrawingBrush.Drawing>
+                      <GeometryDrawing Brush="Transparent">
+                        <GeometryDrawing.Pen>
+                          <Pen Brush="#FFE0C86A" Thickness="1" />
+                        </GeometryDrawing.Pen>
+                        <GeometryDrawing.Geometry>
+                          <LineGeometry StartPoint="0,23" EndPoint="8,23" />
+                        </GeometryDrawing.Geometry>
+                      </GeometryDrawing>
+                    </DrawingBrush.Drawing>
+                  </DrawingBrush>
+                </TextBox.Background>
+              </TextBox>
+            </Grid>
           </Border>
         </Popup>
 
