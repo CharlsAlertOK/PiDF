@@ -804,6 +804,54 @@ public static class PdfStamping
         return quitados == 0 ? (source, 0) : (document.SaveBytes(), quitados);
     }
 
+    /// <summary>Una nota del documento: en qué página está, su índice y su hueco.</summary>
+    public readonly record struct NoteInfo(
+        int PageIndex,
+        int Index,
+        double Left,
+        double Bottom,
+        double Right,
+        double Top,
+        string Text);
+
+    /// <summary>Todas las notas (anotaciones de tipo <c>Text</c>) del documento.</summary>
+    public static IReadOnlyList<NoteInfo> ListNotes(byte[] source, string? password = null)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+
+        var notas = new List<NoteInfo>();
+
+        using var document = PdfiumDocument.Load(source, password);
+
+        for (var pagina = 0; pagina < document.PageCount; pagina++)
+        {
+            using var hoja = document.LoadPage(pagina);
+            var anotaciones = hoja.ReadAnnotations();
+            var total = Math.Min(anotaciones.Count, hoja.AnnotationCount);
+
+            for (var index = 0; index < total; index++)
+            {
+                var anotacion = anotaciones[index];
+
+                if (!string.Equals(anotacion.Subtype, "Text", StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                notas.Add(new NoteInfo(
+                    pagina,
+                    index,
+                    anotacion.Left,
+                    anotacion.Bottom,
+                    anotacion.Right,
+                    anotacion.Top,
+                    anotacion.Contents ?? string.Empty));
+            }
+        }
+
+        return notas;
+    }
+
     /// <summary>Quita el objeto de contenido indicado y devuelve el PDF resultante.</summary>
     public static byte[] RemoveObject(byte[] source, int pageIndex, int objectIndex, string? password = null)    {
         ArgumentNullException.ThrowIfNull(source);

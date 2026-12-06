@@ -186,6 +186,27 @@ public sealed class TextMarkTests
         Assert.InRange(tintaDos, tintaUna * 0.95, tintaUna * 1.05);
     }
 
+    [Fact]
+    public void UnaNotaCreadaApareceEnLaListaDeNotas()
+    {
+        byte[] pdf;
+
+        using (var documento = PdfiumDocument.Load(MinimalPdfFactory.BlankPage(Ancho, Alto)))
+        {
+            using var pagina = documento.LoadPage(0);
+            Assert.True(pagina.AddAnnotation(new PdfAnnotSpec("Text", 100, 600, 126, 626, 255, 212, 0)));
+            pdf = documento.SaveBytes();
+        }
+
+        var notas = PdfStamping.ListNotes(pdf);
+
+        var nota = Assert.Single(notas);
+        Assert.Equal(0, nota.PageIndex);
+        Assert.Equal(0, nota.Index);
+        Assert.InRange(nota.Left, 99, 101);
+        Assert.InRange(nota.Bottom, 599, 601);
+    }
+
     private static int PixelesPintados(byte[] pdf)
         => ContarTinta(pdf);
 
