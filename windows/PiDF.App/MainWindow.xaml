@@ -456,7 +456,9 @@
             </ToggleButton>
             <ToggleButton Style="{StaticResource RibbonToggle}"
                           IsChecked="{Binding IsImageMoveMode}"
-                          AutomationProperties.Name="Mover imagen" ToolTip="Arrastra una imagen que ya está en la página">
+                          AutomationProperties.Name="Mover imagen"
+                          ToolTip="Arrastra una imagen que ya está en la página (lo mismo hace «Mover objetos»)"
+                          Visibility="Collapsed">
               <StackPanel>
                 <ui:SymbolIcon Symbol="ArrowMove24" FontSize="22" HorizontalAlignment="Center" />
                 <TextBlock Style="{StaticResource RibbonLabel}" Text="Mover imagen" />
@@ -513,12 +515,12 @@
               </StackPanel>
             </Button>
             <ToggleButton Style="{StaticResource RibbonToggle}"
-                          IsChecked="{Binding IsHandMode}"
-                          AutomationProperties.Name="Mover objetos"
-                          ToolTip="Mano: arrastra cualquier objeto de la página (imágenes, firmas, notas, recuadros) para moverlo">
+                          IsChecked="{Binding IsHandMode, Mode=TwoWay}"
+                          AutomationProperties.Name="Mover objetos arrastrando"
+                          ToolTip="Arrastrar con el ratón cualquier objeto de la página: imágenes, firmas, notas y recuadros. Se queda encendido (resaltado) hasta que lo vuelvas a pulsar">
               <StackPanel>
                 <ui:SymbolIcon Symbol="HandLeft24" FontSize="22" HorizontalAlignment="Center" />
-                <TextBlock Style="{StaticResource RibbonLabel}" Text="Mover" />
+                <TextBlock Style="{StaticResource RibbonLabel}" Text="Mover objetos" />
               </StackPanel>
             </ToggleButton>
           </StackPanel>
@@ -961,8 +963,10 @@
                                            AutomationProperties.HelpText="Página del documento. Usa las flechas para desplazarte y Ctrl+RePág o Ctrl+AvPág para cambiar de página."
                                            AutomationProperties.Name="{Binding PageAccessibleName}"
                                            ContextRequested="OnPageContextRequested"
+                                           HandStatusChanged="OnPageHandStatus"
                                            InkRequested="OnPageInkRequested"
                                            ImageMoveRequested="OnPageImageMoveRequested"
+                                           ObjectMoveRequested="OnPageObjectMoveRequested"
                                            IsHandTool="{Binding DataContext.IsHandMode, RelativeSource={RelativeSource AncestorType={x:Type Window}}}"
                                            IsImageMoveEnabled="{Binding DataContext.IsImageMoveMode, RelativeSource={RelativeSource AncestorType={x:Type Window}}}"
                                            IsSelectionEnabled="{Binding DataContext.CanSelectArea, RelativeSource={RelativeSource AncestorType={x:Type Window}}}"

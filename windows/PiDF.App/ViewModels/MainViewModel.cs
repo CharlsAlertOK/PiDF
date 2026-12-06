@@ -97,6 +97,36 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     private bool _isHandMode;
 
+    /// <summary>Enciende o apaga la mano. Se usa desde un botón normal, no desde un ToggleButton.</summary>
+    [RelayCommand]
+    private void ToggleHandMode()
+    {
+        IsHandMode = !IsHandMode;
+    }
+
+    partial void OnIsHandModeChanged(bool value)
+    {
+        if (value)
+        {
+            // La mano manda: se apagan las herramientas que también usan el arrastre.
+            ClearAnnotationTool();
+            IsTextMode = false;
+            IsCoverMode = false;
+            IsSelectionMode = false;
+            IsFieldMode = false;
+            IsSignatureMode = false;
+            IsRedactionMode = false;
+            IsImageMoveMode = false;
+            IsLinkMode = false;
+
+            StatusText = "Mano activa: arrastra una imagen, una firma o un recuadro y suéltalo donde quieras. Vuelve a pulsar «Mover» para soltarla.";
+        }
+        else
+        {
+            StatusText = "Mano desactivada.";
+        }
+    }
+
     /// <summary>Última numeración aplicada en esta sesión, para poder cambiarla sin duplicarla.</summary>
     private PageNumberOptions? _lastPageNumbers;
 
@@ -704,16 +734,43 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     /// <summary>Mueve lo que haya en un punto el desplazamiento indicado.</summary>
     public Task MoveHitAsync(int pageIndex, double x, double y, double offsetX, double offsetY)
     {
-        if (HitTestObject(pageIndex, x, y).Kind == PdfStamping.HitKind.None)
+        var encontrado = HitTestObject(pageIndex, x, y);
+        Traza($"MoveHitAsync pagina={pageIndex} x={x:0.##} y={y:0.##} dx={offsetX:0.##} dy={offsetY:0.##} tipo={encontrado.Kind}");
+
+        if (encontrado.Kind == PdfStamping.HitKind.None)
         {
             StatusText = "Ahí no hay nada que mover: la mano agarra justo lo que esté debajo del puntero.";
             return Task.CompletedTask;
         }
 
         return ApplyEditAsync(
-            content => PdfStamping.MoveHit(content, pageIndex, x, y, offsetX, offsetY, _password),
+            content =>
+            {
+                var resultado = PdfStamping.MoveHit(content, pageIndex, x, y, offsetX, offsetY, _password);
+                Traza($"  contenido antes={content.Length} despues={resultado.Length} mismo={(ReferenceEquals(resultado, content))}");
+                return resultado;
+            },
             $"Objeto movido en la página {pageIndex + 1}. Guarda para conservarlo.",
             keepPage: pageIndex + 1);
+    }
+
+    /// <summary>Traza de diagnóstico del movimiento, en el mismo archivo que usa el visor.</summary>
+    private static void Traza(string mensaje)
+    {
+        try
+        {
+            var carpeta = System.IO.Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "PiDF");
+            System.IO.Directory.CreateDirectory(carpeta);
+            System.IO.File.AppendAllText(
+                System.IO.Path.Combine(carpeta, "mano.log"),
+                $"{DateTime.Now:HH:mm:ss.fff} vm {mensaje}{Environment.NewLine}");
+        }
+        catch (Exception exception) when (exception is System.IO.IOException or UnauthorizedAccessException)
+        {
+            // Solo es diagnóstico.
+        }
     }
 
     /// <summary>Anotación que hay en un punto (para leer o quitar una nota).</summary>

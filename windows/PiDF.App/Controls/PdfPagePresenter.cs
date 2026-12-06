@@ -130,7 +130,7 @@ public sealed class PdfPagePresenter : FrameworkElement
 
     private void OnPreviewMouseDown(object sender, System.Windows.Input.MouseButtonEventArgs e)
     {
-        if (IsHandTool && Session is not null)
+        if (ManoActiva && Session is not null)
         {
             Cursor = System.Windows.Input.Cursors.SizeAll;
         }
@@ -195,6 +195,9 @@ public sealed class PdfPagePresenter : FrameworkElement
 
     /// <summary>El usuario ha pulsado con el botón derecho sobre la página.</summary>
     public event EventHandler<PageContextEventArgs>? ContextRequested;
+
+    /// <summary>Mensaje para la barra de estado mientras se usa la mano.</summary>
+    public event EventHandler<string>? HandStatusChanged;
 
     public bool IsHandTool
     {
@@ -512,14 +515,38 @@ public sealed class PdfPagePresenter : FrameworkElement
         }
     }
 
+    /// <summary>
+    /// Deja una línea en <c>%LOCALAPPDATA%\PiDF\mano.log</c>. Sirve para saber qué pasa de
+    /// verdad cuando el arrastre no responde, sin depender de lo que se ve en pantalla.
+    /// </summary>
+    private void Traza(string mensaje)
+    {
+        try
+        {
+            var carpeta = System.IO.Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "PiDF");
+            System.IO.Directory.CreateDirectory(carpeta);
+            System.IO.File.AppendAllText(
+                System.IO.Path.Combine(carpeta, "mano.log"),
+                $"{DateTime.Now:HH:mm:ss.fff} pagina={PageIndex} {mensaje}{Environment.NewLine}");
+        }
+        catch (Exception exception) when (exception is System.IO.IOException or UnauthorizedAccessException)
+        {
+            // Si no se puede escribir, no pasa nada: es solo diagnóstico.
+        }
+    }
+
     private void OnMouseDown(object sender, System.Windows.Input.MouseButtonEventArgs e)
     {
+        Traza($"down {EstadoMano} sesion={(Session is not null)} herramienta='{AnnotationTool}' imagen={IsImageMoveEnabled}");
+
         if (Session is null)
         {
             return;
         }
 
-        if (IsHandTool)
+        if (ManoActiva)
         {
             EmpezarArrastreObjeto(e);
             return;
@@ -598,6 +625,33 @@ public sealed class PdfPagePresenter : FrameworkElement
     private bool IsInkTool => AnnotationTool is "Ink" or "Arrow";
 
     /// <summary>
+    /// Si la herramienta de mano está activa. Se mira la propiedad enlazada y, como
+    /// reserva, el modelo de la ventana: si el enlace no llegara, la mano funcionaría igual.
+    /// </summary>
+    private bool ManoActiva
+    {
+        get
+        {
+            if (IsHandTool)
+            {
+                return true;
+            }
+
+            return (Window.GetWindow(this)?.DataContext as PiDF.App.ViewModels.MainViewModel)?.IsHandMode == true;
+        }
+    }
+
+    /// <summary>Mensaje con el estado del modo mano, para la traza.</summary>
+    private string EstadoMano
+    {
+        get
+        {
+            var modelo = Window.GetWindow(this)?.DataContext as PiDF.App.ViewModels.MainViewModel;
+            return $"dp={IsHandTool} modelo={modelo?.IsHandMode.ToString() ?? "null"} ventana={(Window.GetWindow(this) is null ? "no" : "si")}";
+        }
+    }
+
+    /// <summary>
     /// Herramienta de mano: si hay un objeto bajo el cursor se prepara para arrastrarlo y se
     /// dibuja su contorno. Aunque el contorno no se localice, el arrastre se aplica igual: el
     /// motor busca el objeto al soltar con el punto donde se pulsó.
@@ -626,6 +680,19 @@ public sealed class PdfPagePresenter : FrameworkElement
                     (alto - encontrado.Top) * zoom,
                     Math.Max(1, (encontrado.Right - encontrado.Left) * zoom),
                     Math.Max(1, (encontrado.Top - encontrado.Bottom) * zoom));
+
+                HandStatusChanged?.Invoke(
+                    this,
+                    encontrado.Kind == PdfStamping.HitKind.Annotation
+                        ? "Agarraste una anotación (firma, nota o marca). Suéltala donde quieras."
+                        : "Agarraste un objeto de la página. Suéltalo donde quieras.");
+
+                Traza($"agarre tipo={encontrado.Kind} indice={encontrado.Index} rect=({encontrado.Left:0},{encontrado.Bottom:0},{encontrado.Right:0},{encontrado.Top:0})");
+            }
+            else
+            {
+                Traza("agarre vacio");
+                HandStatusChanged?.Invoke(this, "Aquí no hay nada que agarrar: prueba justo encima de la imagen, la firma o el recuadro.");
             }
         }
 
@@ -636,7 +703,6 @@ public sealed class PdfPagePresenter : FrameworkElement
         InvalidateVisual();
         e.Handled = true;
     }
-
     /// <summary>Selección de texto: arrastrar para marcar, doble clic para una palabra.</summary>
     private void SelectText(System.Windows.Input.MouseButtonEventArgs e)
     {
@@ -777,11 +843,15 @@ public sealed class PdfPagePresenter : FrameworkElement
                 _objectRect = Rect.Empty;
                 InvalidateVisual();
 
+                Traza($"suelta y aplica dx={desplazamiento.X:0} dy={desplazamiento.Y:0}");
                 ObjectMoveRequested?.Invoke(
                     this,
                     new PageObjectEventArgs(PageIndex, _handObject ?? -1, desplazamiento.X / zoomObjeto, desplazamiento.Y / zoomObjeto, _handStart.X, _handStart.Y));
                 return;
             }
+
+            Traza($"suelta sin mover dx={desplazamiento.X:0} dy={desplazamiento.Y:0}");
+            HandStatusChanged?.Invoke(this, "No moviste el ratón: para mover, arrastra sin soltar y luego suelta.");
 
             InvalidateVisual();
             return;

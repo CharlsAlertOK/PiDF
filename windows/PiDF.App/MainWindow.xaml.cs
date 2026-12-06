@@ -435,6 +435,8 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
     private void OnPageObjectMoveRequested(object? sender, PageObjectEventArgs e)
         => _ = ViewModel.MoveHitAsync(e.PageIndex, e.StartX, e.StartY, e.OffsetX, e.OffsetY);
 
+    private void OnPageHandStatus(object? sender, string mensaje) => ViewModel.StatusText = mensaje;
+
     /// <summary>Menú «Insertar»: todo lo que se puede añadir al documento en un solo sitio.</summary>
     private void OnInsertMenu(object sender, RoutedEventArgs e)
     {
