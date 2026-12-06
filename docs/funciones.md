@@ -72,7 +72,7 @@ interfaz, archivos, notificaciones y el binario de PDFium.
 |---|---|---|---|---|
 | Escribir texto nuevo encima de la página | `PiDF.Pdfium` | **Hecho** (recuadro, tamaño y color) | **Hecho** (Más → Escribir texto) | Planificado |
 | Tapar una zona para corregirla sin borrarla | `PiDF.Pdfium` | **Hecho** (relleno opaco; el contenido sigue debajo) | **Hecho** (Más → Tapar una zona) | Planificado |
-| Mover y editar líneas de texto existentes | `PiDF.Pdf` + PDFium | **Hecho** en la práctica: se tapa y se escribe encima (no se reescribe el contenido original) | Planificado | Planificado |
+| Mover y editar líneas de texto existentes | `PiDF.Pdf` + PDFium | **Hecho** (clic derecho → Editar el texto: cambia el texto del propio objeto, conservando fuente, tamaño y posición) | Planificado | Planificado |
 | Mover, escalar y sustituir imágenes | igual | **Hecho** (herramienta de mano: el contorno sigue al ratón; también con el botón derecho) | Planificado | Planificado |
 | Editar enlaces | igual | **Hecho** (cinta: Enlace, arrastra la zona y escribe la dirección) | Planificado | Planificado |
 

@@ -256,6 +256,104 @@ public static unsafe class PdfPageContent
         return removed;
     }
 
+    /// <summary>Texto que contiene un objeto de texto de la página, o <c>null</c> si no lo es.</summary>
+    public static string? GetTextOfObject(PdfiumPage page, int index)
+    {
+        ArgumentNullException.ThrowIfNull(page);
+
+        var pageObject = PdfiumNative.FPDFPage_GetObject(page.Handle, index);
+        if (pageObject == 0 || PdfiumNative.FPDFPageObj_GetType(pageObject) != TypeText)
+        {
+            return null;
+        }
+
+        var textPage = PdfiumNative.FPDFText_LoadPage(page.Handle);
+        if (textPage == 0)
+        {
+            return null;
+        }
+
+        try
+        {
+            var necesarios = PdfiumNative.FPDFTextObj_GetText(pageObject, textPage, 0, 0);
+            if (necesarios <= 2)
+            {
+                return string.Empty;
+            }
+
+            var buffer = System.Runtime.InteropServices.Marshal.AllocHGlobal((int)necesarios);
+            try
+            {
+                if (PdfiumNative.FPDFTextObj_GetText(pageObject, textPage, buffer, necesarios) == 0)
+                {
+                    return null;
+                }
+
+                // Llega en UTF-16 y, según la versión, con o sin BOM al principio.
+                var texto = System.Runtime.InteropServices.Marshal.PtrToStringUni(buffer) ?? string.Empty;
+                return texto.Length > 0 && texto[0] == '\uFEFF' ? texto[1..] : texto;
+            }
+            finally
+            {
+                System.Runtime.InteropServices.Marshal.FreeHGlobal(buffer);
+            }
+        }
+        finally
+        {
+            PdfiumNative.FPDFText_ClosePage(textPage);
+        }
+    }
+
+    /// <summary>
+    /// Cambia el texto de un objeto de texto conservando su fuente, su tamaño y su posición:
+    /// es la forma de editar de verdad, sin tapar el original ni borrar la línea entera.
+    /// </summary>
+    public static bool SetTextOfObject(PdfiumPage page, int index, string text)
+    {
+        ArgumentNullException.ThrowIfNull(page);
+
+        var pageObject = PdfiumNative.FPDFPage_GetObject(page.Handle, index);
+        if (pageObject == 0 || PdfiumNative.FPDFPageObj_GetType(pageObject) != TypeText)
+        {
+            return false;
+        }
+
+        var puntero = System.Runtime.InteropServices.Marshal.StringToHGlobalUni(text);
+        try
+        {
+            if (!PdfiumNative.FPDFText_SetText(pageObject, puntero))
+            {
+                return false;
+            }
+        }
+        finally
+        {
+            System.Runtime.InteropServices.Marshal.FreeHGlobal(puntero);
+        }
+
+        return PdfiumNative.FPDFPage_GenerateContent(page.Handle);
+    }
+
+    /// <summary>
+    /// Sustituye un trozo de texto dentro del objeto de texto indicado y deja el resto igual.
+    /// Devuelve <c>false</c> si el objeto no es de texto o no contiene ese trozo.
+    /// </summary>
+    public static bool ReplaceTextInObject(PdfiumPage page, int index, string buscado, string reemplazo)
+    {
+        if (buscado.Length == 0)
+        {
+            return false;
+        }
+
+        var actual = GetTextOfObject(page, index);
+        if (actual is null || !actual.Contains(buscado, StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        return SetTextOfObject(page, index, actual.Replace(buscado, reemplazo, StringComparison.Ordinal));
+    }
+
     /// <summary>Quita un objeto de contenido concreto de la página.</summary>
     public static bool RemoveObject(PdfiumPage page, int index)
     {

@@ -393,6 +393,14 @@ internal static unsafe partial class PdfiumNative
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     internal static partial nint FPDFText_LoadPage(nint page);
 
+    /// <summary>
+    /// Texto que contiene un objeto de texto. Con <paramref name="buffer"/> a 0 devuelve los
+    /// bytes que hacen falta, incluido el BOM UTF-16.
+    /// </summary>
+    [LibraryImport(Library)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial uint FPDFTextObj_GetText(nint textObject, nint textPage, nint buffer, uint length);
+
     [LibraryImport(Library)]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     internal static partial void FPDFText_ClosePage(nint textPage);

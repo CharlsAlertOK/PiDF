@@ -670,18 +670,18 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             return;
         }
 
-        var index = layout.IndexAt(x, y);
-        if (index < 0)
+        var indice = layout.IndexAt(x, y);
+        if (indice < 0)
         {
             StatusText = "Ahí no hay texto. Usa «Insertar → Texto» para escribir uno nuevo.";
             return;
         }
 
-        // Se edita la línea entera, que es lo que uno espera al decir «editar este texto».
-        var rango = layout.LineAt(index);
+        // La línea completa es lo que se espera al decir «editar este texto».
+        var rango = layout.LineAt(indice);
         if (rango.Length <= 0)
         {
-            rango = layout.WordAt(index);
+            rango = layout.WordAt(indice);
         }
 
         if (rango.Length <= 0)
@@ -690,55 +690,65 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             return;
         }
 
-        var original = layout.GetText(rango.Start, rango.Length).Trim();
-        var caja = layout.BoundsOf(rango.Start, rango.Length);
-        var tamano = layout.FontSizeAt(rango.Start);
-        var alto = GetPageHeightPoints(pageIndex);
+        var linea = layout.GetText(rango.Start, rango.Length).Trim();
+        var palabra = layout.GetText(layout.WordAt(indice).Start, layout.WordAt(indice).Length).Trim();
 
-        if (alto <= 0 || caja.Width < 1 || caja.Height < 1)
+        // Se edita el objeto de texto que hay bajo el cursor: así se conservan la fuente, el
+        // tamaño y la posición, y el texto original desaparece de verdad (no se tapa).
+        var encontrado = HitTestObject(pageIndex, x, y);
+        var textoDelObjeto = encontrado.Kind == PdfStamping.HitKind.Content
+            ? Session?.GetObjectText(pageIndex, encontrado.Index)
+            : null;
+
+        if (string.IsNullOrEmpty(textoDelObjeto))
         {
-            StatusText = "No se pudo medir el texto de esa zona.";
+            StatusText = "Ese texto no está en un objeto editable (puede venir dentro de una imagen). Usa «Insertar → Texto» para escribirlo encima.";
+            return;
+        }
+
+        var buscado = textoDelObjeto.Contains(linea, StringComparison.Ordinal)
+            ? linea
+            : palabra;
+
+        if (!textoDelObjeto.Contains(buscado, StringComparison.Ordinal) || buscado.Length == 0)
+        {
+            StatusText = "No se pudo localizar ese texto dentro del objeto. Prueba con la palabra exacta.";
             return;
         }
 
         var dialogo = new TextPromptDialog(
             "Editar el texto",
-            $"Ahora dice «{original}». Escribe cómo debe quedar la línea:",
-            original)
+            $"Ahora dice «{buscado}». Escribe cómo debe quedar:",
+            buscado)
         {
             Owner = Application.Current?.MainWindow,
         };
 
-        if (dialogo.ShowDialog() != true || dialogo.Text.Length == 0 || dialogo.Text == original)
+        if (dialogo.ShowDialog() != true || dialogo.Text.Length == 0 || dialogo.Text == buscado)
         {
             return;
         }
 
         var reemplazo = dialogo.Text;
-        var fuente = tamano > 2 ? tamano : 11;
-
-        // Si el texto nuevo es más largo que el hueco, se reduce la letra para que quepa.
-        var anchoEstimado = reemplazo.Length * fuente * 0.5;
-        if (anchoEstimado > caja.Width && anchoEstimado > 0)
-        {
-            fuente = Math.Max(5, fuente * caja.Width / anchoEstimado);
-        }
-
-        // EditArea mide desde arriba, igual que la caja del texto: no hay que invertir nada.
-        var area = new EditArea(
-            pageIndex,
-            caja.Left - 1,
-            caja.Top - 1,
-            caja.Left + caja.Width + 1,
-            caja.Top + caja.Height + 1);
+        var objeto = encontrado.Index;
 
         await ApplyEditAsync(
             content =>
             {
-                var tapado = PdfStamping.Cover(content, area, 255, 255, 255, _password);
-                return PdfStamping.WriteText(tapado, area, [reemplazo], fuente, 0, 0, 0, _password);
+                using var documento = PdfiumDocument.Load(content, _password);
+
+                if (pageIndex < 0 || pageIndex >= documento.PageCount)
+                {
+                    return content;
+                }
+
+                using var pagina = documento.LoadPage(pageIndex);
+
+                return PdfPageContent.ReplaceTextInObject(pagina, objeto, buscado, reemplazo)
+                    ? documento.SaveBytes()
+                    : content;
             },
-            $"Texto reemplazado por «{reemplazo}». Guarda para conservarlo.",
+            $"Texto cambiado por «{reemplazo}» en su sitio. Guarda para conservarlo.",
             keepPage: pageIndex + 1);
     }
 

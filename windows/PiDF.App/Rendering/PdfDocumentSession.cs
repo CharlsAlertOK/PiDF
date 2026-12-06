@@ -51,6 +51,27 @@ public sealed class PdfDocumentSession : IDisposable
 
     public IReadOnlyList<PdfPageGeometry> Pages { get; }
 
+    /// <summary>Texto que contiene un objeto de la página, si es un objeto de texto.</summary>
+    public string? GetObjectText(int pageIndex, int index)
+    {
+        try
+        {
+            using var document = PdfiumDocument.Load(Content, _password);
+
+            if (pageIndex < 0 || pageIndex >= document.PageCount)
+            {
+                return null;
+            }
+
+            using var page = document.LoadPage(pageIndex);
+            return PdfPageContent.GetTextOfObject(page, index);
+        }
+        catch (Exception exception) when (exception is PdfiumException or InvalidOperationException or ArgumentException)
+        {
+            return null;
+        }
+    }
+
     /// <summary>Lo que hay en un punto de la página: contenido, anotación o nada.</summary>
     public PdfStamping.PageHit FindHit(int pageIndex, double x, double y)
     {
