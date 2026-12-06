@@ -46,7 +46,7 @@ public static class PdfIntent
             return null;
         }
 
-        Android.Net.Uri? uri = ver ? intent.Data : null;
+        Android.Net.Uri? uri = intent.Data;
 
         if (uri is null && intent.GetParcelableExtra(Intent.ExtraStream) is Android.Net.Uri compartido)
         {
