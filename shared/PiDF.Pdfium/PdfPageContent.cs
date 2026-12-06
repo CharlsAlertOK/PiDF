@@ -658,6 +658,129 @@ public static unsafe class PdfPageContent
     }
 
     /// <summary>
+    /// Cambia el tamaño de un objeto estirándolo desde su centro. Los factores se calculan
+    /// como el tamaño nuevo entre el actual.
+    /// </summary>
+    public static bool ScaleObject(PdfiumPage page, int index, double factorX, double factorY)
+    {
+        ArgumentNullException.ThrowIfNull(page);
+        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(factorX, 0);
+        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(factorY, 0);
+
+        var pageObject = PdfiumNative.FPDFPage_GetObject(page.Handle, index);
+        if (pageObject == 0 || GetObjectBounds(page, index) is not { } box)
+        {
+            return false;
+        }
+
+        var centroX = (box.Left + box.Right) / 2;
+        var centroY = (box.Bottom + box.Top) / 2;
+
+        PdfiumNative.FPDFPageObj_Transform(
+            pageObject,
+            factorX,
+            0,
+            0,
+            factorY,
+            centroX - (centroX * factorX),
+            centroY - (centroY * factorY));
+
+        return PdfiumNative.FPDFPage_GenerateContent(page.Handle);
+    }
+
+    /// <summary>
+    /// Pone un objeto delante o detrás del resto. El contenido se dibuja en el orden de la
+    /// lista, así que basta con reinsertarlo al principio o al final.
+    /// </summary>
+    public static bool ReorderObject(PdfiumPage page, int index, bool alFrente)
+    {
+        ArgumentNullException.ThrowIfNull(page);
+
+        var total = CountObjects(page);
+        if (index < 0 || index >= total || total < 2)
+        {
+            return index >= 0 && index < total;
+        }
+
+        // PDFium no sabe insertar en una posición: se sacan todos y se vuelven a meter
+        // en el orden deseado. Sacar un objeto no lo destruye.
+        var objetos = new List<nint>(total);
+        for (var i = 0; i < total; i++)
+        {
+            var pageObject = PdfiumNative.FPDFPage_GetObject(page.Handle, i);
+            if (pageObject != 0)
+            {
+                objetos.Add(pageObject);
+            }
+        }
+
+        if (objetos.Count != total)
+        {
+            return false;
+        }
+
+        var elegido = objetos[index];
+        objetos.RemoveAt(index);
+
+        if (alFrente)
+        {
+            objetos.Add(elegido);
+        }
+        else
+        {
+            objetos.Insert(0, elegido);
+        }
+
+        foreach (var pageObject in objetos)
+        {
+            if (!PdfiumNative.FPDFPage_RemoveObject(page.Handle, pageObject))
+            {
+                return false;
+            }
+        }
+
+        foreach (var pageObject in objetos)
+        {
+            if (!PdfiumNative.FPDFPage_InsertObject(page.Handle, pageObject))
+            {
+                return false;
+            }
+        }
+
+        return PdfiumNative.FPDFPage_GenerateContent(page.Handle);
+    }
+
+    /// <summary>Índices de los objetos de contenido que caen dentro de una zona.</summary>
+    public static IReadOnlyList<int> FindObjectsInArea(
+        PdfiumPage page,
+        double left,
+        double bottom,
+        double right,
+        double top)
+    {
+        ArgumentNullException.ThrowIfNull(page);
+
+        var encontrados = new List<int>();
+
+        for (var index = 0; index < CountObjects(page); index++)
+        {
+            if (GetObjectBounds(page, index) is not { } box)
+            {
+                continue;
+            }
+
+            if (box.Right < left || box.Left > right || box.Top < bottom || box.Bottom > top)
+            {
+                continue;
+            }
+
+            encontrados.Add(index);
+        }
+
+        return encontrados;
+    }
+
+    /// <summary>
     /// Convierte las anotaciones (formularios, resaltados, sellos…) en contenido fijo de la
     /// página, de forma que ya no se puedan editar ni mover.
     /// </summary>

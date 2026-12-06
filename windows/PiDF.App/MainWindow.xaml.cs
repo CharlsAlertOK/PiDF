@@ -311,9 +311,19 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
 
     private void OnWindowSizeChanged(object sender, SizeChangedEventArgs e)
     {
-        ViewModel.ViewportWidth = Viewport.ViewportWidth;
-        ViewModel.OnViewportResized();
+        // El ancho útil del visor no está listo hasta que termina el diseño de la ventana:
+        // hay que esperar un turno o el ajuste se calcula con el tamaño anterior.
+        QueueViewportResize();
     }
+
+    private void OnViewportSizeChanged(object sender, SizeChangedEventArgs e) => QueueViewportResize();
+
+    private void QueueViewportResize()
+        => Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(() =>
+        {
+            ViewModel.ViewportWidth = Viewport.ViewportWidth;
+            ViewModel.OnViewportResized();
+        }));
 
     private void ApplyFitWidth()
         => Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(() =>
@@ -452,6 +462,9 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
     private void OnPageObjectMoveRequested(object? sender, PageObjectEventArgs e)
         => _ = ViewModel.MoveHitAsync(e.PageIndex, e.StartX, e.StartY, e.OffsetX, e.OffsetY);
 
+    private void OnPageObjectResizeRequested(object? sender, PageObjectResizeEventArgs e)
+        => _ = ViewModel.ScaleObjectAtAsync(e.PageIndex, e.X, e.Y, e.FactorX, e.FactorY);
+
     private void OnPageHandStatus(object? sender, string mensaje) => ViewModel.StatusText = mensaje;
 
     /// <summary>Menú «Insertar»: todo lo que se puede añadir al documento en un solo sitio.</summary>
@@ -550,6 +563,18 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
 
             menu.Items.Add(mover);
 
+            var tamano = new MenuItem { Header = "Tamaño de este objeto…" };
+            tamano.Click += (_, _) => _ = ViewModel.ResizeObjectAsync(e.PageIndex, e.X, e.Y);
+            menu.Items.Add(tamano);
+
+            var frente = new MenuItem { Header = "Traer al frente" };
+            frente.Click += (_, _) => _ = ViewModel.ReorderObjectAsync(e.PageIndex, e.X, e.Y, alFrente: true);
+            menu.Items.Add(frente);
+
+            var fondo = new MenuItem { Header = "Enviar al fondo" };
+            fondo.Click += (_, _) => _ = ViewModel.ReorderObjectAsync(e.PageIndex, e.X, e.Y, alFrente: false);
+            menu.Items.Add(fondo);
+
             var quitar = new MenuItem { Header = "Quitar este objeto" };
             quitar.Click += (_, _) => _ = ViewModel.RemoveObjectAtAsync(e.PageIndex, e.X, e.Y);
             menu.Items.Add(quitar);
@@ -559,6 +584,40 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
             var quitarZona = new MenuItem { Header = "Quitar lo que hay en este punto", IsEnabled = false };
             menu.Items.Add(quitarZona);
         }
+
+        menu.Items.Add(new Separator());
+
+        var marcarZona = new MenuItem
+        {
+            Header = "Marcar una zona para copiar o borrar",
+            IsCheckable = true,
+            IsChecked = ViewModel.IsAreaSelectMode,
+        };
+        marcarZona.Click += (_, _) => ViewModel.IsAreaSelectMode = !ViewModel.IsAreaSelectMode;
+        menu.Items.Add(marcarZona);
+
+        var copiarZona = new MenuItem
+        {
+            Header = "Copiar la zona marcada",
+            Command = ViewModel.CopyAreaCommand,
+            IsEnabled = ViewModel.HasPendingArea || ViewModel.HasPendingCrop,
+        };
+        menu.Items.Add(copiarZona);
+
+        var pegar = new MenuItem
+        {
+            Header = "Pegar aquí",
+            Command = ViewModel.PasteClipboardCommand,
+        };
+        menu.Items.Add(pegar);
+
+        var borrarZona = new MenuItem
+        {
+            Header = "Borrar lo que hay en la zona marcada",
+            Command = ViewModel.DeleteAreaCommand,
+            IsEnabled = ViewModel.HasPendingArea || ViewModel.HasPendingCrop,
+        };
+        menu.Items.Add(borrarZona);
 
         menu.Items.Add(new Separator());
 

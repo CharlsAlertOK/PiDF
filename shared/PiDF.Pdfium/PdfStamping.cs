@@ -538,9 +538,61 @@ public static class PdfStamping
         return document.SaveBytes();
     }
 
-    /// <summary>Quita el objeto de contenido indicado y devuelve el PDF resultante.</summary>
-    public static byte[] RemoveObject(byte[] source, int pageIndex, int objectIndex, string? password = null)
+    /// <summary>
+    /// Borra todo lo que hay dentro de una zona: los objetos del contenido y las anotaciones.
+    /// Las coordenadas vienen de la pantalla, con el cero arriba.
+    /// </summary>
+    /// <returns>Cuántas cosas se quitaron.</returns>
+    public static (byte[] Pdf, int Quitados) RemoveArea(
+        byte[] source,
+        int pageIndex,
+        double left,
+        double top,
+        double right,
+        double bottom,
+        string? password = null)
     {
+        ArgumentNullException.ThrowIfNull(source);
+
+        using var document = PdfiumDocument.Load(source, password);
+        if (pageIndex < 0 || pageIndex >= document.PageCount)
+        {
+            return (source, 0);
+        }
+
+        using var page = document.LoadPage(pageIndex);
+
+        var alto = page.Height;
+        var pdfLeft = Math.Min(left, right);
+        var pdfRight = Math.Max(left, right);
+        var pdfBottom = alto - Math.Max(top, bottom);
+        var pdfTop = alto - Math.Min(top, bottom);
+
+        var quitados = PdfPageContent.RemoveObjectsInArea(page, pdfLeft, pdfBottom, pdfRight, pdfTop);
+
+        var anotaciones = page.ReadAnnotations();
+        for (var index = Math.Min(anotaciones.Count, page.AnnotationCount) - 1; index >= 0; index--)
+        {
+            var anotacion = anotaciones[index];
+            if (anotacion.Right < pdfLeft
+                || anotacion.Left > pdfRight
+                || anotacion.Top < pdfBottom
+                || anotacion.Bottom > pdfTop)
+            {
+                continue;
+            }
+
+            if (page.RemoveAnnotation(index))
+            {
+                quitados++;
+            }
+        }
+
+        return quitados == 0 ? (source, 0) : (document.SaveBytes(), quitados);
+    }
+
+    /// <summary>Quita el objeto de contenido indicado y devuelve el PDF resultante.</summary>
+    public static byte[] RemoveObject(byte[] source, int pageIndex, int objectIndex, string? password = null)    {
         ArgumentNullException.ThrowIfNull(source);
 
         using var document = PdfiumDocument.Load(source, password);

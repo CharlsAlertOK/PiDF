@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.IO;
 using System.Windows;
+using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -282,6 +283,10 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     /// <summary>Zona recortada pendiente de imprimir o guardar.</summary>
     [ObservableProperty]
     private CropSelection? _pendingCrop;
+
+    /// <summary>Zona marcada para copiar, cortar o borrar lo que hay dentro.</summary>
+    [ObservableProperty]
+    private CropSelection? _pendingArea;
 
     /// <summary>Ajusta la zona arrastrada a la proporción de la etiqueta.</summary>
     [ObservableProperty]
@@ -786,9 +791,125 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             keepPage: pageIndex + 1);
     }
 
-    /// <summary>Traza de diagnóstico del movimiento, en el mismo archivo que usa el visor.</summary>
-    private static void Traza(string mensaje)
+    /// <summary>Pone el objeto de un punto delante o detrás del resto de la página.</summary>
+    public Task ReorderObjectAsync(int pageIndex, double x, double y, bool alFrente)
     {
+        var encontrado = HitTestObject(pageIndex, x, y);
+        if (encontrado.Kind != PdfStamping.HitKind.Content)
+        {
+            StatusText = "Ahí no hay un objeto de la página (una imagen, un texto o una forma).";
+            return Task.CompletedTask;
+        }
+
+        var objeto = encontrado.Index;
+
+        return ApplyEditAsync(
+            content =>
+            {
+                using var documento = PdfiumDocument.Load(content, _password);
+                if (pageIndex < 0 || pageIndex >= documento.PageCount)
+                {
+                    return content;
+                }
+
+                using var pagina = documento.LoadPage(pageIndex);
+                return PdfPageContent.ReorderObject(pagina, objeto, alFrente)
+                    ? documento.SaveBytes()
+                    : content;
+            },
+            alFrente
+                ? $"Objeto traído al frente en la página {pageIndex + 1}."
+                : $"Objeto enviado al fondo en la página {pageIndex + 1}.",
+            keepPage: pageIndex + 1);
+    }
+
+    /// <summary>Estira el objeto seleccionado con los factores indicados (los de las esquinas).</summary>
+    public Task ScaleObjectAtAsync(int pageIndex, double x, double y, double factorX, double factorY)
+    {
+        if (factorX <= 0 || factorY <= 0 || (Math.Abs(factorX - 1) < 0.005 && Math.Abs(factorY - 1) < 0.005))
+        {
+            return Task.CompletedTask;
+        }
+
+        var encontrado = HitTestObject(pageIndex, x, y);
+        if (encontrado.Kind == PdfStamping.HitKind.None)
+        {
+            return Task.CompletedTask;
+        }
+
+        return ApplyEditAsync(
+            content =>
+            {
+                using var documento = PdfiumDocument.Load(content, _password);
+                if (pageIndex < 0 || pageIndex >= documento.PageCount)
+                {
+                    return content;
+                }
+
+                using var pagina = documento.LoadPage(pageIndex);
+
+                var aplicado = encontrado.Kind == PdfStamping.HitKind.Content
+                    ? PdfPageContent.ScaleObject(pagina, encontrado.Index, factorX, factorY)
+                    : false;
+
+                return aplicado ? documento.SaveBytes() : content;
+            },
+            $"Tamaño cambiado en la página {pageIndex + 1}. Guarda para conservarlo.",
+            keepPage: pageIndex + 1);
+    }
+
+    /// <summary>Pide un tamaño nuevo para el objeto de un punto y lo aplica.</summary>
+    public async Task ResizeObjectAsync(int pageIndex, double x, double y)    {
+        var encontrado = HitTestObject(pageIndex, x, y);
+
+        if (encontrado.Kind != PdfStamping.HitKind.Content)
+        {
+            StatusText = "Ahí no hay una imagen ni un objeto al que cambiar el tamaño.";
+            return;
+        }
+
+        var ancho = encontrado.Right - encontrado.Left;
+        var alto = encontrado.Top - encontrado.Bottom;
+
+        if (ancho <= 0.5 || alto <= 0.5)
+        {
+            StatusText = "Ese objeto es demasiado pequeño para cambiarle el tamaño.";
+            return;
+        }
+
+        var dialogo = new ObjectSizeDialog(ancho, alto)
+        {
+            Owner = Application.Current?.MainWindow,
+        };
+
+        if (dialogo.ShowDialog() != true)
+        {
+            return;
+        }
+
+        var factorX = dialogo.NuevoAncho / ancho;
+        var factorY = dialogo.NuevoAlto / alto;
+        var objeto = encontrado.Index;
+
+        await ApplyEditAsync(
+            content =>
+            {
+                using var documento = PdfiumDocument.Load(content, _password);
+                if (pageIndex < 0 || pageIndex >= documento.PageCount)
+                {
+                    return content;
+                }
+
+                using var pagina = documento.LoadPage(pageIndex);
+                return PdfPageContent.ScaleObject(pagina, objeto, factorX, factorY)
+                    ? documento.SaveBytes()
+                    : content;
+            },
+            $"Tamaño cambiado en la página {pageIndex + 1}.").ConfigureAwait(true);
+    }
+
+    /// <summary>Traza de diagnóstico del movimiento, en el mismo archivo que usa el visor.</summary>
+    private static void Traza(string mensaje)    {
         try
         {
             var carpeta = System.IO.Path.Combine(
@@ -2848,7 +2969,29 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     /// <summary>Se puede arrastrar una zona cuando hay un modo de marcado activo.</summary>
     public bool CanSelectArea =>
-        IsSelectionMode || IsRedactionMode || IsFieldMode || IsSignatureMode || IsTextMode || IsCoverMode || IsLinkMode;
+        IsSelectionMode
+        || IsAreaSelectMode
+        || IsRedactionMode
+        || IsFieldMode
+        || IsSignatureMode
+        || IsTextMode
+        || IsCoverMode
+        || IsLinkMode;
+
+    /// <summary>Modo «marcar zona»: seleccionar un trozo de la hoja para copiarlo, cortarlo o borrarlo.</summary>
+    [ObservableProperty]
+    private bool _isAreaSelectMode;
+
+    partial void OnIsAreaSelectModeChanged(bool value)
+    {
+        if (value)
+        {
+            ApagarModosExcepto(MarcadoMode.Zona);
+            StatusText = "Arrastra sobre la página para marcar la zona. Luego podrás copiarla, cortarla o borrarla.";
+        }
+
+        OnPropertyChanged(nameof(CanSelectArea));
+    }
 
     partial void OnIsLinkModeChanged(bool value)
     {
@@ -2980,6 +3123,11 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         {
             IsLinkMode = false;
         }
+
+        if (activo != MarcadoMode.Zona)
+        {
+            IsAreaSelectMode = false;
+        }
     }
 
     private enum MarcadoMode
@@ -2992,6 +3140,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         Tapar,
         Imagen,
         Enlace,
+        Zona,
     }
 
     /// <summary>Registra la zona que el usuario acaba de arrastrar sobre una página.</summary>
@@ -3098,6 +3247,23 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             OnPropertyChanged(nameof(HasPendingField));
             OnPropertyChanged(nameof(PendingFieldText));
             StatusText = "Zona marcada. Pulsa «Crear campo» para definir el campo.";
+            return;
+        }
+
+        if (IsAreaSelectMode)
+        {
+            var area = new PdfRect(rect.X, rect.Y, rect.Width, rect.Height);
+            if (area.Width < 4 || area.Height < 4)
+            {
+                return;
+            }
+
+            PendingArea = new CropSelection(pageIndex, area);
+            IsAreaSelectMode = false;
+
+            OnPropertyChanged(nameof(HasPendingArea));
+            OnPropertyChanged(nameof(PendingAreaText));
+            StatusText = "Zona marcada. Puedes copiarla, cortarla o borrar lo que hay dentro.";
             return;
         }
 
@@ -3435,6 +3601,182 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             var inches = $"{(pending.Rect.Width / 72):0.##} × {(pending.Rect.Height / 72):0.##} in";
             return $"Zona de la página {pending.PageIndex + 1}: {pending.Rect.Width:0} × {pending.Rect.Height:0} pt ({inches})";
         }
+    }
+
+    public bool HasPendingArea => PendingArea is not null;
+
+    public string PendingAreaText
+    {
+        get
+        {
+            if (PendingArea is not { } pending)
+            {
+                return string.Empty;
+            }
+
+            var inches = $"{(pending.Rect.Width / 72):0.##} × {(pending.Rect.Height / 72):0.##} in";
+            return $"Zona de la página {pending.PageIndex + 1}: {pending.Rect.Width:0} × {pending.Rect.Height:0} pt ({inches})";
+        }
+    }
+
+    [RelayCommand]
+    private void ClearArea()
+    {
+        PendingArea = null;
+        OnPropertyChanged(nameof(HasPendingArea));
+        OnPropertyChanged(nameof(PendingAreaText));
+    }
+
+    /// <summary>Copia la zona marcada al portapapeles como imagen, para pegarla aquí o fuera.</summary>
+    [RelayCommand]
+    private async Task CopyArea()
+    {
+        var pending = PendingArea ?? PendingCrop;
+        if (_content is null || pending is null)
+        {
+            StatusText = "Marca primero una zona con «Marcar zona».";
+            return;
+        }
+
+        try
+        {
+            var png = await Task.Run(() => RenderAreaPng(pending)).ConfigureAwait(true);
+
+            Clipboard.SetImage(PngImage.FromBytes(png));
+            StatusText = "Zona copiada al portapapeles. Ya puedes pegarla aquí o en otro programa.";
+        }
+        catch (Exception exception) when (exception is PdfiumException or System.Runtime.InteropServices.COMException)
+        {
+            StatusText = $"No se pudo copiar la zona: {exception.Message}";
+        }
+    }
+
+    /// <summary>Copia la zona y borra lo que hay dentro.</summary>
+    [RelayCommand]
+    private async Task CutArea()
+    {
+        if ((PendingArea ?? PendingCrop) is null)
+        {
+            StatusText = "Marca primero una zona con «Marcar zona».";
+            return;
+        }
+
+        await CopyArea().ConfigureAwait(true);
+        await DeleteArea().ConfigureAwait(true);
+    }
+
+    /// <summary>Borra todo lo que hay dentro de la zona marcada.</summary>
+    [RelayCommand]
+    private Task DeleteArea()
+    {
+        var pending = PendingArea ?? PendingCrop;
+        if (pending is null || _content is null)
+        {
+            StatusText = "Marca primero una zona con «Marcar zona».";
+            return Task.CompletedTask;
+        }
+
+        var rect = pending.Rect;
+        var pagina = pending.PageIndex;
+        ClearArea();
+        ClearCrop();
+
+        return ApplyEditAsync(
+            content =>
+            {
+                var (pdf, quitados) = PdfStamping.RemoveArea(
+                    content,
+                    pagina,
+                    rect.X,
+                    rect.Y,
+                    rect.X + rect.Width,
+                    rect.Y + rect.Height,
+                    _password);
+
+                return quitados == 0 ? content : pdf;
+            },
+            $"Zona borrada en la página {pagina + 1}. Guarda para conservarlo.",
+            keepPage: pagina + 1);
+    }
+
+    /// <summary>Pega en la página actual la imagen que haya en el portapapeles.</summary>
+    [RelayCommand]
+    private async Task PasteClipboard()
+    {
+        var session = Session;
+        if (session is null || _content is null)
+        {
+            return;
+        }
+
+        BitmapSource? imagen = null;
+        try
+        {
+            if (Clipboard.ContainsImage())
+            {
+                imagen = Clipboard.GetImage();
+            }
+        }
+        catch (System.Runtime.InteropServices.COMException)
+        {
+            imagen = null;
+        }
+
+        if (imagen is null)
+        {
+            StatusText = "El portapapeles no tiene ninguna imagen que pegar.";
+            return;
+        }
+
+        var codificador = new PngBitmapEncoder();
+        codificador.Frames.Add(BitmapFrame.Create(imagen));
+
+        byte[] png;
+        using (var salida = new MemoryStream())
+        {
+            codificador.Save(salida);
+            png = salida.ToArray();
+        }
+
+        var pageIndex = CurrentPage - 1;
+        var page = session.Pages[pageIndex];
+
+        var (pixelWidth, pixelHeight) = PdfImageStamper.MeasureImage(png);
+        var ratio = pixelHeight > 0 ? pixelWidth / pixelHeight : 1;
+        var width = page.Width * 0.5;
+        var height = width / Math.Max(0.01, ratio);
+
+        if (height > page.Height * 0.9)
+        {
+            height = page.Height * 0.9;
+            width = height * ratio;
+        }
+
+        var left = (page.Width - width) / 2;
+        var bottom = (page.Height - height) / 2;
+
+        await ApplyEditAsync(
+            content => PdfImageStamper.AddImage(content, pageIndex, png, left, bottom, width, height, _password),
+            $"Pegado en la página {CurrentPage}.").ConfigureAwait(true);
+    }
+
+    /// <summary>Imagen PNG de una zona de la página, para el portapapeles.</summary>
+    private byte[] RenderAreaPng(CropSelection area)
+    {
+        using var document = PdfiumDocument.Load(_content!, _password);
+
+        return LabelRasterizer.RenderRegionPng(
+            document,
+            new LabelCandidate
+            {
+                PageIndex = area.PageIndex,
+                CropRect = area.Rect,
+                InkRect = area.Rect,
+                Kind = LabelDetectionKind.Content,
+                Confidence = 1,
+                InkCoverage = 1,
+            },
+            200);
     }
 
     [RelayCommand]

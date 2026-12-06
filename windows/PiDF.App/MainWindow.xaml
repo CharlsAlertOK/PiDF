@@ -31,6 +31,11 @@
     <KeyBinding Key="OemMinus" Command="{Binding ZoomOutCommand}" Modifiers="Control" />
     <KeyBinding Key="Subtract" Command="{Binding ZoomOutCommand}" Modifiers="Control" />
     <KeyBinding Key="D0" Command="{Binding ResetZoomCommand}" Modifiers="Control" />
+    <KeyBinding Key="C" Command="{Binding CopyAreaCommand}" Modifiers="Control" />
+    <KeyBinding Key="X" Command="{Binding CutAreaCommand}" Modifiers="Control" />
+    <KeyBinding Key="V" Command="{Binding PasteClipboardCommand}" Modifiers="Control" />
+    <KeyBinding Key="Delete" Command="{Binding DeleteAreaCommand}" />
+    <KeyBinding Key="Escape" Command="{Binding ClearAreaCommand}" />
   </ui:FluentWindow.InputBindings>
 
   <ui:FluentWindow.Resources>
@@ -523,6 +528,32 @@
                 <TextBlock Style="{StaticResource RibbonLabel}" Text="Mover objetos" />
               </StackPanel>
             </ToggleButton>
+            <Border Style="{StaticResource RibbonSeparator}" />
+            <ToggleButton Style="{StaticResource RibbonToggle}"
+                          IsChecked="{Binding IsAreaSelectMode}"
+                          AutomationProperties.Name="Marcar zona"
+                          ToolTip="Arrastra para marcar un trozo de la hoja y poder copiarlo, cortarlo o borrarlo">
+              <StackPanel>
+                <ui:SymbolIcon Symbol="Crop24" FontSize="22" HorizontalAlignment="Center" />
+                <TextBlock Style="{StaticResource RibbonLabel}" Text="Marcar zona" />
+              </StackPanel>
+            </ToggleButton>
+            <Button Style="{StaticResource RibbonButton}"
+                    Command="{Binding CopyAreaCommand}"
+                    AutomationProperties.Name="Copiar la zona" ToolTip="Copiar la zona marcada al portapapeles (Ctrl+C)">
+              <StackPanel>
+                <ui:SymbolIcon Symbol="Copy24" FontSize="22" HorizontalAlignment="Center" />
+                <TextBlock Style="{StaticResource RibbonLabel}" Text="Copiar" />
+              </StackPanel>
+            </Button>
+            <Button Style="{StaticResource RibbonButton}"
+                    Command="{Binding PasteClipboardCommand}"
+                    AutomationProperties.Name="Pegar" ToolTip="Pegar la imagen del portapapeles en esta página (Ctrl+V)">
+              <StackPanel>
+                <ui:SymbolIcon Symbol="ClipboardPaste24" FontSize="22" HorizontalAlignment="Center" />
+                <TextBlock Style="{StaticResource RibbonLabel}" Text="Pegar" />
+              </StackPanel>
+            </Button>
           </StackPanel>
 
           <!-- Comentar: anotaciones y firma estampada -->
@@ -944,6 +975,7 @@
                       CanContentScroll="True"
                       HorizontalScrollBarVisibility="Auto"
                       ScrollChanged="OnScrollChanged"
+                      SizeChanged="OnViewportSizeChanged"
                       VerticalScrollBarVisibility="Auto">
           <ItemsControl ItemsSource="{Binding Pages}"
                         VirtualizingPanel.IsVirtualizing="True"
@@ -967,6 +999,7 @@
                                            InkRequested="OnPageInkRequested"
                                            ImageMoveRequested="OnPageImageMoveRequested"
                                            ObjectMoveRequested="OnPageObjectMoveRequested"
+                                           ObjectResizeRequested="OnPageObjectResizeRequested"
                                            IsHandTool="{Binding DataContext.IsHandMode, RelativeSource={RelativeSource AncestorType={x:Type Window}}}"
                                            IsImageMoveEnabled="{Binding DataContext.IsImageMoveMode, RelativeSource={RelativeSource AncestorType={x:Type Window}}}"
                                            IsSelectionEnabled="{Binding DataContext.CanSelectArea, RelativeSource={RelativeSource AncestorType={x:Type Window}}}"
@@ -1000,6 +1033,37 @@
 
         <!-- Avisos de la zona marcada: recorte, redacción y campo, apilados arriba -->
         <StackPanel HorizontalAlignment="Center" VerticalAlignment="Top">
+          <Border Margin="16,10,16,0"
+                  Padding="12"
+                  Background="{DynamicResource SolidBackgroundFillColorSecondaryBrush}"
+                  BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+                  BorderThickness="1"
+                  CornerRadius="8"
+                  Visibility="{Binding HasPendingArea, Converter={StaticResource BoolToVisibility}}">
+            <StackPanel Orientation="Horizontal">
+              <TextBlock Margin="0,0,14,0"
+                         VerticalAlignment="Center"
+                         FontWeight="SemiBold"
+                         Text="{Binding PendingAreaText}"
+                         TextTrimming="CharacterEllipsis" />
+              <Button Padding="12,6"
+                      Command="{Binding CopyAreaCommand}"
+                      Content="Copiar" />
+              <Button Margin="6,0,0,0"
+                      Padding="12,6"
+                      Command="{Binding CutAreaCommand}"
+                      Content="Cortar" />
+              <Button Margin="6,0,0,0"
+                      Padding="12,6"
+                      Command="{Binding DeleteAreaCommand}"
+                      Content="Borrar la zona" />
+              <Button Margin="10,0,0,0"
+                      Padding="10,4"
+                      Command="{Binding ClearAreaCommand}"
+                      Content="Quitar" />
+            </StackPanel>
+          </Border>
+
           <Border Margin="16,10,16,0"
                   Padding="12"
                   Background="{DynamicResource SolidBackgroundFillColorSecondaryBrush}"

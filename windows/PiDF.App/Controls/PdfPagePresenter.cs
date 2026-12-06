@@ -1,4 +1,4 @@
-using System.Windows;
+﻿using System.Windows;
 using System.Windows.Automation.Peers;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -8,7 +8,7 @@ using PiDF.Pdfium;
 namespace PiDF.App.Controls;
 
 /// <summary>
-/// Dibuja una página del documento por teselas. Solo pide las teselas visibles,
+/// Dibuja una pÃ¡gina del documento por teselas. Solo pide las teselas visibles,
 /// de modo que el zoom alto no multiplica la memoria.
 /// </summary>
 public sealed class PdfPagePresenter : FrameworkElement
@@ -39,14 +39,14 @@ public sealed class PdfPagePresenter : FrameworkElement
             1d,
             FrameworkPropertyMetadataOptions.AffectsMeasure | FrameworkPropertyMetadataOptions.AffectsRender));
 
-    /// <summary>Activa el modo de selección de zona con el ratón.</summary>
+    /// <summary>Activa el modo de selecciÃ³n de zona con el ratÃ³n.</summary>
     public static readonly DependencyProperty IsSelectionEnabledProperty = DependencyProperty.Register(
         nameof(IsSelectionEnabled),
         typeof(bool),
         typeof(PdfPagePresenter),
         new FrameworkPropertyMetadata(false, OnSelectionEnabledChanged));
 
-    /// <summary>Activa el modo de arrastrar una imagen que ya está en la página.</summary>
+    /// <summary>Activa el modo de arrastrar una imagen que ya estÃ¡ en la pÃ¡gina.</summary>
     public static readonly DependencyProperty IsImageMoveEnabledProperty = DependencyProperty.Register(
         nameof(IsImageMoveEnabled),
         typeof(bool),
@@ -61,8 +61,8 @@ public sealed class PdfPagePresenter : FrameworkElement
         new FrameworkPropertyMetadata(false, OnHandToolChanged));
 
     /// <summary>
-    /// Herramienta de anotación activa (vacío: ninguna). Con una activa, arrastrar sobre
-    /// la página crea la anotación en vez de seleccionar texto.
+    /// Herramienta de anotaciÃ³n activa (vacÃ­o: ninguna). Con una activa, arrastrar sobre
+    /// la pÃ¡gina crea la anotaciÃ³n en vez de seleccionar texto.
     /// </summary>
     public static readonly DependencyProperty AnnotationToolProperty = DependencyProperty.Register(
         nameof(AnnotationTool),
@@ -89,6 +89,7 @@ public sealed class PdfPagePresenter : FrameworkElement
     private static readonly Brush HighlightFill = CreateBrush(0x70, 0xFF, 0xD5, 0x2F);
     private static readonly Brush CurrentHighlightFill = CreateBrush(0xC0, 0xFF, 0x9F, 0x1F);
     private static readonly Pen InkPen = CreateInkPen();
+    private static readonly Brush HandleFill = CreateBrush(0xFF, 0xFF, 0xFF, 0xFF);
 
     private readonly HashSet<PdfTileKey> _pending = [];
     private ScrollViewer? _scrollViewer;
@@ -105,6 +106,16 @@ public sealed class PdfPagePresenter : FrameworkElement
     private Rect _objectRect;
     private Vector _objectOffset;
     private bool _handDragging;
+
+    /// <summary>Radio en DIP de los cuadraditos que estiran el objeto.</summary>
+    private const double EsquinaRadio = 5;
+
+    /// <summary>RectÃ¡ngulo (en DIP) del Ãºltimo objeto tocado, para enseÃ±ar las esquinas.</summary>
+    private Rect _objetoFijado;
+    private Point _objetoFijadoPunto;
+    private int _esquinaActiva = -1;
+    private Rect _rectAlEmpezarTamano;
+    private Point _puntoAlEmpezarTamano;
     private PdfTextLayout? _layout;
     private Task<PdfTextLayout>? _layoutTask;
     private int _layoutPageIndex = -1;
@@ -124,7 +135,7 @@ public sealed class PdfPagePresenter : FrameworkElement
         MouseLeftButtonUp += OnMouseUp;
         MouseRightButtonUp += OnMouseRightButtonUp;
 
-        // En túnel: la mano tiene que enterarse antes que cualquier hijo del visor.
+        // En tÃºnel: la mano tiene que enterarse antes que cualquier hijo del visor.
         PreviewMouseLeftButtonDown += OnPreviewMouseDown;
     }
 
@@ -136,7 +147,7 @@ public sealed class PdfPagePresenter : FrameworkElement
         }
     }
 
-    /// <summary>Botón derecho: se avisa a la ventana para que abra el menú de esa zona.</summary>
+    /// <summary>BotÃ³n derecho: se avisa a la ventana para que abra el menÃº de esa zona.</summary>
     private void OnMouseRightButtonUp(object sender, System.Windows.Input.MouseButtonEventArgs e)
     {
         if (Session is null)
@@ -155,18 +166,18 @@ public sealed class PdfPagePresenter : FrameworkElement
     }
 
     /// <summary>
-    /// Sin esto el lector de pantalla no ve la página: un <see cref="FrameworkElement"/> normal
-    /// no crea ningún objeto de automatización.
+    /// Sin esto el lector de pantalla no ve la pÃ¡gina: un <see cref="FrameworkElement"/> normal
+    /// no crea ningÃºn objeto de automatizaciÃ³n.
     /// </summary>
     protected override AutomationPeer OnCreateAutomationPeer() => new PdfPageAutomationPeer(this);
 
-    /// <summary>Se dispara al soltar el ratón con una zona válida, en puntos PDF.</summary>
+    /// <summary>Se dispara al soltar el ratÃ³n con una zona vÃ¡lida, en puntos PDF.</summary>
     public event EventHandler<PageSelectionEventArgs>? SelectionCompleted;
 
     /// <summary>Se dispara cuando el usuario hace clic sin arrastrar.</summary>
     public event EventHandler? SelectionCleared;
 
-    /// <summary>Se dispara cuando cambia la selección de texto con el ratón.</summary>
+    /// <summary>Se dispara cuando cambia la selecciÃ³n de texto con el ratÃ³n.</summary>
     public event EventHandler<PageTextSelectionEventArgs>? TextSelectionChanged;
 
     public bool IsSelectionEnabled
@@ -181,10 +192,10 @@ public sealed class PdfPagePresenter : FrameworkElement
         set => SetValue(AnnotationToolProperty, value);
     }
 
-    /// <summary>El usuario ha arrastrado con una herramienta de anotación activa.</summary>
+    /// <summary>El usuario ha arrastrado con una herramienta de anotaciÃ³n activa.</summary>
     public event EventHandler<PageSelectionEventArgs>? AnnotationRequested;
 
-    /// <summary>Trazo libre terminado (herramienta de lápiz).</summary>
+    /// <summary>Trazo libre terminado (herramienta de lÃ¡piz).</summary>
     public event EventHandler<PageInkEventArgs>? InkRequested;
 
     /// <summary>El usuario ha arrastrado una imagen: origen y desplazamiento, en puntos PDF.</summary>
@@ -193,7 +204,10 @@ public sealed class PdfPagePresenter : FrameworkElement
     /// <summary>El usuario ha arrastrado un objeto con la mano, en puntos PDF.</summary>
     public event EventHandler<PageObjectEventArgs>? ObjectMoveRequested;
 
-    /// <summary>El usuario ha pulsado con el botón derecho sobre la página.</summary>
+    /// <summary>El usuario ha estirado una esquina del objeto seleccionado.</summary>
+    public event EventHandler<PageObjectResizeEventArgs>? ObjectResizeRequested;
+
+    /// <summary>El usuario ha pulsado con el botÃ³n derecho sobre la pÃ¡gina.</summary>
     public event EventHandler<PageContextEventArgs>? ContextRequested;
 
     /// <summary>Mensaje para la barra de estado mientras se usa la mano.</summary>
@@ -211,14 +225,14 @@ public sealed class PdfPagePresenter : FrameworkElement
         set => SetValue(IsImageMoveEnabledProperty, value);
     }
 
-    /// <summary>Texto seleccionado que debe resaltarse (de cualquier página).</summary>
+    /// <summary>Texto seleccionado que debe resaltarse (de cualquier pÃ¡gina).</summary>
     public PdfTextSelection? TextSelection
     {
         get => (PdfTextSelection?)GetValue(TextSelectionProperty);
         set => SetValue(TextSelectionProperty, value);
     }
 
-    /// <summary>Coincidencias de búsqueda que deben resaltarse.</summary>
+    /// <summary>Coincidencias de bÃºsqueda que deben resaltarse.</summary>
     public IReadOnlyList<PdfSearchHighlight>? SearchHighlights
     {
         get => (IReadOnlyList<PdfSearchHighlight>?)GetValue(SearchHighlightsProperty);
@@ -352,8 +366,7 @@ public sealed class PdfPagePresenter : FrameworkElement
         DrawOverlays(drawingContext);
     }
 
-    private void DrawOverlays(DrawingContext drawingContext)
-    {
+    private void DrawOverlays(DrawingContext drawingContext)    {
         var zoom = Zoom <= 0 ? 1 : Zoom;
         var layout = _layout;
 
@@ -400,8 +413,28 @@ public sealed class PdfPagePresenter : FrameworkElement
                 _objectRect.Width,
                 _objectRect.Height);
 
-            // Un velo suave dentro del contorno deja claro qué se está moviendo.
+            // Un velo suave dentro del contorno deja claro quÃ© se estÃ¡ moviendo.
             drawingContext.DrawRectangle(SelectionFill, ObjectPen, contorno);
+        }
+
+        // Esquinas para estirar lo Ãºltimo que se tocÃ³ con la mano.
+        var paraEsquinas = _esquinaActiva >= 0
+            ? _objectRect
+            : new Rect(
+                _objetoFijado.X + _objectOffset.X,
+                _objetoFijado.Y + _objectOffset.Y,
+                _objetoFijado.Width,
+                _objetoFijado.Height);
+
+        if (ManoActiva && paraEsquinas.Width >= 8 && paraEsquinas.Height >= 8)
+        {
+            foreach (var esquina in EsquinasDe(paraEsquinas))
+            {
+                drawingContext.DrawRectangle(
+                    HandleFill,
+                    ObjectPen,
+                    new Rect(esquina.X - EsquinaRadio, esquina.Y - EsquinaRadio, EsquinaRadio * 2, EsquinaRadio * 2));
+            }
         }
 
         if (_stroke is { Count: > 1 })
@@ -422,8 +455,8 @@ public sealed class PdfPagePresenter : FrameworkElement
         => new(box.Left * zoom, box.Top * zoom, box.Width * zoom, box.Height * zoom);
 
     /// <summary>
-    /// Pide el texto de la página la primera vez que hace falta. Se extrae en segundo
-    /// plano porque recorrer una página densa tarda.
+    /// Pide el texto de la pÃ¡gina la primera vez que hace falta. Se extrae en segundo
+    /// plano porque recorrer una pÃ¡gina densa tarda.
     /// </summary>
     private void EnsureTextLayout()
     {
@@ -516,7 +549,7 @@ public sealed class PdfPagePresenter : FrameworkElement
     }
 
     /// <summary>
-    /// Deja una línea en <c>%LOCALAPPDATA%\PiDF\mano.log</c>. Sirve para saber qué pasa de
+    /// Deja una lÃ­nea en <c>%LOCALAPPDATA%\PiDF\mano.log</c>. Sirve para saber quÃ© pasa de
     /// verdad cuando el arrastre no responde, sin depender de lo que se ve en pantalla.
     /// </summary>
     private void Traza(string mensaje)
@@ -533,7 +566,7 @@ public sealed class PdfPagePresenter : FrameworkElement
         }
         catch (Exception exception) when (exception is System.IO.IOException or UnauthorizedAccessException)
         {
-            // Si no se puede escribir, no pasa nada: es solo diagnóstico.
+            // Si no se puede escribir, no pasa nada: es solo diagnÃ³stico.
         }
     }
 
@@ -548,11 +581,17 @@ public sealed class PdfPagePresenter : FrameworkElement
 
         if (ManoActiva)
         {
+            // Primero, si se pulsa en una de las esquinas del objeto seleccionado, se estira.
+            if (EmpezarCambioDeTamano(e))
+            {
+                return;
+            }
+
             EmpezarArrastreObjeto(e);
             return;
         }
 
-        // Doble clic sobre una nota o un comentario: se abre su menú para poder leerlo.
+        // Doble clic sobre una nota o un comentario: se abre su menÃº para poder leerlo.
         if (e.ClickCount >= 2
             && string.IsNullOrEmpty(AnnotationTool)
             && Session is { } sesionDoble)
@@ -625,8 +664,8 @@ public sealed class PdfPagePresenter : FrameworkElement
     private bool IsInkTool => AnnotationTool is "Ink" or "Arrow";
 
     /// <summary>
-    /// Si la herramienta de mano está activa. Se mira la propiedad enlazada y, como
-    /// reserva, el modelo de la ventana: si el enlace no llegara, la mano funcionaría igual.
+    /// Si la herramienta de mano estÃ¡ activa. Se mira la propiedad enlazada y, como
+    /// reserva, el modelo de la ventana: si el enlace no llegara, la mano funcionarÃ­a igual.
     /// </summary>
     private bool ManoActiva
     {
@@ -639,6 +678,54 @@ public sealed class PdfPagePresenter : FrameworkElement
 
             return (Window.GetWindow(this)?.DataContext as PiDF.App.ViewModels.MainViewModel)?.IsHandMode == true;
         }
+    }
+
+    /// <summary>Las cuatro esquinas de un rectÃ¡ngulo, en orden: arriba-izquierda y siguientes.</summary>
+    private static IEnumerable<Point> EsquinasDe(Rect rect)
+    {
+        yield return new Point(rect.Left, rect.Top);
+        yield return new Point(rect.Right, rect.Top);
+        yield return new Point(rect.Left, rect.Bottom);
+        yield return new Point(rect.Right, rect.Bottom);
+    }
+
+    /// <summary>
+    /// Si el clic cae en una esquina del objeto seleccionado, empieza a cambiarle el tamaÃ±o.
+    /// </summary>
+    private bool EmpezarCambioDeTamano(System.Windows.Input.MouseButtonEventArgs e)
+    {
+        if (_objetoFijado.IsEmpty)
+        {
+            return false;
+        }
+
+        var punto = e.GetPosition(this);
+        var indice = 0;
+
+        foreach (var esquina in EsquinasDe(_objetoFijado))
+        {
+            var cerca = Math.Abs(punto.X - esquina.X) <= EsquinaRadio + 2
+                && Math.Abs(punto.Y - esquina.Y) <= EsquinaRadio + 2;
+
+            if (cerca)
+            {
+                _esquinaActiva = indice;
+                _rectAlEmpezarTamano = _objetoFijado;
+                _puntoAlEmpezarTamano = punto;
+                _objectRect = _objetoFijado;
+                _objectOffset = default;
+                Cursor = System.Windows.Input.Cursors.SizeNWSE;
+                CaptureMouse();
+                Traza($"tamano empieza esquina={indice}");
+                InvalidateVisual();
+                e.Handled = true;
+                return true;
+            }
+
+            indice++;
+        }
+
+        return false;
     }
 
     /// <summary>Mensaje con el estado del modo mano, para la traza.</summary>
@@ -654,10 +741,9 @@ public sealed class PdfPagePresenter : FrameworkElement
     /// <summary>
     /// Herramienta de mano: si hay un objeto bajo el cursor se prepara para arrastrarlo y se
     /// dibuja su contorno. Aunque el contorno no se localice, el arrastre se aplica igual: el
-    /// motor busca el objeto al soltar con el punto donde se pulsó.
+    /// motor busca el objeto al soltar con el punto donde se pulsÃ³.
     /// </summary>
-    private void EmpezarArrastreObjeto(System.Windows.Input.MouseButtonEventArgs e)
-    {
+    private void EmpezarArrastreObjeto(System.Windows.Input.MouseButtonEventArgs e)    {
         var punto = e.GetPosition(this);
         var zoom = Zoom <= 0 ? 1 : Zoom;
 
@@ -681,18 +767,23 @@ public sealed class PdfPagePresenter : FrameworkElement
                     Math.Max(1, (encontrado.Right - encontrado.Left) * zoom),
                     Math.Max(1, (encontrado.Top - encontrado.Bottom) * zoom));
 
+                // Se recuerda para poder estirarlo despuÃ©s con las esquinas.
+                _objetoFijado = _objectRect;
+                _objetoFijadoPunto = new Point(punto.X / zoom, punto.Y / zoom);
+
                 HandStatusChanged?.Invoke(
                     this,
                     encontrado.Kind == PdfStamping.HitKind.Annotation
-                        ? "Agarraste una anotación (firma, nota o marca). Suéltala donde quieras."
-                        : "Agarraste un objeto de la página. Suéltalo donde quieras.");
+                        ? "Agarraste una anotaciÃ³n (firma, nota o marca). SuÃ©ltala donde quieras."
+                        : "Agarraste un objeto de la pÃ¡gina. SuÃ©ltalo donde quieras.");
 
                 Traza($"agarre tipo={encontrado.Kind} indice={encontrado.Index} rect=({encontrado.Left:0},{encontrado.Bottom:0},{encontrado.Right:0},{encontrado.Top:0})");
             }
             else
             {
                 Traza("agarre vacio");
-                HandStatusChanged?.Invoke(this, "Aquí no hay nada que agarrar: prueba justo encima de la imagen, la firma o el recuadro.");
+                _objetoFijado = Rect.Empty;
+                HandStatusChanged?.Invoke(this, "AquÃ­ no hay nada que agarrar: prueba justo encima de la imagen, la firma o el recuadro.");
             }
         }
 
@@ -703,7 +794,7 @@ public sealed class PdfPagePresenter : FrameworkElement
         InvalidateVisual();
         e.Handled = true;
     }
-    /// <summary>Selección de texto: arrastrar para marcar, doble clic para una palabra.</summary>
+    /// <summary>SelecciÃ³n de texto: arrastrar para marcar, doble clic para una palabra.</summary>
     private void SelectText(System.Windows.Input.MouseButtonEventArgs e)
     {
         if (_layout is null)
@@ -759,6 +850,32 @@ public sealed class PdfPagePresenter : FrameworkElement
 
     private void OnMouseMove(object sender, System.Windows.Input.MouseEventArgs e)
     {
+        if (_esquinaActiva >= 0 && !_rectAlEmpezarTamano.IsEmpty)
+        {
+            if (e.LeftButton != System.Windows.Input.MouseButtonState.Pressed)
+            {
+                return;
+            }
+
+            var actual = e.GetPosition(this);
+            var dx = actual.X - _puntoAlEmpezarTamano.X;
+            var dy = actual.Y - _puntoAlEmpezarTamano.Y;
+
+            var aLaIzquierda = _esquinaActiva is 0 or 2;
+            var haciaArriba = _esquinaActiva is 0 or 1;
+
+            var ancho = Math.Max(10, _rectAlEmpezarTamano.Width + (aLaIzquierda ? -dx : dx));
+            var alto = Math.Max(10, _rectAlEmpezarTamano.Height + (haciaArriba ? -dy : dy));
+
+            // El motor estira desde el centro: el recuadro se mueve igual.
+            var centroX = _rectAlEmpezarTamano.Left + (_rectAlEmpezarTamano.Width / 2);
+            var centroY = _rectAlEmpezarTamano.Top + (_rectAlEmpezarTamano.Height / 2);
+
+            _objectRect = new Rect(centroX - (ancho / 2), centroY - (alto / 2), ancho, alto);
+            InvalidateVisual();
+            return;
+        }
+
         if (_handDragging && _handOrigin is { } origen)
         {
             if (e.LeftButton != System.Windows.Input.MouseButtonState.Pressed)
@@ -827,6 +944,42 @@ public sealed class PdfPagePresenter : FrameworkElement
 
     private void OnMouseUp(object sender, System.Windows.Input.MouseButtonEventArgs e)
     {
+        if (_esquinaActiva >= 0)
+        {
+            var factorX = _objectRect.Width / Math.Max(1, _rectAlEmpezarTamano.Width);
+            var factorY = _objectRect.Height / Math.Max(1, _rectAlEmpezarTamano.Height);
+
+            _esquinaActiva = -1;
+            _rectAlEmpezarTamano = Rect.Empty;
+            ReleaseMouseCapture();
+            Cursor = System.Windows.Input.Cursors.Hand;
+
+            if (Math.Abs(factorX - 1) > 0.01 || Math.Abs(factorY - 1) > 0.01)
+            {
+                _objetoFijado = _objectRect;
+                _objectRect = Rect.Empty;
+                InvalidateVisual();
+
+                Traza($"tamano aplica fx={factorX:0.##} fy={factorY:0.##}");
+                ObjectResizeRequested?.Invoke(
+                    this,
+                    new PageObjectResizeEventArgs(
+                        PageIndex,
+                        _handObject ?? -1,
+                        _objetoFijadoPunto.X,
+                        _objetoFijadoPunto.Y,
+                        factorX,
+                        factorY));
+
+                return;
+            }
+
+            _objectRect = Rect.Empty;
+            InvalidateVisual();
+            HandStatusChanged?.Invoke(this, "No cambiaste el tamaÃ±o: arrastra una esquina del recuadro.");
+            return;
+        }
+
         if (_handDragging)
         {
             _handDragging = false;
@@ -841,6 +994,21 @@ public sealed class PdfPagePresenter : FrameworkElement
             {
                 var zoomObjeto = Zoom <= 0 ? 1 : Zoom;
                 _objectRect = Rect.Empty;
+
+                // El objeto ya no estÃ¡ donde estaba: las esquinas lo acompaÃ±an.
+                if (!_objetoFijado.IsEmpty)
+                {
+                    _objetoFijado = new Rect(
+                        _objetoFijado.X + desplazamiento.X,
+                        _objetoFijado.Y + desplazamiento.Y,
+                        _objetoFijado.Width,
+                        _objetoFijado.Height);
+
+                    _objetoFijadoPunto = new Point(
+                        _objetoFijadoPunto.X + (desplazamiento.X / zoomObjeto),
+                        _objetoFijadoPunto.Y + (desplazamiento.Y / zoomObjeto));
+                }
+
                 InvalidateVisual();
 
                 Traza($"suelta y aplica dx={desplazamiento.X:0} dy={desplazamiento.Y:0}");
@@ -851,7 +1019,7 @@ public sealed class PdfPagePresenter : FrameworkElement
             }
 
             Traza($"suelta sin mover dx={desplazamiento.X:0} dy={desplazamiento.Y:0}");
-            HandStatusChanged?.Invoke(this, "No moviste el ratón: para mover, arrastra sin soltar y luego suelta.");
+            HandStatusChanged?.Invoke(this, "No moviste el ratÃ³n: para mover, arrastra sin soltar y luego suelta.");
 
             InvalidateVisual();
             return;
@@ -1191,7 +1359,7 @@ public sealed class PdfPagePresenter : FrameworkElement
     }
 }
 /// <summary>
-/// Describe la página para los lectores de pantalla: tipo documento, nombre y ayuda.
+/// Describe la pÃ¡gina para los lectores de pantalla: tipo documento, nombre y ayuda.
 /// </summary>
 internal sealed class PdfPageAutomationPeer(PdfPagePresenter owner) : FrameworkElementAutomationPeer(owner)
 {
@@ -1200,5 +1368,5 @@ internal sealed class PdfPageAutomationPeer(PdfPagePresenter owner) : FrameworkE
     protected override string GetClassNameCore() => "PdfPage";
 
     protected override string GetHelpTextCore() =>
-        "Página del documento. Usa las flechas para desplazarte y Ctrl+RePág o Ctrl+AvPág para cambiar de página.";
+        "PÃ¡gina del documento. Usa las flechas para desplazarte y Ctrl+RePÃ¡g o Ctrl+AvPÃ¡g para cambiar de pÃ¡gina.";
 }
