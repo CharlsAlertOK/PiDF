@@ -3,9 +3,9 @@ using Android.Content;
 namespace PiDF.Mobile;
 
 /// <summary>
-/// Recoge el PDF con el que abren la app desde otra aplicación (Archivos, Correo,
-/// WhatsApp…). Solo se guarda la dirección: el archivo se lee después, fuera del
-/// hilo de la ventana, y la pantalla de inicio lo abre en cuanto aparece.
+/// Lee el PDF con el que abren la app desde otra aplicación (Archivos, Correo,
+/// WhatsApp…). La lectura va fuera del hilo de la ventana, que a esas alturas
+/// todavía se está montando.
 /// </summary>
 public static class PdfIntent
 {
@@ -13,34 +13,10 @@ public static class PdfIntent
     // quedó obsoleto: la cadena no cambia nunca.
     private const string ColumnaNombre = "_display_name";
 
-    private static Android.Net.Uri? _uri;
-
-    public static void Revisar(Intent? intent)
+    /// <summary>Lee el PDF que trae el intent, si trae alguno.</summary>
+    public static async Task<(string? Nombre, byte[]? Contenido)> LeerAsync(Intent? intent)
     {
-        if (intent is null)
-        {
-            return;
-        }
-
-        var ver = intent.Action == Intent.ActionView;
-        if (!ver && intent.Action != Intent.ActionSend)
-        {
-            return;
-        }
-
-        Android.Net.Uri? uri = ver ? intent.Data : null;
-        if (uri is null && intent.GetParcelableExtra(Intent.ExtraStream) is Android.Net.Uri compartido)
-        {
-            uri = compartido;
-        }
-
-        _uri = uri;
-    }
-
-    /// <summary>Lee el PDF pendiente, si lo hay, sin bloquear la ventana.</summary>
-    public static async Task<(string? Nombre, byte[]? Contenido)> LeerPendienteAsync()
-    {
-        var uri = _uri;
+        var uri = Direccion(intent);
         if (uri is null)
         {
             return (null, null);
@@ -49,8 +25,29 @@ public static class PdfIntent
         return await Task.Run(() => Leer(uri));
     }
 
-    /// <summary>Olvida el PDF pendiente, para no abrirlo dos veces.</summary>
-    public static void Olvidar() => _uri = null;
+    private static Android.Net.Uri? Direccion(Intent? intent)
+    {
+        if (intent is null)
+        {
+            return null;
+        }
+
+        var ver = intent.Action == Intent.ActionView;
+        if (!ver && intent.Action != Intent.ActionSend)
+        {
+            return null;
+        }
+
+        Android.Net.Uri? uri = ver ? intent.Data : null;
+        if (uri is null && intent.GetParcelableExtra(Intent.ExtraStream) is Android.Net.Uri compartido)
+        {
+            uri = compartido;
+        }
+
+        Android.Util.Log.Info("PiDF", $"Intento {intent.Action}: {(uri is null ? "sin PDF" : "con PDF")}");
+
+        return uri;
+    }
 
     private static (string? Nombre, byte[]? Contenido) Leer(Android.Net.Uri uri)
     {

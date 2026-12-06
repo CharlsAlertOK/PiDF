@@ -35,18 +35,32 @@ public class MainActivity : MauiAppCompatActivity
 {
     protected override void OnCreate(Android.OS.Bundle? savedInstanceState)
     {
-        // Antes de base.OnCreate: la pantalla de inicio aparece dentro de esa
-        // llamada y necesita encontrar ya el PDF con el que nos han abierto.
-        PdfIntent.Revisar(Intent);
         base.OnCreate(savedInstanceState);
 
         // La barra de estado, del mismo tono que la app.
         Window?.SetStatusBarColor(Android.Graphics.Color.ParseColor("#10141A"));
+
+        _ = AbrirDelIntentoAsync(Intent);
     }
 
     protected override void OnNewIntent(Intent? intent)
     {
         base.OnNewIntent(intent);
-        PdfIntent.Revisar(intent);
+        _ = AbrirDelIntentoAsync(intent);
+    }
+
+    /// <summary>Abre en el visor el PDF con el que otra app nos ha abierto a nosotros.</summary>
+    private static async Task AbrirDelIntentoAsync(Intent? intent)
+    {
+        var (nombre, contenido) = await PdfIntent.LeerAsync(intent);
+        if (nombre is null || contenido is null)
+        {
+            return;
+        }
+
+        if (Microsoft.Maui.Controls.Application.Current is App aplicacion)
+        {
+            await aplicacion.AbrirPdfAsync(nombre, contenido);
+        }
     }
 }

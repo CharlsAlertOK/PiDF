@@ -51,37 +51,6 @@ public sealed class StartPage : ContentPage
         };
     }
 
-#if ANDROID
-    protected override void OnAppearing()
-    {
-        base.OnAppearing();
-        _ = AbrirPendienteAsync();
-    }
-
-    /// <summary>Abre el PDF con el que otra app nos ha abierto a nosotros.</summary>
-    private async Task AbrirPendienteAsync()
-    {
-        var (nombre, contenido) = await PdfIntent.LeerPendienteAsync();
-        if (nombre is null || contenido is null)
-        {
-            return;
-        }
-
-        PdfIntent.Olvidar();
-
-        try
-        {
-            _estado.Text = string.Empty;
-            await Navigation.PushAsync(new ViewerPage(nombre, contenido));
-        }
-        catch (Exception exception)
-        {
-            Android.Util.Log.Error("PiDF", $"No se pudo abrir el PDF recibido: {exception}");
-            _estado.Text = $"No se pudo abrir el PDF: {exception.Message}";
-        }
-    }
-#endif
-
     private Border Accion(string titulo, string detalle, Func<Task> accion, bool destacada = false)
     {
         var texto = new VerticalStackLayout { Spacing = 2 };
