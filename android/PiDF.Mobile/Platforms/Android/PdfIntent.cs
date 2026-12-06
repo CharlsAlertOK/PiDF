@@ -4,7 +4,8 @@ namespace PiDF.Mobile;
 
 /// <summary>
 /// Recoge el PDF con el que abren la app desde otra aplicación (Archivos, Correo,
-/// WhatsApp…). Se guarda aquí y la pantalla de inicio lo abre en cuanto aparece.
+/// WhatsApp…). Solo se guarda la dirección: el archivo se lee después, fuera del
+/// hilo de la ventana, y la pantalla de inicio lo abre en cuanto aparece.
 /// </summary>
 public static class PdfIntent
 {
@@ -12,8 +13,7 @@ public static class PdfIntent
     // quedó obsoleto: la cadena no cambia nunca.
     private const string ColumnaNombre = "_display_name";
 
-    private static string? _nombre;
-    private static byte[]? _contenido;
+    private static Android.Net.Uri? _uri;
 
     public static void Revisar(Intent? intent)
     {
@@ -34,39 +34,45 @@ public static class PdfIntent
             uri = compartido;
         }
 
+        _uri = uri;
+    }
+
+    /// <summary>Lee el PDF pendiente, si lo hay, sin bloquear la ventana.</summary>
+    public static async Task<(string? Nombre, byte[]? Contenido)> LeerPendienteAsync()
+    {
+        var uri = _uri;
         if (uri is null)
         {
-            return;
+            return (null, null);
         }
 
+        return await Task.Run(() => Leer(uri));
+    }
+
+    /// <summary>Olvida el PDF pendiente, para no abrirlo dos veces.</summary>
+    public static void Olvidar() => _uri = null;
+
+    private static (string? Nombre, byte[]? Contenido) Leer(Android.Net.Uri uri)
+    {
         try
         {
             var contexto = Android.App.Application.Context;
             using var entrada = contexto.ContentResolver?.OpenInputStream(uri);
             if (entrada is null)
             {
-                return;
+                return (null, null);
             }
 
             using var memoria = new MemoryStream();
             entrada.CopyTo(memoria);
 
-            _contenido = memoria.ToArray();
-            _nombre = Nombre(contexto, uri) ?? "documento.pdf";
+            return (Nombre(contexto, uri) ?? "documento.pdf", memoria.ToArray());
         }
         catch (Exception exception)
         {
             Android.Util.Log.Error("PiDF", $"No se pudo leer el PDF recibido: {exception}");
+            return (null, null);
         }
-    }
-
-    /// <summary>Devuelve el PDF pendiente y lo olvida, para no abrirlo dos veces.</summary>
-    public static (string? Nombre, byte[]? Contenido) TomarPendiente()
-    {
-        var resultado = (_nombre, _contenido);
-        _nombre = null;
-        _contenido = null;
-        return resultado;
     }
 
     private static string? Nombre(Context contexto, Android.Net.Uri uri)

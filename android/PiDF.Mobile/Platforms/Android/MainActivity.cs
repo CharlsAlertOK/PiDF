@@ -35,8 +35,13 @@ public class MainActivity : MauiAppCompatActivity
 {
     protected override void OnCreate(Android.OS.Bundle? savedInstanceState)
     {
-        base.OnCreate(savedInstanceState);
+        // Antes de base.OnCreate: la pantalla de inicio aparece dentro de esa
+        // llamada y necesita encontrar ya el PDF con el que nos han abierto.
         PdfIntent.Revisar(Intent);
+        base.OnCreate(savedInstanceState);
+
+        // La barra de estado, del mismo tono que la app.
+        Window?.SetStatusBarColor(Android.Graphics.Color.ParseColor("#10141A"));
     }
 
     protected override void OnNewIntent(Intent? intent)

@@ -85,7 +85,6 @@ public sealed class RemotePrintPage : ContentPage
                 Spacing = 14,
                 Children =
                 {
-                    new Label { Text = "Imprimir a distancia", FontSize = 24, FontAttributes = FontAttributes.Bold, TextColor = Colors.White },
                     new Label
                     {
                         Text = "Manda el PDF a las impresoras del PC. Se imprime en cuanto el PC esté encendido con πDF.",

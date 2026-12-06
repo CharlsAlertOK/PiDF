@@ -61,14 +61,24 @@ public sealed class StartPage : ContentPage
     /// <summary>Abre el PDF con el que otra app nos ha abierto a nosotros.</summary>
     private async Task AbrirPendienteAsync()
     {
-        var (nombre, contenido) = PdfIntent.TomarPendiente();
-        if (contenido is null || nombre is null)
+        var (nombre, contenido) = await PdfIntent.LeerPendienteAsync();
+        if (nombre is null || contenido is null)
         {
             return;
         }
 
-        _estado.Text = string.Empty;
-        await Navigation.PushAsync(new ViewerPage(nombre, contenido));
+        PdfIntent.Olvidar();
+
+        try
+        {
+            _estado.Text = string.Empty;
+            await Navigation.PushAsync(new ViewerPage(nombre, contenido));
+        }
+        catch (Exception exception)
+        {
+            Android.Util.Log.Error("PiDF", $"No se pudo abrir el PDF recibido: {exception}");
+            _estado.Text = $"No se pudo abrir el PDF: {exception.Message}";
+        }
     }
 #endif
 
