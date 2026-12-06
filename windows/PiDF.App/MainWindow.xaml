@@ -1127,7 +1127,10 @@
                        AcceptsReturn="True"
                        Background="Transparent"
                        BorderThickness="0"
+                       CaretBrush="White"
                        FontSize="14"
+                       Foreground="White"
+                       SelectionBrush="#FF2F6BFF"
                        TextWrapping="Wrap"
                        VerticalScrollBarVisibility="Auto"
                        Visibility="Collapsed" />
@@ -1139,6 +1142,7 @@
                 <TextBlock x:Name="NoteTextRead"
                            Padding="4,0"
                            FontSize="14"
+                           Foreground="Black"
                            TextWrapping="Wrap" />
               </ScrollViewer>
             </Grid>
