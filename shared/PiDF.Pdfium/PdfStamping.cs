@@ -852,6 +852,66 @@ public static class PdfStamping
         return notas;
     }
 
+    /// <summary>
+    /// Dibuja una flecha como contenido de la página (cuerpo y punta). Las anotaciones de tipo
+    /// <c>Line</c> no llevan apariencia y no se verían: por eso la flecha se pinta dentro.
+    /// Las coordenadas van en puntos PDF, con el cero abajo a la izquierda.
+    /// </summary>
+    public static byte[] Arrow(
+        byte[] source,
+        int pageIndex,
+        double startX,
+        double startY,
+        double endX,
+        double endY,
+        byte red,
+        byte green,
+        byte blue,
+        double strokeWidth = 2,
+        string? password = null)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+
+        using var document = PdfiumDocument.Load(source, password);
+
+        if (pageIndex < 0 || pageIndex >= document.PageCount)
+        {
+            return source;
+        }
+
+        using var page = document.LoadPage(pageIndex);
+
+        if (!PdfPageContent.StrokeLine(page, startX, startY, endX, endY, red, green, blue, strokeWidth))
+        {
+            return source;
+        }
+
+        var dx = endX - startX;
+        var dy = endY - startY;
+        var largo = Math.Sqrt((dx * dx) + (dy * dy));
+
+        if (largo > 1)
+        {
+            var ux = dx / largo;
+            var uy = dy / largo;
+            var cabeza = Math.Min(26, Math.Max(9, largo * 0.28));
+            const double angulo = 0.45;
+
+            var cos = Math.Cos(angulo);
+            var sin = Math.Sin(angulo);
+
+            var ax = endX - (((ux * cos) - (uy * sin)) * cabeza);
+            var ay = endY - (((uy * cos) + (ux * sin)) * cabeza);
+            var bx = endX - (((ux * cos) + (uy * sin)) * cabeza);
+            var by = endY - (((uy * cos) - (ux * sin)) * cabeza);
+
+            _ = PdfPageContent.StrokeLine(page, endX, endY, ax, ay, red, green, blue, strokeWidth);
+            _ = PdfPageContent.StrokeLine(page, endX, endY, bx, by, red, green, blue, strokeWidth);
+        }
+
+        return document.SaveBytes();
+    }
+
     /// <summary>Quita el objeto de contenido indicado y devuelve el PDF resultante.</summary>
     public static byte[] RemoveObject(byte[] source, int pageIndex, int objectIndex, string? password = null)    {
         ArgumentNullException.ThrowIfNull(source);

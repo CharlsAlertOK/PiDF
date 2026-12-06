@@ -1598,6 +1598,32 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             return Task.CompletedTask;
         }
 
+        // La flecha es una anotación Line, y las anotaciones Line no se ven porque el motor no
+        // les genera apariencia: se pinta dentro del contenido, como las marcas.
+        if (kind == AnnotationKind.Arrow)
+        {
+            var (rojo, verde, azul) = AnnotationBridge.DescomponerColor(InkColor);
+            var grosor = Math.Clamp(InkWidth, 0.5, 8);
+            var inicio = points[0];
+            var fin = points[^1];
+
+            return ApplyEditAsync(
+                content => PdfStamping.Arrow(
+                    content,
+                    pageIndex,
+                    inicio.X,
+                    inicio.Y,
+                    fin.X,
+                    fin.Y,
+                    rojo,
+                    verde,
+                    azul,
+                    grosor,
+                    _password),
+                $"Flecha añadida en la página {pageIndex + 1}. Guarda para conservarla.",
+                keepPage: pageIndex + 1);
+        }
+
         var izquierda = points.Min(p => p.X);
         var derecha = points.Max(p => p.X);
         var abajo = points.Min(p => p.Y);

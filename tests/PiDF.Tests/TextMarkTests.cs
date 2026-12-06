@@ -207,6 +207,26 @@ public sealed class TextMarkTests
         Assert.InRange(nota.Bottom, 599, 601);
     }
 
+    [Fact]
+    public void LaFlechaSeDibujaEnLaPagina()
+    {
+        var pdf = MinimalPdfFactory.BlankPage(Ancho, Alto);
+
+        // De (100, 400) a (300, 400) en coordenadas PDF.
+        var conFlecha = PdfStamping.Arrow(pdf, 0, 100, 400, 300, 400, 17, 17, 17, 2);
+
+        var tinta = ContarTinta(conFlecha);
+        Assert.True(tinta > 200, $"la flecha solo pintó {tinta} px");
+
+        // La punta añade tinta por encima de una línea lisa.
+        using var documento = PdfiumDocument.Load(pdf);
+        using var pagina = documento.LoadPage(0);
+        PdfPageContent.StrokeLine(pagina, 100, 400, 300, 400, 17, 17, 17, 2);
+        var soloLinea = ContarTinta(documento.SaveBytes());
+
+        Assert.True(tinta > soloLinea, $"flecha {tinta} px, línea sola {soloLinea} px");
+    }
+
     private static int PixelesPintados(byte[] pdf)
         => ContarTinta(pdf);
 
