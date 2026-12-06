@@ -421,6 +421,12 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         }
 
         Viewport.ScrollToVerticalOffset(offset);
+
+        // Con las páginas virtualizadas el alto total puede tardar un turno en estar listo y
+        // el primer desplazamiento se queda corto. Se repite cuando el diseño ya lo sabe.
+        Dispatcher.BeginInvoke(
+            DispatcherPriority.Loaded,
+            new Action(() => Viewport.ScrollToVerticalOffset(offset)));
     }
 
     /// <summary>Después de editar, la vista vuelve exactamente al punto donde estaba.</summary>
@@ -692,6 +698,13 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         if (e.PropertyName == nameof(MainViewModel.CurrentPage))
         {
             SyncThumbnailSelection();
+
+            // Anterior/Siguiente y el número de página mueven la vista de verdad. Cuando el
+            // cambio viene de desplazarse con el ratón no se toca el desplazamiento.
+            if (!_updatingFromScroll && ViewModel.CurrentPage > 0)
+            {
+                ScrollToPage(ViewModel.CurrentPage - 1);
+            }
         }
     }
 
