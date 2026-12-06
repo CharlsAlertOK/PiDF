@@ -233,10 +233,9 @@ public sealed class ViewerPage : ContentPage
         try
         {
             _estado.Text = "Buscando impresoras en tu cuenta…";
-            var servicio = await Nube.ServicioAsync(cliente, CancellationToken.None);
-            var impresoras = await servicio.GetPrintersAsync(CancellationToken.None);
+            var disponibles = await Nube.ImpresorasAsync(cliente, CancellationToken.None);
 
-            if (impresoras.Count == 0)
+            if (disponibles.Count == 0)
             {
                 _estado.Text = string.Empty;
                 await DisplayAlertAsync(
@@ -246,16 +245,24 @@ public sealed class ViewerPage : ContentPage
                 return;
             }
 
-            var nombres = impresoras.Select(impresora => impresora.Name).ToArray();
+            var nombres = disponibles.Select(disponible => disponible.Impresora.Name).ToArray();
             var elegida = await DisplayActionSheetAsync("¿En qué impresora?", "Cancelar", null, nombres);
 
-            if (string.IsNullOrWhiteSpace(elegida) || elegida == "Cancelar")
+            if (string.IsNullOrWhiteSpace(elegida))
             {
                 _estado.Text = string.Empty;
                 return;
             }
 
-            var impresora = impresoras.First(opcion => opcion.Name == elegida);
+            var indice = Array.IndexOf(nombres, elegida);
+            if (indice < 0)
+            {
+                _estado.Text = string.Empty;
+                return;
+            }
+
+            var disponible = disponibles[indice];
+            var impresora = disponible.Impresora;
             var esEtiqueta = impresora.IsLabelPrinter;
 
             _estado.Text = "Preparando el envío…";
@@ -273,7 +280,7 @@ public sealed class ViewerPage : ContentPage
 
             foreach (var (nombre, contenido) in aEnviar)
             {
-                await servicio.SendAsync(
+                await disponible.Servicio.SendAsync(
                     nombre,
                     contenido,
                     new SendToPrinterOptions

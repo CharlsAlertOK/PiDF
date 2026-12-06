@@ -45,6 +45,7 @@ public sealed class AccountPage : ContentPage
     private readonly Label _resumenHistorial = new() { FontSize = 12, TextColor = Color.FromArgb("#A7B0BC") };
     private readonly Button _actualizar = new() { Text = "Actualizar", FontSize = 12, Padding = new Thickness(10, 4), BackgroundColor = Color.FromArgb("#232B36"), TextColor = Colors.White };
 
+    private readonly List<Nube.ImpresoraDisponible> _disponibles = [];
     private readonly Border _tarjetaImpresoras;
     private readonly Border _tarjetaEnviar;
     private SupabaseClient? _cliente;
@@ -435,33 +436,37 @@ public sealed class AccountPage : ContentPage
         }
     }
 
-    /// <summary>Vuelve a pedir al PC la lista de impresoras compartidas.</summary>
-    private async Task<IReadOnlyList<CloudPrinter>> CargarImpresorasAsync()
+    /// <summary>Vuelve a pedir las impresoras: las de tu cuenta y las compartidas.</summary>
+    private async Task<IReadOnlyList<Nube.ImpresoraDisponible>> CargarImpresorasAsync()
     {
-        if (_servicio is null)
+        if (_cliente is null)
         {
             return [];
         }
 
         try
         {
-            var impresoras = await _servicio.GetPrintersAsync(CancellationToken.None);
+            var disponibles = await Nube.ImpresorasAsync(_cliente, CancellationToken.None);
 
             _impresoras.Items.Clear();
             _listaImpresoras.Clear();
+            _disponibles.Clear();
 
-            foreach (var impresora in impresoras)
+            foreach (var disponible in disponibles)
             {
-                _impresoras.Items.Add(impresora.Name);
+                _disponibles.Add(disponible);
+                _impresoras.Items.Add(disponible.Impresora.Name);
                 _listaImpresoras.Add(new Label
                 {
-                    Text = $"• {impresora.Name}",
+                    Text = disponible.Impresora.IsLabelPrinter
+                        ? $"• {disponible.Impresora.Name} (etiquetas)"
+                        : $"• {disponible.Impresora.Name}",
                     TextColor = Colors.White,
                     FontSize = 13,
                 });
             }
 
-            if (impresoras.Count == 0)
+            if (disponibles.Count == 0)
             {
                 _listaImpresoras.Add(new Label
                 {
@@ -475,12 +480,12 @@ public sealed class AccountPage : ContentPage
             else
             {
                 _impresoras.SelectedIndex = 0;
-                _estado.Text = impresoras.Count == 1
+                _estado.Text = disponibles.Count == 1
                     ? "1 impresora disponible."
-                    : string.Create(CultureInfo.CurrentCulture, $"{impresoras.Count} impresoras disponibles.");
+                    : string.Create(CultureInfo.CurrentCulture, $"{disponibles.Count} impresoras disponibles.");
             }
 
-            return impresoras;
+            return disponibles;
         }
         catch (Exception exception)
         {
@@ -642,7 +647,7 @@ public sealed class AccountPage : ContentPage
 
     private async Task EnviarAsync()
     {
-        if (_servicio is null)
+        if (_cliente is null)
         {
             return;
         }
@@ -653,11 +658,13 @@ public sealed class AccountPage : ContentPage
             return;
         }
 
-        if (_impresoras.SelectedIndex < 0)
+        if (_impresoras.SelectedIndex < 0 || _impresoras.SelectedIndex >= _disponibles.Count)
         {
             _estado.Text = "Elige una impresora.";
             return;
         }
+
+        var elegida = _disponibles[_impresoras.SelectedIndex];
 
         try
         {
@@ -696,21 +703,22 @@ public sealed class AccountPage : ContentPage
 
             foreach (var (nombre, contenido) in aEnviar)
             {
-                await _servicio.SendAsync(
+                await elegida.Servicio.SendAsync(
                     nombre,
                     contenido,
                     new SendToPrinterOptions
                     {
                         IsLabel = etiqueta,
                         PaperSize = etiqueta ? "4x6" : null,
-                        PrinterName = _impresoras.SelectedItem as string,
+                        PrinterName = elegida.Impresora.Name,
+                        PrinterId = elegida.Impresora.Id,
                     },
                     CancellationToken.None);
             }
 
             _estado.Text = aEnviar.Count > 1
-                ? $"Enviadas {aEnviar.Count} etiquetas 4×6. Se imprimirán en «{_impresoras.SelectedItem}»."
-                : $"Enviado. Se imprimirá en «{_impresoras.SelectedItem}» en cuanto el PC pueda.";
+                ? $"Enviadas {aEnviar.Count} etiquetas 4×6. Se imprimirán en «{elegida.Impresora.Name}»."
+                : $"Enviado. Se imprimirá en «{elegida.Impresora.Name}» en cuanto el PC pueda.";
             await RefrescarHistorialAsync();
         }
         catch (Exception exception)

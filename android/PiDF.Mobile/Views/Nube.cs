@@ -8,11 +8,14 @@ using PiDF.Pdfium;
 namespace PiDF.Mobile.Views;
 
 /// <summary>
-/// Lo que comparten la cuenta y la impresión: el cliente de la nube, la cuenta que
-/// tiene las impresoras y el envío de un PDF al PC.
+/// Lo que comparten la cuenta y la impresión: el cliente de la nube, las
+/// impresoras que puede usar la sesión y el envío de un PDF al PC.
 /// </summary>
 internal static class Nube
 {
+    /// <summary>Una impresora y la cuenta a la que pertenece.</summary>
+    public sealed record ImpresoraDisponible(CloudPrintService Servicio, CloudPrinter Impresora);
+
     /// <summary>Clave pública (anon): es segura en el cliente, los permisos los decide RLS.</summary>
     public const string ClavePublica = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imd5enp1Ym1sd2xnam12emRibXZpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYzMzIzNTQsImV4cCI6MjExMTkwODM1NH0.F7TkLHJIfIhjisWicL0N1c2rdo47KhgcbXb8uNDTxUI";
 
@@ -75,6 +78,50 @@ internal static class Nube
 
         elegida ??= cuentas.Count > 0 ? cuentas[0] : null;
         return new CloudPrintService(cliente, elegida?.Id ?? cuenta.Id);
+    }
+
+    /// <summary>
+    /// Todas las impresoras que puede usar la sesión: las de su propia cuenta y las
+    /// que le haya compartido otra. Si una cuenta falla, las demás siguen valiendo.
+    /// </summary>
+    public static async Task<IReadOnlyList<ImpresoraDisponible>> ImpresorasAsync(
+        SupabaseClient cliente,
+        CancellationToken cancellationToken)
+    {
+        var cuentas = await CloudAccounts.ListAsync(cliente, cancellationToken);
+
+        if (cuentas.Count == 0)
+        {
+            var propia = await CloudAccounts.EnsureAsync(cliente, cancellationToken);
+            cuentas = [new CloudAccountInfo(propia.Id, "Mi cuenta", propia.Role, true, 0)];
+        }
+
+        var disponibles = new List<ImpresoraDisponible>();
+
+        foreach (var cuenta in cuentas)
+        {
+            var servicio = new CloudPrintService(cliente, cuenta.Id);
+
+            IReadOnlyList<CloudPrinter> impresoras;
+            try
+            {
+                impresoras = await servicio.GetPrintersAsync(cancellationToken);
+            }
+            catch (Exception)
+            {
+                continue;
+            }
+
+            foreach (var impresora in impresoras)
+            {
+                if (!disponibles.Any(disponible => disponible.Impresora.Id == impresora.Id))
+                {
+                    disponibles.Add(new ImpresoraDisponible(servicio, impresora));
+                }
+            }
+        }
+
+        return disponibles;
     }
 
     /// <summary>Pide a la nube una dirección de Stripe (pago o gestión) y la abre.</summary>
