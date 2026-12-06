@@ -561,7 +561,9 @@
                       Visibility="{Binding IsCommentSection, Converter={StaticResource BoolToVisibility}}">
             <ToggleButton Style="{StaticResource RibbonToggle}"
                           IsChecked="{Binding IsAnnotationHighlight}"
-                          AutomationProperties.Name="Resaltar" ToolTip="Resaltar un texto">
+                          Tag="Highlight"
+                          ContextMenuOpening="OnToolMenuOpening"
+                          AutomationProperties.Name="Resaltar" ToolTip="Resaltar un texto (clic derecho: color y grosor)">
               <StackPanel>
                 <ui:SymbolIcon Symbol="Highlight24" FontSize="22" HorizontalAlignment="Center" />
                 <TextBlock Style="{StaticResource RibbonLabel}" Text="Resaltar" />
@@ -569,7 +571,9 @@
             </ToggleButton>
             <ToggleButton Style="{StaticResource RibbonToggle}"
                           IsChecked="{Binding IsAnnotationUnderline}"
-                          AutomationProperties.Name="Subrayar" ToolTip="Subrayar un texto">
+                          Tag="Underline"
+                          ContextMenuOpening="OnToolMenuOpening"
+                          AutomationProperties.Name="Subrayar" ToolTip="Subrayar un texto (clic derecho: color y grosor)">
               <StackPanel>
                 <ui:SymbolIcon Symbol="TextUnderline24" FontSize="22" HorizontalAlignment="Center" />
                 <TextBlock Style="{StaticResource RibbonLabel}" Text="Subrayar" />
@@ -577,7 +581,9 @@
             </ToggleButton>
             <ToggleButton Style="{StaticResource RibbonToggle}"
                           IsChecked="{Binding IsAnnotationStrike}"
-                          AutomationProperties.Name="Tachar" ToolTip="Tachar un texto">
+                          Tag="StrikeOut"
+                          ContextMenuOpening="OnToolMenuOpening"
+                          AutomationProperties.Name="Tachar" ToolTip="Tachar un texto (clic derecho: color y grosor)">
               <StackPanel>
                 <ui:SymbolIcon Symbol="TextStrikethrough24" FontSize="22" HorizontalAlignment="Center" />
                 <TextBlock Style="{StaticResource RibbonLabel}" Text="Tachar" />
@@ -586,7 +592,9 @@
             <Border Style="{StaticResource RibbonSeparator}" />
             <ToggleButton Style="{StaticResource RibbonToggle}"
                           IsChecked="{Binding IsAnnotationBox}"
-                          AutomationProperties.Name="Recuadro" ToolTip="Dibujar un recuadro">
+                          Tag="Square"
+                          ContextMenuOpening="OnToolMenuOpening"
+                          AutomationProperties.Name="Recuadro" ToolTip="Dibujar un recuadro (clic derecho: color y grosor)">
               <StackPanel>
                 <ui:SymbolIcon Symbol="Square24" FontSize="22" HorizontalAlignment="Center" />
                 <TextBlock Style="{StaticResource RibbonLabel}" Text="Recuadro" />
@@ -610,7 +618,9 @@
             </ToggleButton>
             <ToggleButton Style="{StaticResource RibbonToggle}"
                           IsChecked="{Binding IsAnnotationInk}"
-                          AutomationProperties.Name="Lápiz" ToolTip="Dibujar a mano alzada">
+                          Tag="Ink"
+                          ContextMenuOpening="OnToolMenuOpening"
+                          AutomationProperties.Name="Lápiz" ToolTip="Dibujar a mano alzada (clic derecho: color y grosor)">
               <StackPanel>
                 <ui:SymbolIcon Symbol="Pen24" FontSize="22" HorizontalAlignment="Center" />
                 <TextBlock Style="{StaticResource RibbonLabel}" Text="Lápiz" />
@@ -991,6 +1001,9 @@
                                            ContextRequested="OnPageContextRequested"
                                            HandStatusChanged="OnPageHandStatus"
                                            InkRequested="OnPageInkRequested"
+                                           NoteOpenRequested="OnNoteOpenRequested"
+                                           NotePlaceRequested="OnNotePlaceRequested"
+                                           Notes="{Binding DataContext.Notes, RelativeSource={RelativeSource AncestorType={x:Type Window}}}"
                                            ImageMoveRequested="OnPageImageMoveRequested"
                                            ObjectMoveRequested="OnPageObjectMoveRequested"
                                            ObjectResizeRequested="OnPageObjectResizeRequested"
@@ -1010,6 +1023,45 @@
             </ItemsControl.ItemTemplate>
           </ItemsControl>
         </ScrollViewer>
+
+        <!-- Ventanita de una nota: se abre sobre el sobre y se cierra al pulsar fuera -->
+        <Popup x:Name="NotePopup"
+               AllowsTransparency="True"
+               Placement="Relative"
+               PopupAnimation="Fade"
+               StaysOpen="False">
+          <Border Width="300"
+                  Margin="0,0,8,8"
+                  Padding="12"
+                  Background="#FFFFE06B"
+                  BorderBrush="#FFB8860B"
+                  BorderThickness="1"
+                  CornerRadius="8">
+            <StackPanel>
+              <DockPanel Margin="0,0,0,8">
+                <TextBlock FontWeight="SemiBold" Text="Nota" VerticalAlignment="Center" />
+                <Button DockPanel.Dock="Right"
+                        HorizontalAlignment="Right"
+                        Padding="8,0"
+                        Click="OnNoteClose"
+                        Content="✕"
+                        ToolTip="Cerrar la nota" />
+              </DockPanel>
+
+              <TextBox x:Name="NoteTextBox"
+                       Height="120"
+                       AcceptsReturn="True"
+                       Background="White"
+                       TextWrapping="Wrap"
+                       VerticalScrollBarVisibility="Auto" />
+
+              <StackPanel Margin="0,10,0,0" HorizontalAlignment="Right" Orientation="Horizontal">
+                <Button Margin="0,0,8,0" Click="OnNoteDelete" Content="Quitar" />
+                <Button Click="OnNoteSave" Content="Guardar" IsDefault="True" />
+              </StackPanel>
+            </StackPanel>
+          </Border>
+        </Popup>
 
         <!-- Estado vacío -->
         <StackPanel HorizontalAlignment="Center"

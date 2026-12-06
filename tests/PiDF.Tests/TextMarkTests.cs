@@ -118,6 +118,31 @@ public sealed class TextMarkTests
         Assert.Equal(primera[0].Bottom, segunda[0].Bottom, 1);
     }
 
+    [Fact]
+    public void LaNotaSePuedeCambiarDespuesDeCreada()
+    {
+        byte[] conNota;
+
+        using (var documento = PdfiumDocument.Load(MinimalPdfFactory.BlankPage(Ancho, Alto)))
+        {
+            using var pagina = documento.LoadPage(0);
+            Assert.True(pagina.AddAnnotation(new PdfAnnotSpec("Text", 100, 600, 126, 626, 255, 212, 0, Contents: "primera")));
+            conNota = documento.SaveBytes();
+        }
+
+        using (var documento = PdfiumDocument.Load(conNota))
+        {
+            using var pagina = documento.LoadPage(0);
+            Assert.True(pagina.UpdateAnnotationText(0, "segunda"));
+            conNota = documento.SaveBytes();
+        }
+
+        using var final = PdfiumDocument.Load(conNota);
+        using var hoja = final.LoadPage(0);
+        var nota = Assert.Single(hoja.ReadAnnotations());
+        Assert.Equal("segunda", nota.Contents);
+    }
+
     private static int PixelesPintados(byte[] pdf)
         => ContarTinta(pdf);
 

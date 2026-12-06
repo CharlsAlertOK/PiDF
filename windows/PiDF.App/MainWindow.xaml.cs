@@ -274,12 +274,13 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
             return;
         }
 
-        // La vista mide desde arriba y el PDF desde abajo: se invierte la Y.
+        // La vista mide desde arriba y en DIP; el PDF, en puntos y desde abajo.
+        var zoom = ViewModel.Zoom <= 0 ? 1 : ViewModel.Zoom;
         var puntos = e.Points
-            .Select(p => new PiDF.Annotations.AnnotationPoint(p.X, alto - p.Y))
+            .Select(p => new PiDF.Annotations.AnnotationPoint(p.X / zoom, alto - (p.Y / zoom)))
             .ToList();
 
-        ViewModel.ClearAnnotationTool();
+        // La herramienta se queda activa: se pueden dibujar varios trazos seguidos.
         await ViewModel.AddStrokeAnnotationAsync(e.PageIndex, tipo.Value, puntos);
     }
 
@@ -488,6 +489,76 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         }
     }
 
+    /// <summary>Clic derecho sobre una herramienta: las opciones que le corresponden.</summary>
+    private void OnToolMenuOpening(object sender, ContextMenuEventArgs e)
+    {
+        if (sender is not FrameworkElement { Tag: string nombre }
+            || !Enum.TryParse<PiDF.Annotations.AnnotationKind>(nombre, out var kind))
+        {
+            return;
+        }
+
+        // Se activa esa herramienta para que las opciones sean las suyas.
+        switch (kind)
+        {
+            case PiDF.Annotations.AnnotationKind.Highlight:
+                ViewModel.IsAnnotationHighlight = true;
+                break;
+            case PiDF.Annotations.AnnotationKind.Underline:
+                ViewModel.IsAnnotationUnderline = true;
+                break;
+            case PiDF.Annotations.AnnotationKind.StrikeOut:
+                ViewModel.IsAnnotationStrike = true;
+                break;
+            case PiDF.Annotations.AnnotationKind.Square:
+                ViewModel.IsAnnotationBox = true;
+                break;
+            case PiDF.Annotations.AnnotationKind.Ink:
+                ViewModel.IsAnnotationInk = true;
+                break;
+            default:
+                return;
+        }
+
+        var menu = new ContextMenu
+        {
+            PlacementTarget = (UIElement)sender,
+            Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom,
+        };
+
+        var color = new MenuItem
+        {
+            Header = "Color…",
+            Icon = Icono(Ui.SymbolRegular.Color24),
+            Command = ViewModel.ElegirColorDeHerramientaCommand,
+        };
+
+        menu.Items.Add(color);
+
+        var grosor = new MenuItem
+        {
+            Header = "Grosor",
+            Icon = Icono(Ui.SymbolRegular.LineHorizontal124),
+        };
+
+        foreach (var ancho in new[] { 0.5, 1.0, 2.0, 3.0, 5.0, 8.0 })
+        {
+            var opcion = new MenuItem
+            {
+                Header = $"{ancho} pt",
+                IsCheckable = true,
+                IsChecked = Math.Abs(ViewModel.GrosorDeHerramienta - ancho) < 0.01,
+            };
+
+            opcion.Click += (_, _) => ViewModel.CambiarGrosorDeHerramienta(ancho);
+            grosor.Items.Add(opcion);
+        }
+
+        menu.Items.Add(grosor);
+        menu.IsOpen = true;
+        e.Handled = true;
+    }
+
     /// <summary>Qué se puede hacer con lo que el usuario acaba de seleccionar.</summary>
     private void MostrarMenuDeSeleccion(UIElement? origen)
     {
@@ -558,6 +629,89 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
             _ = ViewModel.StampSignatureAtAsync(e.PageIndex, e.X, e.Y);
         }
     }
+
+    // --- Notas: la ventanita amarilla ------------------------------------------
+
+    private int _notaPagina = -1;
+    private int _notaIndice = -1;
+
+    private void OnNoteOpenRequested(object? sender, PageNoteEventArgs e)
+        => AbrirNota(sender as UIElement, e.PageIndex, e.AnnotationIndex, e.Text, e.Left, e.Top);
+
+    private async void OnNotePlaceRequested(object? sender, PageContextEventArgs e)
+    {
+        var origen = sender as UIElement;
+        await ViewModel.AddNoteAtAsync(e.PageIndex, e.X, e.Y);
+
+        var nota = ViewModel.Notes.LastOrDefault(n => n.PageIndex == e.PageIndex);
+
+        if (nota is null)
+        {
+            return;
+        }
+
+        AbrirNota(
+            origen,
+            nota.PageIndex,
+            nota.AnnotationIndex,
+            string.Empty,
+            e.Position.X,
+            e.Position.Y);
+    }
+
+    private void AbrirNota(
+        UIElement? origen,
+        int pageIndex,
+        int annotationIndex,
+        string texto,
+        double left,
+        double top)
+    {
+        _notaPagina = pageIndex;
+        _notaIndice = annotationIndex;
+
+        NoteTextBox.Text = texto;
+        NotePopup.PlacementTarget = origen;
+        NotePopup.HorizontalOffset = left;
+        NotePopup.VerticalOffset = top;
+        NotePopup.IsOpen = true;
+
+        NoteTextBox.Focus();
+        NoteTextBox.CaretIndex = NoteTextBox.Text.Length;
+    }
+
+    private async void OnNoteSave(object sender, RoutedEventArgs e)
+    {
+        if (_notaIndice < 0)
+        {
+            return;
+        }
+
+        var texto = NoteTextBox.Text;
+        var pagina = _notaPagina;
+        var indice = _notaIndice;
+        _notaIndice = -1;
+        NotePopup.IsOpen = false;
+
+        await ViewModel.UpdateNoteAsync(pagina, indice, texto);
+    }
+
+    private async void OnNoteDelete(object sender, RoutedEventArgs e)
+    {
+        if (_notaIndice < 0)
+        {
+            return;
+        }
+
+        var pagina = _notaPagina;
+        var indice = _notaIndice;
+        _notaIndice = -1;
+        NotePopup.IsOpen = false;
+
+        await ViewModel.RemoveNoteAsync(pagina, indice);
+    }
+
+    private void OnNoteClose(object sender, RoutedEventArgs e) => NotePopup.IsOpen = false;
 
     private void OnPageHandStatus(object? sender, string mensaje) => ViewModel.StatusText = mensaje;
 

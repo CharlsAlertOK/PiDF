@@ -679,9 +679,37 @@ public sealed unsafe class PdfiumPage : IDisposable
         }
     }
 
-    /// <summary>Quita la anotación indicada de la página.</summary>
-    public bool RemoveAnnotation(int index)
+    /// <summary>Cambia el texto (contenido) de una anotación concreta.</summary>
+    public bool UpdateAnnotationText(int index, string text)
     {
+        ObjectDisposedException.ThrowIf(_disposed != 0, this);
+
+        if (index < 0 || index >= AnnotationCount)
+        {
+            return false;
+        }
+
+        var annot = PdfiumNative.FPDFPage_GetAnnot(_page, index);
+        if (annot == 0)
+        {
+            return false;
+        }
+
+        try
+        {
+            fixed (char* contenido = text ?? string.Empty)
+            {
+                return PdfiumNative.FPDFAnnot_SetStringValue(annot, "Contents", (nint)contenido);
+            }
+        }
+        finally
+        {
+            PdfiumNative.FPDFPage_CloseAnnot(annot);
+        }
+    }
+
+    /// <summary>Quita la anotación indicada de la página.</summary>
+    public bool RemoveAnnotation(int index)    {
         ObjectDisposedException.ThrowIf(_disposed != 0, this);
 
         if (index < 0 || index >= AnnotationCount)

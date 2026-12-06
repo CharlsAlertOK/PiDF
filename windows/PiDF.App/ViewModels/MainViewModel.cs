@@ -454,7 +454,126 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             ScrollToPageRequested?.Invoke(0);
             FitWidthRequested?.Invoke();
         }
+
+        RefreshNotes();
     }
+
+    /// <summary>Notas del documento, para dibujarlas como sobres en las páginas.</summary>
+    public IReadOnlyList<PdfNoteMarker> Notes
+    {
+        get => _notes;
+        private set
+        {
+            _notes = value;
+            OnPropertyChanged();
+        }
+    }
+
+    private IReadOnlyList<PdfNoteMarker> _notes = [];
+
+    /// <summary>Vuelve a leer las notas del documento (tras abrir o después de cada cambio).</summary>
+    public void RefreshNotes()
+    {
+        if (_content is null)
+        {
+            Notes = [];
+            return;
+        }
+
+        try
+        {
+            var lista = new List<PdfNoteMarker>();
+
+            using var documento = PdfiumDocument.Load(_content, _password);
+
+            for (var pagina = 0; pagina < documento.PageCount; pagina++)
+            {
+                using var hoja = documento.LoadPage(pagina);
+                var alto = hoja.Height;
+                var anotaciones = hoja.ReadAnnotations();
+                var total = Math.Min(anotaciones.Count, hoja.AnnotationCount);
+
+                for (var index = 0; index < total; index++)
+                {
+                    var anotacion = anotaciones[index];
+
+                    if (!string.Equals(anotacion.Subtype, "Text", StringComparison.OrdinalIgnoreCase))
+                    {
+                        continue;
+                    }
+
+                    lista.Add(new PdfNoteMarker(
+                        pagina,
+                        index,
+                        anotacion.Left,
+                        alto - anotacion.Top,
+                        anotacion.Right,
+                        alto - anotacion.Bottom,
+                        anotacion.Contents ?? string.Empty));
+                }
+            }
+
+            Notes = lista;
+        }
+        catch (Exception exception) when (exception is PdfiumException or InvalidOperationException)
+        {
+            Notes = [];
+            StatusText = $"No se pudieron leer las notas: {exception.Message}";
+        }
+    }
+
+    /// <summary>Crea una nota en el punto donde se hizo clic y la deja lista para escribir.</summary>
+    public async Task AddNoteAtAsync(int pageIndex, double x, double y)
+    {
+        var alto = GetPageHeightPoints(pageIndex);
+        if (alto <= 0)
+        {
+            return;
+        }
+
+        const double lado = 26;
+        var rect = new AnnotationRect(x, alto - y - lado, x + lado, alto - y);
+
+        await AddAnnotationAsync(pageIndex, AnnotationKind.Note, rect, string.Empty).ConfigureAwait(true);
+    }
+
+    /// <summary>Guarda el texto escrito dentro de una nota.</summary>
+    public Task UpdateNoteAsync(int pageIndex, int annotationIndex, string text)
+        => ApplyEditAsync(
+            content =>
+            {
+                using var documento = PdfiumDocument.Load(content, _password);
+                if (pageIndex < 0 || pageIndex >= documento.PageCount)
+                {
+                    return content;
+                }
+
+                using var pagina = documento.LoadPage(pageIndex);
+                return pagina.UpdateAnnotationText(annotationIndex, text)
+                    ? documento.SaveBytes()
+                    : content;
+            },
+            "Nota guardada.",
+            keepPage: pageIndex + 1);
+
+    /// <summary>Quita una nota entera.</summary>
+    public Task RemoveNoteAsync(int pageIndex, int annotationIndex)
+        => ApplyEditAsync(
+            content =>
+            {
+                using var documento = PdfiumDocument.Load(content, _password);
+                if (pageIndex < 0 || pageIndex >= documento.PageCount)
+                {
+                    return content;
+                }
+
+                using var pagina = documento.LoadPage(pageIndex);
+                return pagina.RemoveAnnotation(annotationIndex)
+                    ? documento.SaveBytes()
+                    : content;
+            },
+            "Nota quitada.",
+            keepPage: pageIndex + 1);
 
     private void UpdateTitle()
     {

@@ -116,6 +116,10 @@ public sealed class PdfPagePresenter : FrameworkElement
     private int _esquinaActiva = -1;
     private Rect _rectAlEmpezarTamano;
     private Point _puntoAlEmpezarTamano;
+
+    /// <summary>Sobres de las notas de esta página: índice de la anotación y su hueco.</summary>
+    private readonly List<(int Indice, Rect Area, string Texto)> _sobresVisibles = [];
+    private Point? _raton;
     private PdfTextLayout? _layout;
     private Task<PdfTextLayout>? _layoutTask;
     private int _layoutPageIndex = -1;
@@ -217,6 +221,25 @@ public sealed class PdfPagePresenter : FrameworkElement
 
     /// <summary>El usuario ha hecho un clic suelto sobre la página (sin arrastrar).</summary>
     public event EventHandler<PageContextEventArgs>? PageClicked;
+
+    /// <summary>El usuario ha pulsado encima de una nota y quiere leerla.</summary>
+    public event EventHandler<PageNoteEventArgs>? NoteOpenRequested;
+
+    /// <summary>El usuario quiere poner una nota nueva en ese punto.</summary>
+    public event EventHandler<PageContextEventArgs>? NotePlaceRequested;
+
+    /// <summary>Notas del documento, para dibujarlas como sobres.</summary>
+    public IReadOnlyList<PdfNoteMarker>? Notes
+    {
+        get => (IReadOnlyList<PdfNoteMarker>?)GetValue(NotesProperty);
+        set => SetValue(NotesProperty, value);
+    }
+
+    public static readonly DependencyProperty NotesProperty = DependencyProperty.Register(
+        nameof(Notes),
+        typeof(IReadOnlyList<PdfNoteMarker>),
+        typeof(PdfPagePresenter),
+        new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender));
 
     /// <summary>El usuario ha pulsado con el botón derecho sobre la página.</summary>
     public event EventHandler<PageContextEventArgs>? ContextRequested;
@@ -467,6 +490,104 @@ public sealed class PdfPagePresenter : FrameworkElement
             figura.Freeze();
             drawingContext.DrawGeometry(null, InkPen, figura);
         }
+
+        DibujarSobres(drawingContext, zoom);
+    }
+
+    /// <summary>
+    /// Pinta las notas como sobres amarillos. Con la herramienta de notas activa se enseña
+    /// además un sobre fantasma donde está el puntero, para saber dónde va a quedar.
+    /// </summary>
+    private void DibujarSobres(DrawingContext drawingContext, double zoom)
+    {
+        _sobresVisibles.Clear();
+
+        var notas = Notes;
+
+        if (notas is not null)
+        {
+            foreach (var nota in notas)
+            {
+                if (nota.PageIndex != PageIndex)
+                {
+                    continue;
+                }
+
+                var area = new Rect(
+                    nota.Left * zoom,
+                    nota.Top * zoom,
+                    Math.Max(18, (nota.Right - nota.Left) * zoom),
+                    Math.Max(18, (nota.Bottom - nota.Top) * zoom));
+
+                DibujarSobre(drawingContext, area, 1);
+                _sobresVisibles.Add((nota.AnnotationIndex, area, nota.Text));
+            }
+        }
+
+        if (AnnotationTool == "Note" && _raton is { } raton)
+        {
+            var fantasma = new Rect(raton.X, raton.Y, 26 * zoom, 26 * zoom);
+            DibujarSobre(drawingContext, fantasma, 0.55);
+        }
+    }
+
+    private static void DibujarSobre(DrawingContext drawingContext, Rect area, double opacidad)
+    {
+        drawingContext.PushOpacity(opacidad);
+
+        var cuerpo = new SolidColorBrush(Color.FromRgb(0xFF, 0xE0, 0x6B));
+        cuerpo.Freeze();
+
+        var borde = new SolidColorBrush(Color.FromRgb(0xB8, 0x86, 0x0B));
+        borde.Freeze();
+
+        var lapiz = new Pen(borde, Math.Max(1, area.Width / 22));
+
+        drawingContext.DrawRoundedRectangle(cuerpo, lapiz, area, 3, 3);
+
+        var solapa = new StreamGeometry();
+        using (var figura = solapa.Open())
+        {
+            figura.BeginFigure(new Point(area.Left + (area.Width * 0.12), area.Top + (area.Height * 0.12)), isFilled: false, isClosed: false);
+            figura.LineTo(
+                new Point(area.Left + (area.Width / 2), area.Top + (area.Height * 0.62)),
+                isStroked: true,
+                isSmoothJoin: false);
+            figura.LineTo(
+                new Point(area.Right - (area.Width * 0.12), area.Top + (area.Height * 0.12)),
+                isStroked: true,
+                isSmoothJoin: false);
+        }
+
+        solapa.Freeze();
+        drawingContext.DrawGeometry(null, lapiz, solapa);
+        drawingContext.Pop();
+    }
+
+    /// <summary>Con la herramienta de notas: sobre pulsado o nota nueva en ese punto.</summary>
+    private void PulsarNota(System.Windows.Input.MouseButtonEventArgs e)
+    {
+        var punto = e.GetPosition(this);
+        var zoom = Zoom <= 0 ? 1 : Zoom;
+
+        foreach (var sobre in _sobresVisibles)
+        {
+            if (sobre.Area.Contains(punto))
+            {
+                NoteOpenRequested?.Invoke(
+                    this,
+                    new PageNoteEventArgs(PageIndex, sobre.Indice, sobre.Texto, sobre.Area.X, sobre.Area.Y));
+
+                e.Handled = true;
+                return;
+            }
+        }
+
+        NotePlaceRequested?.Invoke(
+            this,
+            new PageContextEventArgs(PageIndex, punto.X / zoom, punto.Y / zoom, punto));
+
+        e.Handled = true;
     }
 
     private static Rect ToDip(PdfTextBox box, double zoom)
@@ -609,6 +730,13 @@ public sealed class PdfPagePresenter : FrameworkElement
             return;
         }
 
+        // Con la herramienta de notas: sobre encima de una nota se abre; en otro sitio se pone.
+        if (AnnotationTool == "Note")
+        {
+            PulsarNota(e);
+            return;
+        }
+
         // Resaltar, subrayar y tachar trabajan sobre el texto: se selecciona texto y se marca.
         if (EsHerramientaDeTexto)
         {
@@ -713,8 +841,7 @@ public sealed class PdfPagePresenter : FrameworkElement
     }
 
     /// <summary>Las cuatro esquinas de un rectángulo, en orden: arriba-izquierda y siguientes.</summary>
-    private static IEnumerable<Point> EsquinasDe(Rect rect)
-    {
+    private static IEnumerable<Point> EsquinasDe(Rect rect)    {
         yield return new Point(rect.Left, rect.Top);
         yield return new Point(rect.Right, rect.Top);
         yield return new Point(rect.Left, rect.Bottom);
@@ -722,8 +849,8 @@ public sealed class PdfPagePresenter : FrameworkElement
     }
 
     /// <summary>
-    /// El puntero cambia según lo que se vaya a hacer: lápiz para dibujar, cruz para marcar
-    /// zonas y mano para arrastrar. Sin esto, dibujar salía con la flecha normal.
+    /// El puntero cambia según lo que se vaya a hacer: marcador o lápiz con la punta del color
+    /// que se está usando, cruz para marcar zonas y mano para arrastrar.
     /// </summary>
     private void ActualizarCursor()
     {
@@ -733,9 +860,23 @@ public sealed class PdfPagePresenter : FrameworkElement
             return;
         }
 
+        var modelo = Modelo;
+
+        if (AnnotationTool == "Highlight")
+        {
+            Cursor = PiDF.App.Shell.ToolCursor.Marcador(modelo?.HighlightColor);
+            return;
+        }
+
+        if (AnnotationTool == "Note")
+        {
+            Cursor = PiDF.App.Shell.ToolCursor.Sobre();
+            return;
+        }
+
         if (IsInkTool)
         {
-            Cursor = System.Windows.Input.Cursors.Pen;
+            Cursor = PiDF.App.Shell.ToolCursor.Lapiz(modelo?.InkColor);
             return;
         }
 
@@ -743,6 +884,10 @@ public sealed class PdfPagePresenter : FrameworkElement
             ? System.Windows.Input.Cursors.Cross
             : System.Windows.Input.Cursors.Arrow;
     }
+
+    /// <summary>El modelo de la ventana, si está disponible.</summary>
+    private PiDF.App.ViewModels.MainViewModel? Modelo
+        => Window.GetWindow(this)?.DataContext as PiDF.App.ViewModels.MainViewModel;
 
     /// <summary>
     /// Si el clic cae en una esquina del objeto seleccionado, empieza a cambiarle el tamaño.
@@ -784,8 +929,7 @@ public sealed class PdfPagePresenter : FrameworkElement
     }
 
     /// <summary>Mensaje con el estado del modo mano, para la traza.</summary>
-    private string EstadoMano
-    {
+    private string EstadoMano    {
         get
         {
             var modelo = Window.GetWindow(this)?.DataContext as PiDF.App.ViewModels.MainViewModel;
@@ -922,9 +1066,16 @@ public sealed class PdfPagePresenter : FrameworkElement
 
     private void OnMouseMove(object sender, System.Windows.Input.MouseEventArgs e)
     {
+        _raton = e.GetPosition(this);
+
         if (!_handDragging && _esquinaActiva < 0 && !_dragging && !_selecting)
         {
             ActualizarCursor();
+        }
+
+        if (AnnotationTool == "Note")
+        {
+            InvalidateVisual();
         }
 
         if (_esquinaActiva >= 0 && !_rectAlEmpezarTamano.IsEmpty)

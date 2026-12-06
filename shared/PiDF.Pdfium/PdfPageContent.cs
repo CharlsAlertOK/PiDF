@@ -355,7 +355,7 @@ public static unsafe class PdfPageContent
     }
 
     /// <summary>
-    /// Borra las marcas de este mismo color que cubren casi la misma zona (tanto rellenos como
+    /// Borra las marcas de este mismo color que se solapan con la zona (tanto rellenos como
     /// líneas). Sirve para que marcar dos veces lo mismo no apile capas que tapen el texto.
     /// </summary>
     /// <returns>Cuántas capas se quitaron.</returns>
@@ -368,11 +368,15 @@ public static unsafe class PdfPageContent
         byte red,
         byte green,
         byte blue,
-        double tolerance = 2)
+        double minimo = 0.6)
     {
         ArgumentNullException.ThrowIfNull(page);
 
         var quitados = 0;
+        var zonaIzquierda = Math.Min(left, right);
+        var zonaDerecha = Math.Max(left, right);
+        var zonaAbajo = Math.Min(bottom, top);
+        var zonaArriba = Math.Max(bottom, top);
 
         for (var index = CountObjects(page) - 1; index >= 0; index--)
         {
@@ -392,10 +396,18 @@ public static unsafe class PdfPageContent
                 continue;
             }
 
-            if (Math.Abs(box.Left - Math.Min(left, right)) > tolerance
-                || Math.Abs(box.Right - Math.Max(left, right)) > tolerance
-                || Math.Abs(box.Bottom - Math.Min(bottom, top)) > tolerance
-                || Math.Abs(box.Top - Math.Max(bottom, top)) > tolerance)
+            // Basta con que se solapen lo suficiente: si se resalta una palabra y después la
+            // frase que la contiene, la capa vieja se va en vez de quedarse debajo.
+            if (!SeSolapan(
+                    box.Left,
+                    box.Bottom,
+                    box.Right,
+                    box.Top,
+                    zonaIzquierda,
+                    zonaAbajo,
+                    zonaDerecha,
+                    zonaArriba,
+                    minimo))
             {
                 continue;
             }
@@ -413,6 +425,39 @@ public static unsafe class PdfPageContent
         }
 
         return quitados;
+    }
+
+    /// <summary>
+    /// Si dos cajas se pisan lo bastante: el área común tiene que ser al menos
+    /// <paramref name="minimo"/> de la caja más pequeña de las dos.
+    /// </summary>
+    private static bool SeSolapan(
+        double aLeft,
+        double aBottom,
+        double aRight,
+        double aTop,
+        double bLeft,
+        double bBottom,
+        double bRight,
+        double bTop,
+        double minimo)
+    {
+        var izquierda = Math.Max(aLeft, bLeft);
+        var derecha = Math.Min(aRight, bRight);
+        var abajo = Math.Max(aBottom, bBottom);
+        var arriba = Math.Min(aTop, bTop);
+
+        if (derecha <= izquierda || arriba <= abajo)
+        {
+            return false;
+        }
+
+        var comun = (derecha - izquierda) * (arriba - abajo);
+        var areaA = (aRight - aLeft) * (aTop - aBottom);
+        var areaB = (bRight - bLeft) * (bTop - bBottom);
+        var menor = Math.Min(areaA, areaB);
+
+        return menor > 0 && comun >= menor * minimo;
     }
 
     private static unsafe bool TieneEseColor(nint pageObject, byte red, byte green, byte blue)
