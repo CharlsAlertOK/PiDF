@@ -617,22 +617,16 @@
               </StackPanel>
             </ToggleButton>
             <StackPanel Margin="6,2" VerticalAlignment="Center"
-                        ToolTip="Color y grosor del recuadro, el subrayado y el tachado (el resaltado va siempre en amarillo)">
-              <ComboBox Width="104" Padding="6,2" FontSize="12"
-                        AutomationProperties.Name="Color de la marca"
-                        SelectedValue="{Binding MarkColor}" SelectedValuePath="Tag">
-                <ComboBoxItem Content="Rojo" Tag="#E53935" IsSelected="True" />
-                <ComboBoxItem Content="Azul" Tag="#1565C0" />
-                <ComboBoxItem Content="Verde" Tag="#2E7D32" />
-                <ComboBoxItem Content="Negro" Tag="#111111" />
-                <ComboBoxItem Content="Naranja" Tag="#EF6C00" />
-                <ComboBoxItem Content="Morado" Tag="#6A1B9A" />
-              </ComboBox>
-              <Slider Width="104" Margin="0,2,0,0" Minimum="0.5" Maximum="8"
+                        ToolTip="Color y grosor de la herramienta activa: el lápiz, el marcador, el recuadro, el subrayado o el tachado">
+              <Button Padding="10,4"
+                      Command="{Binding ElegirColorDeHerramientaCommand}"
+                      AutomationProperties.Name="Color de la herramienta"
+                      Content="Color…" />
+              <Slider Width="104" Margin="0,4,0,0" Minimum="0.5" Maximum="8"
                       TickFrequency="0.5" IsSnapToTickEnabled="True"
-                      AutomationProperties.Name="Grosor de la marca"
-                      Value="{Binding MarkStrokeWidth}"
-                      ToolTip="Grosor del trazo, en puntos" />
+                      AutomationProperties.Name="Grosor de la herramienta"
+                      Value="{Binding GrosorDeHerramienta, Mode=TwoWay}"
+                      ToolTip="Grosor del trazo, en puntos. En el marcador, cuánto engorda" />
             </StackPanel>
             <Border Style="{StaticResource RibbonSeparator}" />
             <Button Style="{StaticResource RibbonButton}"

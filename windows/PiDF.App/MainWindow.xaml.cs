@@ -77,12 +77,16 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         => new()
         {
             Text = char.ConvertFromUtf32((int)simbolo),
-            FontFamily = new System.Windows.Media.FontFamily("FluentSystemIcons-Regular"),
+            FontFamily = IconFont,
             FontSize = 16,
             VerticalAlignment = VerticalAlignment.Center,
             HorizontalAlignment = HorizontalAlignment.Center,
             Margin = new Thickness(0, 0, 8, 0),
         };
+
+    private static readonly System.Windows.Media.FontFamily IconFont = new(
+        new Uri("pack://application:,,,/Wpf.Ui;component/Resources/Fonts/"),
+        "./#FluentSystemIcons-Regular");
 
 
     // --- Bandeja del sistema --------------------------------------------------

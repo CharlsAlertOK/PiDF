@@ -1132,6 +1132,10 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     private double _inkWidth = 2;
 
+    /// <summary>Cuánto engorda el marcador respecto a la zona marcada (1 = igual).</summary>
+    [ObservableProperty]
+    private double _highlightWidth = 1.5;
+
     /// <summary>Herramienta activa para la vista, o vacío si no hay ninguna.</summary>
     public string AnnotationTool => CurrentAnnotationKind?.ToString() ?? string.Empty;
 
@@ -1212,9 +1216,11 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     {
         OnPropertyChanged(nameof(AnnotationTool));
         OnPropertyChanged(nameof(CurrentAnnotationKind));
+        OnPropertyChanged(nameof(GrosorDeHerramienta));
     }
 
     /// <summary>Abre el selector de color de la herramienta que esté activa.</summary>
+    [RelayCommand]
     public void ElegirColorDeHerramienta()
     {
         var (actual, nombre) = CurrentAnnotationKind switch
@@ -1250,24 +1256,41 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         StatusText = $"Color de {nombre}: {dialogo.Color}.";
     }
 
-    /// <summary>Grosor de la herramienta activa, en puntos.</summary>
+    /// <summary>Grosor de la herramienta activa, en puntos (en el marcador, cuánto engorda).</summary>
     public double GrosorDeHerramienta
-        => IsAnnotationInk ? InkWidth : MarkStrokeWidth;
+    {
+        get => IsAnnotationInk ? InkWidth : IsAnnotationHighlight ? HighlightWidth : MarkStrokeWidth;
+        set
+        {
+            var acotado = Math.Clamp(value, 0.5, 8);
+
+            if (IsAnnotationInk)
+            {
+                InkWidth = acotado;
+            }
+            else if (IsAnnotationHighlight)
+            {
+                HighlightWidth = acotado;
+            }
+            else
+            {
+                MarkStrokeWidth = acotado;
+            }
+        }
+    }
 
     /// <summary>Cambia el grosor de la herramienta activa.</summary>
     public void CambiarGrosorDeHerramienta(double grosor)
     {
-        if (IsAnnotationInk)
-        {
-            InkWidth = grosor;
-        }
-        else
-        {
-            MarkStrokeWidth = grosor;
-        }
-
+        GrosorDeHerramienta = grosor;
         StatusText = $"Grosor del trazo: {grosor} pt.";
     }
+
+    partial void OnInkWidthChanged(double value) => OnPropertyChanged(nameof(GrosorDeHerramienta));
+
+    partial void OnHighlightWidthChanged(double value) => OnPropertyChanged(nameof(GrosorDeHerramienta));
+
+    partial void OnMarkStrokeWidthChanged(double value) => OnPropertyChanged(nameof(GrosorDeHerramienta));
 
     /// <summary>Añade una anotación a la página indicada (0-based) y marca el documento.</summary>
     public Task AddAnnotationAsync(int pageIndex, AnnotationKind kind, AnnotationRect rect, string? contents)
@@ -1292,6 +1315,13 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
             var color = kind == AnnotationKind.Highlight ? HighlightColor : MarkColor;
             var (rojo, verde, azul) = ParseColor(color, kind);
+
+            // El marcador engorda hacia arriba, como cuando se pasa el rotulador por encima.
+            if (kind == AnnotationKind.Highlight && HighlightWidth > 1.01)
+            {
+                var extra = (rect.Top - rect.Bottom) * (HighlightWidth - 1);
+                rect = new AnnotationRect(rect.Left, rect.Bottom, rect.Right, rect.Top + extra);
+            }
 
             var area = new EditArea(
                 pageIndex,
