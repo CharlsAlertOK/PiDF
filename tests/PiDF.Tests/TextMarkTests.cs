@@ -143,6 +143,49 @@ public sealed class TextMarkTests
         Assert.Equal("segunda", nota.Contents);
     }
 
+    [Fact]
+    public void ResaltarUnaPalabraDentroDeUnaFraseResaltadaNoBorraLaFrase()
+    {
+        var pdf = MinimalPdfFactory.BlankPage(Ancho, Alto);
+
+        // Primero se resalta una frase entera.
+        var frase = PdfStamping.MarkMany(
+            pdf, 0, [(100, 100, 400, 116)], PdfStamping.PageMark.Highlight, 255, 212, 0);
+
+        var tintaFrase = PixelesPintados(frase);
+
+        // Después se resalta una palabra dentro de ella.
+        var conPalabra = PdfStamping.MarkMany(
+            frase, 0, [(150, 100, 250, 116)], PdfStamping.PageMark.Highlight, 255, 212, 0);
+
+        var tintaFinal = PixelesPintados(conPalabra);
+
+        // La frase sigue resaltada: la tinta no baja (solo puede subir un poco).
+        Assert.True(
+            tintaFinal >= tintaFrase * 0.98,
+            $"la frase tenía {tintaFrase} px y después de resaltar una palabra queda con {tintaFinal} px");
+
+        // Y no se apila: el doble de capa en la palabra se habría notado mucho.
+        Assert.True(
+            tintaFinal <= tintaFrase * 1.15,
+            $"se apilaron capas: de {tintaFrase} px a {tintaFinal} px");
+    }
+
+    [Fact]
+    public void ResaltarLoMismoDosVecesNoQuitaNiApila()
+    {
+        var pdf = MinimalPdfFactory.BlankPage(Ancho, Alto);
+        (double, double, double, double) zona = (100, 100, 300, 116);
+
+        var unaVez = PdfStamping.MarkMany(pdf, 0, [zona], PdfStamping.PageMark.Highlight, 255, 212, 0);
+        var dosVeces = PdfStamping.MarkMany(unaVez, 0, [zona], PdfStamping.PageMark.Highlight, 255, 212, 0);
+
+        var tintaUna = PixelesPintados(unaVez);
+        var tintaDos = PixelesPintados(dosVeces);
+
+        Assert.InRange(tintaDos, tintaUna * 0.95, tintaUna * 1.05);
+    }
+
     private static int PixelesPintados(byte[] pdf)
         => ContarTinta(pdf);
 

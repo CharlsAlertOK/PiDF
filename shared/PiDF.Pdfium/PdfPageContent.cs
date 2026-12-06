@@ -355,11 +355,11 @@ public static unsafe class PdfPageContent
     }
 
     /// <summary>
-    /// Borra las marcas de este mismo color que se solapan con la zona (tanto rellenos como
-    /// líneas). Sirve para que marcar dos veces lo mismo no apile capas que tapen el texto.
+    /// Busca las marcas de este color que se solapan con la zona. Se usa para recortar la capa
+    /// anterior en vez de borrarla entera: si se resalta una palabra dentro de una frase ya
+    /// resaltada, la frase tiene que seguir resaltada.
     /// </summary>
-    /// <returns>Cuántas capas se quitaron.</returns>
-    public static unsafe int RemoveMarksInArea(
+    public static unsafe IReadOnlyList<(int Index, double Left, double Bottom, double Right, double Top)> FindMarksInArea(
         PdfiumPage page,
         double left,
         double bottom,
@@ -368,17 +368,17 @@ public static unsafe class PdfPageContent
         byte red,
         byte green,
         byte blue,
-        double minimo = 0.6)
+        double minimo = 0.05)
     {
         ArgumentNullException.ThrowIfNull(page);
 
-        var quitados = 0;
+        var encontradas = new List<(int, double, double, double, double)>();
         var zonaIzquierda = Math.Min(left, right);
         var zonaDerecha = Math.Max(left, right);
         var zonaAbajo = Math.Min(bottom, top);
         var zonaArriba = Math.Max(bottom, top);
 
-        for (var index = CountObjects(page) - 1; index >= 0; index--)
+        for (var index = 0; index < CountObjects(page); index++)
         {
             var pageObject = PdfiumNative.FPDFPage_GetObject(page.Handle, index);
             if (pageObject == 0 || PdfiumNative.FPDFPageObj_GetType(pageObject) != TypePath)
@@ -396,8 +396,6 @@ public static unsafe class PdfPageContent
                 continue;
             }
 
-            // Basta con que se solapen lo suficiente: si se resalta una palabra y después la
-            // frase que la contiene, la capa vieja se va en vez de quedarse debajo.
             if (!SeSolapan(
                     box.Left,
                     box.Bottom,
@@ -412,20 +410,41 @@ public static unsafe class PdfPageContent
                 continue;
             }
 
-            if (PdfiumNative.FPDFPage_RemoveObject(page.Handle, pageObject))
+            encontradas.Add((index, box.Left, box.Bottom, box.Right, box.Top));
+        }
+
+        return encontradas;
+    }
+
+    /// <summary>
+    /// Borra las marcas de este mismo color que se solapan con la zona (tanto rellenos como
+    /// líneas). Sirve para que marcar dos veces lo mismo no apile capas que tapen el texto.
+    /// </summary>
+    /// <returns>Cuántas capas se quitaron.</returns>
+    public static int RemoveMarksInArea(
+        PdfiumPage page,
+        double left,
+        double bottom,
+        double right,
+        double top,
+        byte red,
+        byte green,
+        byte blue,
+        double minimo = 0.6)
+    {
+        var quitados = 0;
+
+        foreach (var marca in FindMarksInArea(page, left, bottom, right, top, red, green, blue, minimo))
+        {
+            if (RemoveObject(page, marca.Index))
             {
-                PdfiumNative.FPDFPageObj_Destroy(pageObject);
                 quitados++;
             }
         }
 
-        if (quitados > 0)
-        {
-            _ = PdfiumNative.FPDFPage_GenerateContent(page.Handle);
-        }
-
         return quitados;
     }
+
 
     /// <summary>
     /// Si dos cajas se pisan lo bastante: el área común tiene que ser al menos
@@ -452,9 +471,20 @@ public static unsafe class PdfPageContent
             return false;
         }
 
-        var comun = (derecha - izquierda) * (arriba - abajo);
         var areaA = (aRight - aLeft) * (aTop - aBottom);
         var areaB = (bRight - bLeft) * (bTop - bBottom);
+
+        // Una raya no tiene alto: se compara por su largo y por lo cerca que está de la otra.
+        if (areaA < 0.5 || areaB < 0.5)
+        {
+            var solapeX = derecha - izquierda;
+            var anchoMenor = Math.Min(aRight - aLeft, bRight - bLeft);
+            var distanciaY = Math.Abs(((aTop + aBottom) / 2) - ((bTop + bBottom) / 2));
+
+            return anchoMenor > 0 && solapeX >= anchoMenor * minimo && distanciaY <= 2;
+        }
+
+        var comun = (derecha - izquierda) * (arriba - abajo);
         var menor = Math.Min(areaA, areaB);
 
         return menor > 0 && comun >= menor * minimo;

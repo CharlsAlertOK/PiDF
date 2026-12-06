@@ -376,32 +376,15 @@ public static class PdfStamping
             var abajoPdf = alto - abajo;
             var arribaPdf = alto - arriba;
 
-            // Marcar dos veces lo mismo no debe apilar capas: se quita la marca anterior.
+            // Marcar dos veces lo mismo no debe apilar capas, pero tampoco borrar lo que ya
+            // estaba: a la marca anterior se le quita solo el trozo que se vuelve a pintar.
             if (mark != PageMark.Box)
             {
-                _ = PdfPageContent.RemoveMarksInArea(
-                    page, izquierda, abajoPdf, derecha, arribaPdf, red, green, blue);
+                RecortarMarcasAnteriores(
+                    page, izquierda, abajoPdf, derecha, arribaPdf, red, green, blue, mark, strokeWidth);
             }
 
-            var hecho = mark switch
-            {
-                PageMark.Highlight => PdfPageContent.HighlightArea(
-                    page, izquierda, abajoPdf, derecha, arribaPdf, red, green, blue),
-                PageMark.Box => PdfPageContent.StrokeRectangle(
-                    page, izquierda, abajoPdf, derecha, arribaPdf, red, green, blue, strokeWidth),
-                PageMark.Underline => PdfPageContent.StrokeLine(
-                    page, izquierda, abajoPdf, derecha, abajoPdf, red, green, blue, strokeWidth),
-                _ => PdfPageContent.StrokeLine(
-                    page,
-                    izquierda,
-                    (abajoPdf + arribaPdf) / 2,
-                    derecha,
-                    (abajoPdf + arribaPdf) / 2,
-                    red,
-                    green,
-                    blue,
-                    strokeWidth),
-            };
+            var hecho = PintarMarca(page, izquierda, abajoPdf, derecha, arribaPdf, mark, red, green, blue, strokeWidth);
 
             if (hecho)
             {
@@ -410,6 +393,150 @@ public static class PdfStamping
         }
 
         return pintadas == 0 ? source : document.SaveBytes();
+    }
+
+    /// <summary>
+    /// Pinta una marca en una caja de la página, en coordenadas PDF (cero abajo).
+    /// </summary>
+    private static bool PintarMarca(
+        PdfiumPage page,
+        double izquierda,
+        double abajo,
+        double derecha,
+        double arriba,
+        PageMark mark,
+        byte red,
+        byte green,
+        byte blue,
+        double strokeWidth)
+        => mark switch
+        {
+            PageMark.Highlight => PdfPageContent.HighlightArea(
+                page, izquierda, abajo, derecha, arriba, red, green, blue),
+            PageMark.Box => PdfPageContent.StrokeRectangle(
+                page, izquierda, abajo, derecha, arriba, red, green, blue, strokeWidth),
+            PageMark.Underline => PdfPageContent.StrokeLine(
+                page, izquierda, abajo, derecha, abajo, red, green, blue, strokeWidth),
+            _ => PdfPageContent.StrokeLine(
+                page,
+                izquierda,
+                (abajo + arriba) / 2,
+                derecha,
+                (abajo + arriba) / 2,
+                red,
+                green,
+                blue,
+                strokeWidth),
+        };
+
+    /// <summary>
+    /// Recorta las marcas anteriores del mismo color que se pisen con la zona nueva: se quita
+    /// la capa vieja y se vuelven a pintar solo los trozos que quedan fuera. Así, resaltar una
+    /// palabra dentro de una frase ya resaltada no borra la frase ni oscurece la palabra.
+    /// </summary>
+    private static void RecortarMarcasAnteriores(
+        PdfiumPage page,
+        double izquierda,
+        double abajo,
+        double derecha,
+        double arriba,
+        byte red,
+        byte green,
+        byte blue,
+        PageMark mark,
+        double strokeWidth)
+    {
+        var existentes = PdfPageContent.FindMarksInArea(
+            page, izquierda, abajo, derecha, arriba, red, green, blue);
+
+        // De atrás hacia delante: al borrar, los índices que quedan por tratar no cambian.
+        foreach (var marca in existentes.OrderByDescending(m => m.Index))
+        {
+            var esLinea = mark is PageMark.Underline or PageMark.StrikeOut;
+
+            var restos = RestosDeCaja(
+                marca.Left, marca.Bottom, marca.Right, marca.Top,
+                izquierda, abajo, derecha, arriba,
+                esLinea);
+
+            if (!PdfPageContent.RemoveObject(page, marca.Index))
+            {
+                continue;
+            }
+
+            foreach (var resto in restos)
+            {
+                _ = PintarMarca(page, resto.Left, resto.Bottom, resto.Right, resto.Top, mark, red, green, blue, strokeWidth);
+            }
+        }
+    }
+
+    /// <summary>Los trozos de una caja que quedan fuera de otra (arriba, abajo, izquierda y derecha).</summary>
+    private static List<(double Left, double Bottom, double Right, double Top)> RestosDeCaja(
+        double marcaIzquierda,
+        double marcaAbajo,
+        double marcaDerecha,
+        double marcaArriba,
+        double zonaIzquierda,
+        double zonaAbajo,
+        double zonaDerecha,
+        double zonaArriba,
+        bool esLinea)
+    {
+        const double minimo = 0.6;
+        var restos = new List<(double Left, double Bottom, double Right, double Top)>(4);
+
+        // Una raya se recorta solo por los lados: los trozos siguen siendo rayas.
+        if (esLinea)
+        {
+            if (zonaIzquierda - marcaIzquierda >= minimo)
+            {
+                restos.Add((
+                    marcaIzquierda,
+                    marcaAbajo,
+                    Math.Min(marcaDerecha, zonaIzquierda),
+                    marcaArriba));
+            }
+
+            if (marcaDerecha - zonaDerecha >= minimo)
+            {
+                restos.Add((
+                    Math.Max(marcaIzquierda, zonaDerecha),
+                    marcaAbajo,
+                    marcaDerecha,
+                    marcaArriba));
+            }
+
+            return restos;
+        }
+
+        var medioAbajo = Math.Max(marcaAbajo, zonaAbajo);
+        var medioArriba = Math.Min(marcaArriba, zonaArriba);
+
+        if (marcaArriba - Math.Max(marcaAbajo, zonaArriba) >= minimo)
+        {
+            restos.Add((marcaIzquierda, Math.Max(marcaAbajo, zonaArriba), marcaDerecha, marcaArriba));
+        }
+
+        if (Math.Min(marcaArriba, zonaAbajo) - marcaAbajo >= minimo)
+        {
+            restos.Add((marcaIzquierda, marcaAbajo, marcaDerecha, Math.Min(marcaArriba, zonaAbajo)));
+        }
+
+        if (medioArriba - medioAbajo >= minimo)
+        {
+            if (zonaIzquierda - marcaIzquierda >= minimo)
+            {
+                restos.Add((marcaIzquierda, medioAbajo, Math.Min(marcaDerecha, zonaIzquierda), medioArriba));
+            }
+
+            if (marcaDerecha - zonaDerecha >= minimo)
+            {
+                restos.Add((Math.Max(marcaIzquierda, zonaDerecha), medioAbajo, marcaDerecha, medioArriba));
+            }
+        }
+
+        return restos;
     }
 
     /// <summary>
