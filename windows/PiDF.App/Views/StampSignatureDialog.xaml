@@ -1,0 +1,54 @@
+﻿<Window x:Class="PiDF.App.Views.StampSignatureDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Width="460"
+        SizeToContent="Height"
+        ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource ApplicationBackgroundBrush}">
+  <StackPanel Margin="24">
+    <TextBlock Margin="0,0,0,6" Text="Nombre que aparecerá" />
+    <TextBox x:Name="NameBox" VerticalContentAlignment="Center" />
+
+    <CheckBox x:Name="PrefixBox"
+              Margin="0,14,0,0"
+              Content="Empezar con «Firmado por»"
+              IsChecked="True" />
+
+    <CheckBox x:Name="DateBox"
+              Margin="0,10,0,0"
+              Content="Añadir la fecha"
+              IsChecked="True" />
+
+    <TextBox x:Name="DateBoxText"
+             Margin="26,6,0,0"
+             VerticalContentAlignment="Center" />
+
+    <TextBlock Margin="0,16,0,6" Text="Raya de la firma" />
+    <ComboBox x:Name="LineBox" Width="220" HorizontalAlignment="Left">
+      <ComboBoxItem Content="Sin raya" Tag="None" IsSelected="True" />
+      <ComboBoxItem Content="Raya arriba" Tag="Above" />
+      <ComboBoxItem Content="Raya abajo" Tag="Below" />
+    </ComboBox>
+
+    <Border Margin="0,18,0,0"
+            Padding="14"
+            Background="{DynamicResource SolidBackgroundFillColorSecondaryBrush}"
+            BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+            BorderThickness="1"
+            CornerRadius="8">
+      <StackPanel>
+        <TextBlock FontSize="12" Opacity="0.7" Text="Así se va a ver" />
+        <TextBlock x:Name="PreviewText"
+                   Margin="0,6,0,0"
+                   FontSize="14"
+                   TextWrapping="Wrap" />
+      </StackPanel>
+    </Border>
+
+    <StackPanel Margin="0,20,0,0" HorizontalAlignment="Right" Orientation="Horizontal">
+      <Button MinWidth="96" Margin="0,0,8,0" Click="OnCancel" Content="Cancelar" />
+      <Button MinWidth="110" Click="OnAccept" Content="Insertar" IsDefault="True" />
+    </StackPanel>
+  </StackPanel>
+</Window>

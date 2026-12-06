@@ -66,6 +66,58 @@ public sealed class TextMarkTests
         Assert.Same(pdf, resultado);
     }
 
+    [Fact]
+    public void MarcarDosVecesLaMismaZonaNoApilaCapas()
+    {
+        var pdf = MinimalPdfFactory.BlankPage(Ancho, Alto);
+        (double, double, double, double) zona = (100, 100, 300, 116);
+
+        var unaVez = PdfStamping.MarkMany(pdf, 0, [zona], PdfStamping.PageMark.Highlight, 255, 212, 0);
+        var dosVeces = PdfStamping.MarkMany(unaVez, 0, [zona], PdfStamping.PageMark.Highlight, 255, 212, 0);
+
+        // La segunda pasada quita la anterior: no se acumulan capas que tapen el texto.
+        var tintaUna = PixelesPintados(unaVez);
+        var tintaDos = PixelesPintados(dosVeces);
+
+        Assert.InRange(tintaDos, tintaUna * 0.95, tintaUna * 1.05);
+    }
+
+    [Fact]
+    public void SubrayarLaMismaZonaDosVecesNoEngordaLaRaya()
+    {
+        var pdf = MinimalPdfFactory.BlankPage(Ancho, Alto);
+        (double, double, double, double) zona = (100, 100, 300, 116);
+
+        var unaVez = PdfStamping.MarkMany(pdf, 0, [zona], PdfStamping.PageMark.Underline, 229, 57, 53, 2);
+        var dosVeces = PdfStamping.MarkMany(unaVez, 0, [zona], PdfStamping.PageMark.Underline, 229, 57, 53, 2);
+
+        var tintaUna = PixelesPintados(unaVez);
+        var tintaDos = PixelesPintados(dosVeces);
+
+        Assert.InRange(tintaDos, tintaUna * 0.9, tintaUna * 1.1);
+    }
+
+    [Fact]
+    public void LasDosMitadesDeUnRenglonSeSubrayanALaMismaAltura()
+    {
+        using var documento = PdfiumDocument.Load(MinimalPdfFactory.TextDocument("Una linea de prueba para subrayar"));
+        using var pagina = documento.LoadPage(0);
+        using var texto = pagina.OpenText();
+        var layout = texto.CreateLayout();
+
+        Assert.True(layout.Text.Length > 10);
+
+        var mitad = layout.Text.Length / 2;
+        var primera = layout.RectanglesByLine(0, mitad);
+        var segunda = layout.RectanglesByLine(mitad, layout.Text.Length - mitad);
+
+        Assert.NotEmpty(primera);
+        Assert.NotEmpty(segunda);
+
+        // La raya se pinta en el borde inferior: los dos trozos deben coincidir.
+        Assert.Equal(primera[0].Bottom, segunda[0].Bottom, 1);
+    }
+
     private static int PixelesPintados(byte[] pdf)
         => ContarTinta(pdf);
 

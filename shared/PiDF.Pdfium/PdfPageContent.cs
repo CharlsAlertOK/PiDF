@@ -354,6 +354,86 @@ public static unsafe class PdfPageContent
         return SetTextOfObject(page, index, actual.Replace(buscado, reemplazo, StringComparison.Ordinal));
     }
 
+    /// <summary>
+    /// Borra las marcas de este mismo color que cubren casi la misma zona (tanto rellenos como
+    /// líneas). Sirve para que marcar dos veces lo mismo no apile capas que tapen el texto.
+    /// </summary>
+    /// <returns>Cuántas capas se quitaron.</returns>
+    public static unsafe int RemoveMarksInArea(
+        PdfiumPage page,
+        double left,
+        double bottom,
+        double right,
+        double top,
+        byte red,
+        byte green,
+        byte blue,
+        double tolerance = 2)
+    {
+        ArgumentNullException.ThrowIfNull(page);
+
+        var quitados = 0;
+
+        for (var index = CountObjects(page) - 1; index >= 0; index--)
+        {
+            var pageObject = PdfiumNative.FPDFPage_GetObject(page.Handle, index);
+            if (pageObject == 0 || PdfiumNative.FPDFPageObj_GetType(pageObject) != TypePath)
+            {
+                continue;
+            }
+
+            if (!TieneEseColor(pageObject, red, green, blue))
+            {
+                continue;
+            }
+
+            if (GetObjectBounds(page, index) is not { } box)
+            {
+                continue;
+            }
+
+            if (Math.Abs(box.Left - Math.Min(left, right)) > tolerance
+                || Math.Abs(box.Right - Math.Max(left, right)) > tolerance
+                || Math.Abs(box.Bottom - Math.Min(bottom, top)) > tolerance
+                || Math.Abs(box.Top - Math.Max(bottom, top)) > tolerance)
+            {
+                continue;
+            }
+
+            if (PdfiumNative.FPDFPage_RemoveObject(page.Handle, pageObject))
+            {
+                PdfiumNative.FPDFPageObj_Destroy(pageObject);
+                quitados++;
+            }
+        }
+
+        if (quitados > 0)
+        {
+            _ = PdfiumNative.FPDFPage_GenerateContent(page.Handle);
+        }
+
+        return quitados;
+    }
+
+    private static unsafe bool TieneEseColor(nint pageObject, byte red, byte green, byte blue)
+    {
+        uint r = 0, g = 0, b = 0, a = 0;
+
+        if (PdfiumNative.FPDFPageObj_GetFillColor(pageObject, &r, &g, &b, &a)
+            && a > 0
+            && Coincide(r, g, b, red, green, blue))
+        {
+            return true;
+        }
+
+        return PdfiumNative.FPDFPageObj_GetStrokeColor(pageObject, &r, &g, &b, &a)
+            && a > 0
+            && Coincide(r, g, b, red, green, blue);
+    }
+
+    private static bool Coincide(uint r, uint g, uint b, byte red, byte green, byte blue)
+        => Math.Abs((int)r - red) <= 3 && Math.Abs((int)g - green) <= 3 && Math.Abs((int)b - blue) <= 3;
+
     /// <summary>Quita un objeto de contenido concreto de la página.</summary>
     public static bool RemoveObject(PdfiumPage page, int index)
     {

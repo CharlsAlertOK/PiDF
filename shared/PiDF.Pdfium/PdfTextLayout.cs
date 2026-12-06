@@ -151,8 +151,7 @@ public sealed class PdfTextLayout
     /// Recuadros que cubren un rango de texto, unidos por líneas para que la
     /// selección se dibuje sin huecos entre letras.
     /// </summary>
-    public IReadOnlyList<PdfTextBox> Rectangles(int start, int length)
-    {
+    public IReadOnlyList<PdfTextBox> Rectangles(int start, int length)    {
         start = Math.Clamp(start, 0, Text.Length);
         var end = Math.Clamp(start + length, start, Text.Length);
 
@@ -201,6 +200,56 @@ public sealed class PdfTextLayout
 
         return result;
     }
+
+    /// <summary>
+    /// Como <see cref="Rectangles"/>, pero con todas las cajas de un mismo renglón a la misma
+    /// altura: así subrayar dos trozos de la misma línea no deja escalones.
+    /// </summary>
+    public IReadOnlyList<PdfTextBox> RectanglesByLine(int start, int length)
+    {
+        var seleccionadas = Rectangles(start, length);
+        if (seleccionadas.Count == 0)
+        {
+            return seleccionadas;
+        }
+
+        var resultado = new List<PdfTextBox>(seleccionadas.Count);
+
+        foreach (var caja in seleccionadas)
+        {
+            var banda = Math.Max(2, caja.Height * 0.5);
+            var arriba = caja.Top;
+            var bases = new List<double>();
+
+            foreach (var otra in _boxes)
+            {
+                if (otra.IsEmpty || Math.Abs(otra.CenterY - caja.CenterY) > banda)
+                {
+                    continue;
+                }
+
+                arriba = Math.Min(arriba, otra.Top);
+                bases.Add(otra.Bottom);
+            }
+
+            var abajo = bases.Count > 0 ? BaseMasRepetida(bases) : caja.Bottom;
+            resultado.Add(new PdfTextBox(caja.Left, arriba, caja.Right, Math.Max(abajo, arriba + 1)));
+        }
+
+        return resultado;
+    }
+
+    /// <summary>
+    /// Base del renglón: el borde inferior más repetido. Se usa el más repetido y no el más
+    /// bajo para que una letra con cola («g», «p») no arrastre la raya hacia abajo.
+    /// </summary>
+    private static double BaseMasRepetida(List<double> bases)
+        => bases
+            .GroupBy(valor => Math.Round(valor, 0))
+            .OrderByDescending(grupo => grupo.Count())
+            .ThenByDescending(grupo => grupo.Key)
+            .First()
+            .Average();
 
     /// <summary>Recuadro único que cubre un rango de texto.</summary>
     public PdfTextBox BoundsOf(int start, int length)

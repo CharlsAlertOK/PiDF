@@ -215,6 +215,9 @@ public sealed class PdfPagePresenter : FrameworkElement
     /// <summary>El usuario ha seleccionado texto con una herramienta de marca.</summary>
     public event EventHandler<PageTextMarkEventArgs>? TextMarkRequested;
 
+    /// <summary>El usuario ha hecho un clic suelto sobre la página (sin arrastrar).</summary>
+    public event EventHandler<PageContextEventArgs>? PageClicked;
+
     /// <summary>El usuario ha pulsado con el botón derecho sobre la página.</summary>
     public event EventHandler<PageContextEventArgs>? ContextRequested;
 
@@ -880,7 +883,7 @@ public sealed class PdfPagePresenter : FrameworkElement
             // Doble clic con una herramienta de marca: se marca la palabra entera.
             if (EsHerramientaDeTexto && word.Length > 0)
             {
-                var cajas = _layout.Rectangles(word.Start, word.Length);
+                var cajas = _layout.RectanglesByLine(word.Start, word.Length);
                 if (cajas.Count > 0)
                 {
                     TextMarkRequested?.Invoke(this, new PageTextMarkEventArgs(PageIndex, cajas));
@@ -903,6 +906,7 @@ public sealed class PdfPagePresenter : FrameworkElement
         var zoom = Zoom <= 0 ? 1 : Zoom;
         return _layout?.IndexAt(dip.X / zoom, dip.Y / zoom) ?? -1;
     }
+
 
     private void ReportSelection(int anchor, int focus)
     {
@@ -1106,7 +1110,7 @@ public sealed class PdfPagePresenter : FrameworkElement
             // Con resaltar, subrayar o tachar: se marca justo el texto seleccionado.
             if (EsHerramientaDeTexto && _textoLongitud > 0 && _layout is not null)
             {
-                var cajas = _layout.Rectangles(_textoInicio, _textoLongitud);
+                var cajas = _layout.RectanglesByLine(_textoInicio, _textoLongitud);
                 if (cajas.Count > 0)
                 {
                     TextMarkRequested?.Invoke(this, new PageTextMarkEventArgs(PageIndex, cajas));
@@ -1178,9 +1182,20 @@ public sealed class PdfPagePresenter : FrameworkElement
         const double minimumDip = 6;
         if (_selection.Width < minimumDip || _selection.Height < minimumDip)
         {
+            var centro = new Point(
+                _selection.X + (_selection.Width / 2),
+                _selection.Y + (_selection.Height / 2));
+
+            var zoomClic = Zoom <= 0 ? 1 : Zoom;
             _selection = Rect.Empty;
             InvalidateVisual();
             SelectionCleared?.Invoke(this, EventArgs.Empty);
+
+            // Un clic suelto sirve para colocar cosas (por ejemplo la firma estampada).
+            PageClicked?.Invoke(
+                this,
+                new PageContextEventArgs(PageIndex, centro.X / zoomClic, centro.Y / zoomClic, centro));
+
             return;
         }
 

@@ -551,6 +551,14 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
     private void OnPageTextMarkRequested(object? sender, PageTextMarkEventArgs e)
         => _ = ViewModel.MarkTextAsync(e.PageIndex, e.Boxes);
 
+    private void OnPageClicked(object? sender, PageContextEventArgs e)
+    {
+        if (ViewModel.IsSignatureStampMode)
+        {
+            _ = ViewModel.StampSignatureAtAsync(e.PageIndex, e.X, e.Y);
+        }
+    }
+
     private void OnPageHandStatus(object? sender, string mensaje) => ViewModel.StatusText = mensaje;
 
     /// <summary>Menú «Insertar»: todo lo que se puede añadir al documento en un solo sitio.</summary>

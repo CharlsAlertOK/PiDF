@@ -376,6 +376,13 @@ public static class PdfStamping
             var abajoPdf = alto - abajo;
             var arribaPdf = alto - arriba;
 
+            // Marcar dos veces lo mismo no debe apilar capas: se quita la marca anterior.
+            if (mark != PageMark.Box)
+            {
+                _ = PdfPageContent.RemoveMarksInArea(
+                    page, izquierda, abajoPdf, derecha, arribaPdf, red, green, blue);
+            }
+
             var hecho = mark switch
             {
                 PageMark.Highlight => PdfPageContent.HighlightArea(

@@ -994,6 +994,7 @@
                                            ImageMoveRequested="OnPageImageMoveRequested"
                                            ObjectMoveRequested="OnPageObjectMoveRequested"
                                            ObjectResizeRequested="OnPageObjectResizeRequested"
+                                           PageClicked="OnPageClicked"
                                            IsHandTool="{Binding DataContext.IsHandMode, RelativeSource={RelativeSource AncestorType={x:Type Window}}}"
                                            IsImageMoveEnabled="{Binding DataContext.IsImageMoveMode, RelativeSource={RelativeSource AncestorType={x:Type Window}}}"
                                            IsSelectionEnabled="{Binding DataContext.CanSelectArea, RelativeSource={RelativeSource AncestorType={x:Type Window}}}"

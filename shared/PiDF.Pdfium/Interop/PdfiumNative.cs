@@ -192,6 +192,18 @@ internal static unsafe partial class PdfiumNative
 
     [LibraryImport(Library)]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static unsafe partial bool FPDFPageObj_GetFillColor(
+        nint pageObject, uint* red, uint* green, uint* blue, uint* alpha);
+
+    [LibraryImport(Library)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static unsafe partial bool FPDFPageObj_GetStrokeColor(
+        nint pageObject, uint* red, uint* green, uint* blue, uint* alpha);
+
+    [LibraryImport(Library)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     internal static partial void FPDFPageObj_SetStrokeColor(nint pageObject, uint red, uint green, uint blue, uint alpha);
 
     [LibraryImport(Library)]

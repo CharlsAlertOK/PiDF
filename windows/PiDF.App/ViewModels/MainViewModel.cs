@@ -1176,7 +1176,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     /// <summary>Cuánto engorda el marcador respecto a la zona marcada (1 = igual).</summary>
     [ObservableProperty]
-    private double _highlightWidth = 1.5;
+    private double _highlightWidth = 1;
 
     /// <summary>Herramienta activa para la vista, o vacío si no hay ninguna.</summary>
     public string AnnotationTool => CurrentAnnotationKind?.ToString() ?? string.Empty;
@@ -2701,69 +2701,101 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>
-    /// Estampa un sello de firma en el centro de la página actual con el usuario de
-    /// Windows y la fecha. Es una firma visible (no criptográfica): sirve para firmar
-    /// un documento propio, no para certificar identidad ante terceros.
+    /// Pregunta cómo debe ser la firma (nombre, «Firmado por», fecha y raya) y luego deja
+    /// al usuario hacer clic en el sitio exacto donde la quiere.
     /// </summary>
     [RelayCommand]
     private Task StampSignature()
     {
-        var session = Session;
-        var content = _content;
-        if (session is null || content is null)
+        if (Session is null)
         {
             return Task.CompletedTask;
         }
 
-        try
+        var dialogo = new StampSignatureDialog
         {
-            var pageIndex = CurrentPage - 1;
-            var page = session.Pages[pageIndex];
+            Owner = Application.Current?.MainWindow,
+        };
 
-            var centroX = page.Width / 2;
-            var centroY = page.Height / 2;
-            var texto = $"Firmado por {Environment.UserName} · {DateTime.Now:d}";
-            const double fuente = 11;
+        if (dialogo.ShowDialog() != true)
+        {
+            return Task.CompletedTask;
+        }
 
-            return ApplyEditAsync(
-                pdf =>
+        _selloPendiente = dialogo.Sello;
+        IsSignatureStampMode = true;
+        StatusText = "Haz clic en la página donde quieres la firma.";
+        return Task.CompletedTask;
+    }
+
+    /// <summary>Escribe la firma configurada en el punto donde el usuario hizo clic.</summary>
+    public Task StampSignatureAtAsync(int pageIndex, double x, double y)
+    {
+        var sello = _selloPendiente;
+        if (sello is null || _content is null)
+        {
+            return Task.CompletedTask;
+        }
+
+        _selloPendiente = null;
+        IsSignatureStampMode = false;
+
+        var session = Session;
+        if (session is null || pageIndex < 0 || pageIndex >= session.PageCount)
+        {
+            return Task.CompletedTask;
+        }
+
+        var alto = session.Pages[pageIndex].Height;
+
+        // El clic marca la esquina superior izquierda del texto.
+        var medioAnchoTexto = sello.Text.Length * sello.FontSize * 0.25;
+        var centroX = x + medioAnchoTexto;
+        var centroY = alto - y - (sello.FontSize / 2);
+
+        return ApplyEditAsync(
+            content =>
+            {
+                using var documento = PdfiumDocument.Load(content, _password);
+                if (pageIndex < 0 || pageIndex >= documento.PageCount)
                 {
-                    using var documento = PdfiumDocument.Load(pdf, _password);
-                    if (pageIndex < 0 || pageIndex >= documento.PageCount)
-                    {
-                        return pdf;
-                    }
+                    return content;
+                }
 
-                    using var pagina = documento.LoadPage(pageIndex);
+                using var pagina = documento.LoadPage(pageIndex);
 
-                    if (!PdfPageContent.AddText(pagina, texto, centroX, centroY, fuente, 0x1F, 0x29, 0x37))
-                    {
-                        return pdf;
-                    }
+                if (!PdfPageContent.AddText(
+                        pagina, sello.Text, centroX, centroY, sello.FontSize, 0x1F, 0x29, 0x37))
+                {
+                    return content;
+                }
 
-                    // Una línea fina encima del texto, como en una firma escrita a mano.
-                    var medioAncho = Math.Min(120, (texto.Length * fuente * 0.45) / 2);
+                var medioAncho = medioAnchoTexto + 6;
+                var rayaY = sello.Line switch
+                {
+                    SignatureLine.Above => centroY + sello.FontSize,
+                    SignatureLine.Below => centroY - sello.FontSize,
+                    _ => 0,
+                };
+
+                if (sello.Line != SignatureLine.None)
+                {
                     _ = PdfPageContent.StrokeLine(
                         pagina,
                         centroX - medioAncho,
-                        centroY + (fuente * 0.9),
+                        rayaY,
                         centroX + medioAncho,
-                        centroY + (fuente * 0.9),
-                        0x9A,
-                        0x9A,
-                        0x9A,
+                        rayaY,
+                        0x66,
+                        0x66,
+                        0x66,
                         0.8);
+                }
 
-                    return documento.SaveBytes();
-                },
-                $"Firma estampada en la página {CurrentPage}.",
-                keepPage: pageIndex + 1);
-        }
-        catch (Exception exception) when (exception is InvalidOperationException or PdfiumException)
-        {
-            StatusText = $"No se pudo estampar la firma: {exception.Message}";
-            return Task.CompletedTask;
-        }
+                return documento.SaveBytes();
+            },
+            $"Firma puesta en la página {pageIndex + 1}.",
+            keepPage: pageIndex + 1);
     }
 
     /// <summary>
@@ -3226,6 +3258,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public bool CanSelectArea =>
         IsSelectionMode
         || IsAreaSelectMode
+        || IsSignatureStampMode
         || IsRedactionMode
         || IsFieldMode
         || IsSignatureMode
@@ -3236,6 +3269,23 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     /// <summary>Modo «marcar zona»: seleccionar un trozo de la hoja para copiarlo, cortarlo o borrarlo.</summary>
     [ObservableProperty]
     private bool _isAreaSelectMode;
+
+    /// <summary>Modo «firma estampada»: el siguiente clic coloca la firma configurada.</summary>
+    [ObservableProperty]
+    private bool _isSignatureStampMode;
+
+    private SignatureStamp? _selloPendiente;
+
+    partial void OnIsSignatureStampModeChanged(bool value)
+    {
+        if (value)
+        {
+            ApagarModosExcepto(MarcadoMode.Sello);
+            StatusText = "Haz clic en la página donde quieres la firma.";
+        }
+
+        OnPropertyChanged(nameof(CanSelectArea));
+    }
 
     partial void OnIsAreaSelectModeChanged(bool value)
     {
@@ -3383,6 +3433,11 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         {
             IsAreaSelectMode = false;
         }
+
+        if (activo != MarcadoMode.Sello)
+        {
+            IsSignatureStampMode = false;
+        }
     }
 
     private enum MarcadoMode
@@ -3396,6 +3451,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         Imagen,
         Enlace,
         Zona,
+        Sello,
     }
 
     /// <summary>Registra la zona que el usuario acaba de arrastrar sobre una página.</summary>
@@ -3502,6 +3558,12 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             OnPropertyChanged(nameof(HasPendingField));
             OnPropertyChanged(nameof(PendingFieldText));
             StatusText = "Zona marcada. Pulsa «Crear campo» para definir el campo.";
+            return;
+        }
+
+        if (IsSignatureStampMode)
+        {
+            _ = StampSignatureAtAsync(pageIndex, rect.X, rect.Y);
             return;
         }
 
@@ -3880,6 +3942,14 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         PendingArea = null;
         OnPropertyChanged(nameof(HasPendingArea));
         OnPropertyChanged(nameof(PendingAreaText));
+
+        // Escape también cancela la colocación de la firma estampada.
+        if (IsSignatureStampMode)
+        {
+            _selloPendiente = null;
+            IsSignatureStampMode = false;
+            StatusText = "Colocación de la firma cancelada.";
+        }
     }
 
     /// <summary>Copia la selección al recorte, para poder imprimirla o guardarla como PDF.</summary>
