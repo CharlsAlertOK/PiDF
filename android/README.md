@@ -15,12 +15,18 @@ versión de iPhone sin reescribir nada.
 
 ## Qué hace la app
 
-1. **Iniciar sesión** con correo y contraseña (Supabase Auth).
-2. **Restablecer la contraseña** con un código enviado al correo.
-3. **Abrir un PDF** y verlo (visor básico con PDFium).
-4. **Detectar etiquetas 4×6** y recortarlas en el propio móvil, para que lo que se
+πDF es, ante todo, **un visor de PDF**. Nada más abrirlo se puede elegir un PDF y
+verlo, sin cuenta y sin conexión; lo demás son opciones al lado.
+
+1. **Abrir un PDF** del teléfono y verlo (visor con PDFium, sin conexión).
+2. **Abrir un PDF desde otra app**: πDF se registra como visor de PDF, así que
+   aparece en «Abrir con» de Archivos, Correo, WhatsApp… y puede quedar como
+   visor predeterminado.
+3. **Crear un PDF** tamaño carta con fotos, en el propio teléfono.
+4. **Imprimir a distancia** (opción aparte): iniciar sesión con correo y
+   contraseña (Supabase Auth), elegir la impresora del PC y enviar el trabajo.
+5. **Detectar etiquetas 4×6** y recortarlas en el propio móvil, para que lo que se
    envíe ya esté listo para imprimir.
-5. **Elegir impresora** de la cuenta y enviar el trabajo a la nube.
 6. **Historial**: ver qué se ha impreso, descargar los archivos, reenviar y borrar.
 
 El móvil **envía**, no imprime: la impresión la hace el PC que esté como servidor.
@@ -63,17 +69,23 @@ dotnet workload install maui-android
 
 ```
 android/
-  PiDF.Mobile/            Proyecto MAUI
+  PiDF.Mobile/            Proyecto MAUI (un solo proyecto para Android e iOS)
     MauiProgram.cs
-    AppShell.xaml
-    Views/                Login, Visor, Enviar, Historial
-    Services/             Sesión, preferencias, PDFium nativo
+    App.xaml.cs           Abre StartPage dentro de un NavigationPage
+    Views/
+      StartPage.cs        Inicio: abrir, crear desde fotos, imprimir a distancia
+      ViewerPage.cs       Visor y herramientas del PDF
+      RemotePrintPage.cs  Cuenta, impresora del PC, envío e historial
+      SignaturePadPage.cs Firma con el dedo
+    Platforms/Android/    MainActivity (visor de PDF del sistema) y PdfIntent
   README.md               Este archivo
 ```
 
 ## Lista de comprobación
 
 - [x] Proyecto MAUI con `net10.0-android` (y `net10.0-ios` preparado).
+- [x] Pantalla de inicio centrada en el visor; la cuenta solo hace falta para imprimir a distancia.
+- [x] Visor de PDF del sistema: abre PDF desde Archivos, Correo o WhatsApp.
 - [x] Referencias a `shared/PiDF.Cloud`, `shared/PiDF.Labels` y `shared/PiDF.Pdf`.
 - [x] Pantalla de sesión: entrar, salir, restaurar la sesión al abrir.
 - [x] Selector de PDF y subida a la nube.

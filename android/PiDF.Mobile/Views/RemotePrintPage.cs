@@ -1,16 +1,16 @@
 using System.Globalization;
+using Microsoft.Maui.Controls.Shapes;
 using PiDF.Cloud;
 using PiDF.Labels;
-using PiDF.Pdf;
 using PiDF.Pdfium;
 
 namespace PiDF.Mobile.Views;
 
 /// <summary>
-/// Pantalla única de la primera entrega: entrar en la cuenta, ver las impresoras
-/// compartidas y enviar un PDF a imprimir al PC.
+/// Impresión a distancia: entrar en la cuenta, elegir la impresora del PC y
+/// mandarle un PDF. Es una opción más del visor, no la pantalla de entrada.
 /// </summary>
-public sealed class MainPage : ContentPage
+public sealed class RemotePrintPage : ContentPage
 {
     // Clave pública (anon): es segura en el cliente, los permisos los decide RLS.
     private const string UrlProyecto = "https://gyzzubmlwlgjmvzdbmvi.supabase.co";
@@ -22,29 +22,37 @@ public sealed class MainPage : ContentPage
     private readonly Label _estado = new() { TextColor = Color.FromArgb("#A7B0BC"), LineBreakMode = LineBreakMode.WordWrap };
     private readonly Picker _impresoras = new() { Title = "Impresora", TextColor = Colors.White };
     private readonly Switch _esEtiqueta = new() { IsToggled = true, OnColor = Color.FromArgb("#4CD137") };
-    private readonly Button _enviar = new() { Text = "Elegir PDF y enviar", IsVisible = false, BackgroundColor = Color.FromArgb("#4CD137"), TextColor = Colors.Black };
-    private readonly Button _ver = new() { Text = "Abrir y ver un PDF", BackgroundColor = Color.FromArgb("#1B2128"), TextColor = Colors.White };
-    private readonly Button _crear = new() { Text = "Crear un PDF con fotos", BackgroundColor = Color.FromArgb("#1B2128"), TextColor = Colors.White };
-    private readonly Button _salir = new() { Text = "Salir", IsVisible = false, BackgroundColor = Color.FromArgb("#1B2128"), TextColor = Colors.White };
-    private readonly Button _actualizar = new() { Text = "Actualizar historial", IsVisible = false, BackgroundColor = Color.FromArgb("#1B2128"), TextColor = Colors.White };
+    private readonly Button _entrar = new() { Text = "Entrar", BackgroundColor = Color.FromArgb("#232B36"), TextColor = Colors.White };
+    private readonly Button _enviar = new()
+    {
+        Text = "Elegir PDF y enviar",
+        IsVisible = false,
+        HeightRequest = 52,
+        FontAttributes = FontAttributes.Bold,
+        BackgroundColor = Color.FromArgb("#4CD137"),
+        TextColor = Colors.Black,
+    };
+    private readonly Button _salir = new() { Text = "Salir", IsVisible = false, BackgroundColor = Color.FromArgb("#232B36"), TextColor = Colors.White };
+    private readonly Button _actualizar = new() { Text = "Actualizar", IsVisible = false, FontSize = 12, Padding = new Thickness(10, 4), BackgroundColor = Color.FromArgb("#232B36"), TextColor = Colors.White };
+    private readonly Button _refrescar = new() { Text = "Buscar", FontSize = 12, Padding = new Thickness(10, 4), BackgroundColor = Color.FromArgb("#232B36"), TextColor = Colors.White };
+    private readonly Label _cuenta = new() { IsVisible = false, TextColor = Colors.White };
     private readonly VerticalStackLayout _historial = new() { Spacing = 8 };
     private readonly Label _resumenHistorial = new() { FontSize = 12, TextColor = Color.FromArgb("#A7B0BC") };
 
+    private Border? _tarjetaImpresora;
     private SupabaseClient? _cliente;
     private CloudPrintService? _servicio;
 
-    public MainPage()
+    public RemotePrintPage()
     {
-        Title = "πDF";
+        Title = "Imprimir a distancia";
+        BackgroundColor = Color.FromArgb("#10141A");
 
-        var entrar = new Button { Text = "Entrar", BackgroundColor = Color.FromArgb("#1B2128"), TextColor = Colors.White };
-        entrar.Clicked += async (_, _) => await EntrarAsync();
-
+        _entrar.Clicked += async (_, _) => await EntrarAsync();
         _enviar.Clicked += async (_, _) => await EnviarAsync();
-        _ver.Clicked += async (_, _) => await VerDocumentoAsync();
-        _crear.Clicked += async (_, _) => await CrearDesdeFotosAsync();
         _salir.Clicked += async (_, _) => await SalirAsync();
         _actualizar.Clicked += async (_, _) => await RefrescarHistorialAsync();
+        _refrescar.Clicked += async (_, _) => await CargarImpresorasAsync();
 
 #if DEBUG
         // Relleno de pruebas: así se entra pulsando «Entrar» casi sin teclear nada.
@@ -54,38 +62,42 @@ public sealed class MainPage : ContentPage
         _correo.Text = "pidf.prueba@example.com";
 #endif
 
+        _tarjetaImpresora = Tarjeta(
+            "IMPRESORA DEL PC",
+            _impresoras,
+            Fila("Es etiqueta 4×6", _esEtiqueta),
+            _refrescar);
+        _tarjetaImpresora.IsVisible = false;
+
+        var cabeceraHistorial = new Grid
+        {
+            ColumnDefinitions = [new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Auto)],
+        };
+
+        cabeceraHistorial.Add(new Label { Text = "Historial", FontSize = 18, TextColor = Colors.White, VerticalTextAlignment = TextAlignment.Center }, 0);
+        cabeceraHistorial.Add(_actualizar, 1);
+
         Content = new ScrollView
         {
             Content = new VerticalStackLayout
             {
-                Padding = 24,
-                Spacing = 12,
+                Padding = new Thickness(20, 20, 20, 28),
+                Spacing = 14,
                 Children =
                 {
-                    new Label { Text = "πDF", FontSize = 40, FontAttributes = FontAttributes.Bold, TextColor = Colors.White },
-                    new Label { Text = "Edita, firma y recorta en el móvil. Envía a imprimir al PC", TextColor = Color.FromArgb("#A7B0BC") },
-                    new BoxView { HeightRequest = 1, Color = Color.FromArgb("#1B2128") },
-                    _correo,
-                    _clave,
-                    entrar,
-                    _estado,
-                    new Label { Text = "Impresora del PC", TextColor = Color.FromArgb("#A7B0BC") },
-                    _impresoras,
-                    new HorizontalStackLayout
+                    new Label { Text = "Imprimir a distancia", FontSize = 24, FontAttributes = FontAttributes.Bold, TextColor = Colors.White },
+                    new Label
                     {
-                        Spacing = 8,
-                        Children =
-                        {
-                            new Label { Text = "Es etiqueta 4×6", TextColor = Colors.White, VerticalTextAlignment = TextAlignment.Center },
-                            _esEtiqueta,
-                        },
+                        Text = "Manda el PDF a las impresoras del PC. Se imprime en cuanto el PC esté encendido con πDF.",
+                        FontSize = 12,
+                        TextColor = Color.FromArgb("#A7B0BC"),
                     },
+                    Tarjeta("CUENTA", _correo, _clave, _entrar, _cuenta, _salir),
+                    _tarjetaImpresora,
                     _enviar,
-                    _ver,
-                    _crear,
-                    _salir,
-                    new Label { Text = "Historial", FontSize = 18, TextColor = Colors.White },
-                    _actualizar,
+                    _estado,
+                    new BoxView { HeightRequest = 1, Color = Color.FromArgb("#1B2128") },
+                    cabeceraHistorial,
                     _resumenHistorial,
                     _historial,
                 },
@@ -93,6 +105,40 @@ public sealed class MainPage : ContentPage
         };
 
         _ = RestaurarAsync();
+    }
+
+    private static Border Tarjeta(string titulo, params View[] hijos)
+    {
+        var contenido = new VerticalStackLayout { Spacing = 10 };
+        contenido.Add(new Label { Text = titulo, FontSize = 11, FontAttributes = FontAttributes.Bold, TextColor = Color.FromArgb("#4CD137") });
+
+        foreach (var hijo in hijos)
+        {
+            contenido.Add(hijo);
+        }
+
+        return new Border
+        {
+            BackgroundColor = Color.FromArgb("#161C24"),
+            Stroke = Colors.Transparent,
+            StrokeThickness = 0,
+            Padding = 16,
+            StrokeShape = new RoundRectangle { CornerRadius = new CornerRadius(16) },
+            Content = contenido,
+        };
+    }
+
+    private static Grid Fila(string texto, View control)
+    {
+        var grid = new Grid
+        {
+            ColumnDefinitions = [new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Auto)],
+        };
+
+        grid.Add(new Label { Text = texto, TextColor = Colors.White, VerticalTextAlignment = TextAlignment.Center }, 0);
+        grid.Add(control, 1);
+
+        return grid;
     }
 
     private static SupabaseClient CrearCliente()
@@ -175,31 +221,58 @@ public sealed class MainPage : ContentPage
         elegida ??= cuentas.Count > 0 ? cuentas[0] : null;
         _servicio = new CloudPrintService(_cliente, elegida?.Id ?? cuenta.Id);
 
-        var impresoras = await _servicio.GetPrintersAsync(CancellationToken.None);
-
-        _impresoras.Items.Clear();
-        foreach (var impresora in impresoras)
-        {
-            _impresoras.Items.Add(impresora.Name);
-        }
-
-        if (_impresoras.Items.Count > 0)
-        {
-            _impresoras.SelectedIndex = 0;
-        }
+        var impresoras = await CargarImpresorasAsync();
 
         _enviar.IsVisible = true;
-        _ver.IsVisible = true;
         _salir.IsVisible = true;
         _actualizar.IsVisible = true;
+        _cuenta.Text = sesion.Email;
+        _cuenta.IsVisible = true;
+        if (_tarjetaImpresora is not null)
+        {
+            _tarjetaImpresora.IsVisible = true;
+        }
         _correo.IsVisible = false;
         _clave.IsVisible = false;
+        _entrar.IsVisible = false;
 
         _estado.Text = impresoras.Count == 0
             ? $"Sesión iniciada como {sesion.Email}, pero no hay impresoras compartidas contigo."
             : string.Create(CultureInfo.InvariantCulture, $"{sesion.Email} · {impresoras.Count} impresora(s) disponible(s).");
 
         await RefrescarHistorialAsync();
+    }
+
+    /// <summary>Vuelve a pedir al PC la lista de impresoras compartidas.</summary>
+    private async Task<IReadOnlyList<CloudPrinter>> CargarImpresorasAsync()
+    {
+        if (_servicio is null)
+        {
+            return [];
+        }
+
+        try
+        {
+            var impresoras = await _servicio.GetPrintersAsync(CancellationToken.None);
+
+            _impresoras.Items.Clear();
+            foreach (var impresora in impresoras)
+            {
+                _impresoras.Items.Add(impresora.Name);
+            }
+
+            if (_impresoras.Items.Count > 0)
+            {
+                _impresoras.SelectedIndex = 0;
+            }
+
+            return impresoras;
+        }
+        catch (Exception exception)
+        {
+            _estado.Text = $"No se pudo leer la lista de impresoras: {exception.Message}";
+            return [];
+        }
     }
 
     /// <summary>Historial de la cuenta: lo último enviado, con opción de verlo o borrarlo.</summary>
@@ -421,104 +494,6 @@ public sealed class MainPage : ContentPage
         }
     }
 
-    /// <summary>Abre un PDF del teléfono en el visor propio, sin enviarlo a ninguna parte.</summary>
-    private async Task VerDocumentoAsync()
-    {
-        try
-        {
-            var archivo = await FilePicker.Default.PickAsync(new PickOptions
-            {
-                PickerTitle = "Elige el PDF para verlo",
-                FileTypes = FilePickerFileType.Pdf,
-            });
-
-            if (archivo is null)
-            {
-                return;
-            }
-
-            using var original = await archivo.OpenReadAsync();
-            using var memoria = new MemoryStream();
-            await original.CopyToAsync(memoria);
-
-            await Navigation.PushAsync(new ViewerPage(archivo.FileName, memoria.ToArray()));
-        }
-        catch (Exception exception)
-        {
-            _estado.Text = $"No se pudo abrir: {exception.Message}";
-        }
-    }
-
-    /// <summary>
-    /// Convierte una o varias fotos en un PDF tamaño carta con una página por imagen,
-    /// sin cuenta y sin conexión. Después se puede editar o enviar a imprimir.
-    /// </summary>
-    private async Task CrearDesdeFotosAsync()
-    {
-        try
-        {
-            var archivos = await FilePicker.Default.PickMultipleAsync(new PickOptions
-            {
-                PickerTitle = "Elige las fotos",
-                FileTypes = FilePickerFileType.Images,
-            });
-
-            var elegidas = archivos?.ToList() ?? [];
-            if (elegidas.Count == 0)
-            {
-                return;
-            }
-
-            _estado.Text = "Preparando las fotos…";
-
-            var paginas = new List<byte[]>(elegidas.Count);
-            foreach (var archivo in elegidas)
-            {
-                using var origen = await archivo.OpenReadAsync();
-                paginas.Add(await APdfJpegAsync(origen));
-            }
-
-            _estado.Text = "Montando el PDF…";
-            var pdf = ImageToPdf.FromJpegsFitToPage(paginas, 612, 792);
-
-            _estado.Text = string.Create(
-                CultureInfo.CurrentCulture,
-                $"PDF creado con {paginas.Count} página(s).");
-
-            await Navigation.PushAsync(new ViewerPage("Fotos.pdf", pdf));
-        }
-        catch (Exception exception)
-        {
-            _estado.Text = $"No se pudo crear el PDF: {exception.Message}";
-        }
-    }
-
-    /// <summary>
-    /// Deja cualquier foto como JPEG razonable (máximo 2000 px de lado). Si ya es un
-    /// JPEG pequeño se incrusta tal cual, sin recomprimir.
-    /// </summary>
-    private static async Task<byte[]> APdfJpegAsync(Stream origen)
-    {
-        using var memoria = new MemoryStream();
-        await origen.CopyToAsync(memoria);
-        var datos = memoria.ToArray();
-
-        if (datos.Length > 4 && datos[0] == 0xFF && datos[1] == 0xD8)
-        {
-            var (ancho, alto) = ImageToPdf.ReadJpegSize(datos);
-            if (Math.Max(ancho, alto) <= 2000)
-            {
-                return datos;
-            }
-        }
-
-        using var imagen = Microsoft.Maui.Graphics.Platform.PlatformImage.FromStream(new MemoryStream(datos));
-        using var reducida = imagen.Downsize(2000, disposeOriginal: false);
-        using var salida = new MemoryStream();
-        reducida.Save(salida, ImageFormat.Jpeg, 0.85f);
-        return salida.ToArray();
-    }
-
     /// <summary>
     /// Recorta las etiquetas 4×6 que haya dentro de la hoja, en el propio móvil y sin
     /// perder calidad (el recorte es vectorial). Así al PC solo le llega lo que hay que
@@ -573,9 +548,21 @@ public sealed class MainPage : ContentPage
 
         _correo.IsVisible = true;
         _clave.IsVisible = true;
+        _entrar.IsVisible = true;
         _enviar.IsVisible = false;
         _salir.IsVisible = false;
+        _actualizar.IsVisible = false;
+        _cuenta.IsVisible = false;
+        _cuenta.Text = string.Empty;
         _impresoras.Items.Clear();
+        _historial.Clear();
+        _resumenHistorial.Text = string.Empty;
+
+        if (_tarjetaImpresora is not null)
+        {
+            _tarjetaImpresora.IsVisible = false;
+        }
+
         _estado.Text = "Sesión cerrada.";
 
         await Task.CompletedTask;

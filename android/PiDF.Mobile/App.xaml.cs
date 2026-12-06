@@ -11,5 +11,9 @@ public partial class App : Application
     }
 
     protected override Window CreateWindow(IActivationState? activationState)
-        => new(new NavigationPage(new MainPage()));
+        => new(new NavigationPage(new StartPage())
+        {
+            BarBackgroundColor = Color.FromArgb("#10141A"),
+            BarTextColor = Colors.White,
+        });
 }
