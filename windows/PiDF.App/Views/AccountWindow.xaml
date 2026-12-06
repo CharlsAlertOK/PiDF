@@ -48,6 +48,13 @@
                   Content="Actualizar"
                   IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBool}}" />
         </StackPanel>
+
+        <Button Margin="0,8,0,0"
+                Padding="14,6"
+                HorizontalAlignment="Left"
+                Command="{Binding ChangePasswordCommand}"
+                Content="Cambiar la contraseña"
+                IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBool}}" />
       </StackPanel>
     </Border>
 

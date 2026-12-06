@@ -198,6 +198,52 @@ public sealed partial class AccountViewModel : ObservableObject
         }
     }
 
+    /// <summary>Cambia la contraseña de la cuenta sin salir de la ventana.</summary>
+    [RelayCommand]
+    private async Task ChangePasswordAsync()
+    {
+        if (_client is null || !_client.IsSignedIn)
+        {
+            Status = "Entra en la nube primero.";
+            return;
+        }
+
+        var nueva = Views.PasswordDialog.Ask("Contraseña nueva (mínimo 6 caracteres):");
+        if (string.IsNullOrWhiteSpace(nueva))
+        {
+            return;
+        }
+
+        if (nueva.Length < 6)
+        {
+            Status = "La contraseña necesita al menos 6 caracteres.";
+            return;
+        }
+
+        var repetida = Views.PasswordDialog.Ask("Repite la contraseña nueva:");
+        if (!string.Equals(nueva, repetida, StringComparison.Ordinal))
+        {
+            Status = "Las dos contraseñas no coinciden.";
+            return;
+        }
+
+        IsBusy = true;
+
+        try
+        {
+            await _client.ChangePasswordAsync(nueva, CancellationToken.None);
+            Status = "Contraseña cambiada.";
+        }
+        catch (CloudException exception)
+        {
+            Status = exception.Message;
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
     /// <summary>Abre la página de pago del plan de puntos (o del ilimitado si ya lo tiene).</summary>
     [RelayCommand]
     private Task BuyAsync() => OpenCheckoutAsync(PlanText == "Plan ilimitado" ? "ilimitado_mes" : "puntos_100_mes");
