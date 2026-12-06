@@ -388,7 +388,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                 FilePath = path;
                 _password = password;
                 _content = content;
-                ReplaceSession(session);
+                ReplaceSession(session, resetView: true);
                 IsModified = false;
                 IsThumbnailsVisible = true;
                 UpdateTitle();
@@ -420,7 +420,10 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         StatusText = "No se pudo abrir: contraseña incorrecta.";
     }
 
-    private void ReplaceSession(PdfDocumentSession session)
+    /// <summary>Se pide conservar el desplazamiento exacto de la vista tras una edición.</summary>
+    public event Action? EditViewRestoreRequested;
+
+    private void ReplaceSession(PdfDocumentSession session, bool resetView = false)
     {
         var previous = Session;
         Session = session;
@@ -437,8 +440,14 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(HasDocument));
         OnPropertyChanged(nameof(PageIndicator));
         OnPropertyChanged(nameof(DocumentName));
-        ScrollToPageRequested?.Invoke(0);
-        FitWidthRequested?.Invoke();
+
+        // Solo al abrir un documento se vuelve al principio y se ajusta el ancho. Al editar,
+        // la vista se queda donde estaba: si no, cada cambio parecía llevarte a la página 1.
+        if (resetView)
+        {
+            ScrollToPageRequested?.Invoke(0);
+            FitWidthRequested?.Invoke();
+        }
     }
 
     private void UpdateTitle()
@@ -668,14 +677,20 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             return;
         }
 
-        var rango = layout.WordAt(index);
+        // Se edita la línea entera, que es lo que uno espera al decir «editar este texto».
+        var rango = layout.LineAt(index);
+        if (rango.Length <= 0)
+        {
+            rango = layout.WordAt(index);
+        }
+
         if (rango.Length <= 0)
         {
             StatusText = "Ahí no hay texto que reemplazar.";
             return;
         }
 
-        var original = layout.GetText(rango.Start, rango.Length);
+        var original = layout.GetText(rango.Start, rango.Length).Trim();
         var caja = layout.BoundsOf(rango.Start, rango.Length);
         var tamano = layout.FontSizeAt(rango.Start);
         var alto = GetPageHeightPoints(pageIndex);
@@ -687,8 +702,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         }
 
         var dialogo = new TextPromptDialog(
-            "Reemplazar texto",
-            $"Ahora dice «{original}». Escribe lo que debe decir:",
+            "Editar el texto",
+            $"Ahora dice «{original}». Escribe cómo debe quedar la línea:",
             original)
         {
             Owner = Application.Current?.MainWindow,
@@ -702,13 +717,20 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         var reemplazo = dialogo.Text;
         var fuente = tamano > 2 ? tamano : 11;
 
-        // Un poco de aire alrededor para que el tapado cubra los bordes de las letras.
+        // Si el texto nuevo es más largo que el hueco, se reduce la letra para que quepa.
+        var anchoEstimado = reemplazo.Length * fuente * 0.5;
+        if (anchoEstimado > caja.Width && anchoEstimado > 0)
+        {
+            fuente = Math.Max(5, fuente * caja.Width / anchoEstimado);
+        }
+
+        // EditArea mide desde arriba, igual que la caja del texto: no hay que invertir nada.
         var area = new EditArea(
             pageIndex,
             caja.Left - 1,
-            alto - caja.Bottom + 1,
-            caja.Right + 1,
-            alto - caja.Top - 1);
+            caja.Top - 1,
+            caja.Left + caja.Width + 1,
+            caja.Top + caja.Height + 1);
 
         await ApplyEditAsync(
             content =>
@@ -2517,11 +2539,6 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         IsBusy = true;
         try
         {
-            // Antes de reemplazar la sesión se apunta dónde estaba el usuario: recrear las
-            // páginas devuelve el visor al principio, y eso hacía que los cambios «no se
-            // vieran» porque aparecían en otra página.
-            var paginaVisible = keepPage ?? CurrentPage;
-
             var updated = await Task.Run(() => transform(content)).ConfigureAwait(true);
             var newSession = await PdfDocumentSession
                 .OpenAsync(FilePath, updated, _password, _dispatcher)
@@ -2531,8 +2548,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             ReplaceSession(newSession);
             IsModified = true;
 
-            CurrentPage = Math.Clamp(paginaVisible, 1, newSession.PageCount);
-            ScrollToPageRequested?.Invoke(CurrentPage - 1);
+            // Se recupera el punto exacto de lectura: página y desplazamiento dentro de ella.
+            EditViewRestoreRequested?.Invoke();
 
             StatusText = status;
         }

@@ -26,6 +26,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
     private const int DwmwaUseImmersiveDarkMode = 20;
     private const double PageSpacing = 16;
     private bool _updatingFromScroll;
+    private double _offsetGuardado;
     private readonly CloudViewModel _cloud;
     private TrayIcon? _tray;
     private CloudWindow? _cloudWindow;
@@ -42,6 +43,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
 
         var viewModel = new MainViewModel(Dispatcher);
         viewModel.ScrollToPageRequested += ScrollToPage;
+        viewModel.EditViewRestoreRequested += RestoreEditView;
         viewModel.FitWidthRequested += ApplyFitWidth;
         viewModel.LabelsRequested += OpenLabelAssistant;
         viewModel.PrintRequested += PrintCurrentDocument;
@@ -357,7 +359,15 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
     private void OnScrollChanged(object sender, ScrollChangedEventArgs e)
     {
         var session = ViewModel.Session;
-        if (_updatingFromScroll || session is null)
+        if (session is null)
+        {
+            return;
+        }
+
+        // Se recuerda dónde está el usuario para devolverlo ahí después de cualquier edición.
+        _offsetGuardado = Viewport.VerticalOffset;
+
+        if (_updatingFromScroll)
         {
             return;
         }
@@ -402,6 +412,13 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
 
         Viewport.ScrollToVerticalOffset(offset);
     }
+
+    /// <summary>Después de editar, la vista vuelve exactamente al punto donde estaba.</summary>
+    private void RestoreEditView()
+        => Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(() =>
+        {
+            Viewport.ScrollToVerticalOffset(_offsetGuardado);
+        }));
 
     private void OpenLabelAssistant()
     {
