@@ -1,5 +1,6 @@
 using System.Globalization;
 using PiDF.Annotations;
+using PiDF.Cloud;
 using PiDF.Core.Imaging;
 using PiDF.Labels;
 using PiDF.Pdf;
@@ -136,6 +137,7 @@ public sealed class ViewerPage : ContentPage
             "Más acciones",
             "Cancelar",
             null,
+            "Imprimir en el PC",
             "Dividir en páginas",
             "Borrar esta página",
             "Mover esta página",
@@ -154,6 +156,9 @@ public sealed class ViewerPage : ContentPage
 
         switch (opcion)
         {
+            case "Imprimir en el PC":
+                await PrintToPcAsync();
+                break;
             case "Dividir en páginas":
                 await SplitAsync();
                 break;
@@ -199,6 +204,99 @@ public sealed class ViewerPage : ContentPage
             case "Mi firma guardada":
                 await StampSavedSignatureAsync();
                 break;
+        }
+    }
+
+    /// <summary>
+    /// Manda este documento a una impresora de la cuenta: las de tu PC o las que te
+    /// comparta otra cuenta. Si la impresora es de etiquetas, recorta antes las 4×6.
+    /// </summary>
+    private async Task PrintToPcAsync()
+    {
+        var cliente = await Nube.ConSesionAsync();
+        if (cliente is null)
+        {
+            var abrir = await DisplayAlertAsync(
+                "Necesitas una cuenta",
+                "Para imprimir en el PC hay que tener la cuenta abierta. ¿La abrimos?",
+                "Abrir la cuenta",
+                "Ahora no");
+
+            if (abrir)
+            {
+                await Navigation.PushAsync(new AccountPage());
+            }
+
+            return;
+        }
+
+        try
+        {
+            _estado.Text = "Buscando impresoras en tu cuenta…";
+            var servicio = await Nube.ServicioAsync(cliente, CancellationToken.None);
+            var impresoras = await servicio.GetPrintersAsync(CancellationToken.None);
+
+            if (impresoras.Count == 0)
+            {
+                _estado.Text = string.Empty;
+                await DisplayAlertAsync(
+                    "Sin impresoras",
+                    "Tu cuenta no tiene impresoras disponibles. Enciende el PC con πDF y comparte una, o pide que te la compartan desde otra cuenta.",
+                    "Entendido");
+                return;
+            }
+
+            var nombres = impresoras.Select(impresora => impresora.Name).ToArray();
+            var elegida = await DisplayActionSheetAsync("¿En qué impresora?", "Cancelar", null, nombres);
+
+            if (string.IsNullOrWhiteSpace(elegida) || elegida == "Cancelar")
+            {
+                _estado.Text = string.Empty;
+                return;
+            }
+
+            var impresora = impresoras.First(opcion => opcion.Name == elegida);
+            var esEtiqueta = impresora.IsLabelPrinter;
+
+            _estado.Text = "Preparando el envío…";
+
+            var aEnviar = new List<(string Nombre, byte[] Contenido)>();
+            if (esEtiqueta)
+            {
+                aEnviar.AddRange(Nube.RecortarEtiquetas(_nombre, _contenido));
+            }
+
+            if (aEnviar.Count == 0)
+            {
+                aEnviar.Add((_nombre, _contenido));
+            }
+
+            foreach (var (nombre, contenido) in aEnviar)
+            {
+                await servicio.SendAsync(
+                    nombre,
+                    contenido,
+                    new SendToPrinterOptions
+                    {
+                        IsLabel = esEtiqueta,
+                        PaperSize = esEtiqueta ? impresora.LabelSize ?? "4x6" : null,
+                        PrinterName = impresora.Name,
+                        PrinterId = impresora.Id,
+                    },
+                    CancellationToken.None);
+            }
+
+            _estado.Text = aEnviar.Count > 1
+                ? $"Enviadas {aEnviar.Count} etiquetas 4×6 a «{impresora.Name}»."
+                : $"Enviado a «{impresora.Name}». Se imprime en cuanto el PC pueda.";
+        }
+        catch (Exception exception)
+        {
+            _estado.Text = $"No se pudo imprimir: {exception.Message}";
+        }
+        finally
+        {
+            cliente.Dispose();
         }
     }
 

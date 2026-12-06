@@ -1,58 +1,70 @@
 using System.Globalization;
 using Microsoft.Maui.Controls.Shapes;
 using PiDF.Cloud;
-using PiDF.Labels;
-using PiDF.Pdfium;
 
 namespace PiDF.Mobile.Views;
 
 /// <summary>
-/// Impresión a distancia: entrar en la cuenta, elegir la impresora del PC y
-/// mandarle un PDF. Es una opción más del visor, no la pantalla de entrada.
+/// Mi cuenta: crearla, entrar, ver el plan y los puntos, pagar la licencia,
+/// cambiar la contraseña y ver qué impresoras hay disponibles para imprimir.
 /// </summary>
-public sealed class RemotePrintPage : ContentPage
+public sealed class AccountPage : ContentPage
 {
-    // Clave pública (anon): es segura en el cliente, los permisos los decide RLS.
-    private const string UrlProyecto = "https://gyzzubmlwlgjmvzdbmvi.supabase.co";
-    private const string ClavePublica = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imd5enp1Ym1sd2xnam12emRibXZpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYzMzIzNTQsImV4cCI6MjExMTkwODM1NH0.F7TkLHJIfIhjisWicL0N1c2rdo47KhgcbXb8uNDTxUI";
-    private const string ClaveToken = "pidf.refresh";
-
     private readonly Entry _correo = new() { Placeholder = "correo@ejemplo.com", Keyboard = Keyboard.Email, TextColor = Colors.White };
     private readonly Entry _clave = new() { Placeholder = "contraseña", IsPassword = true, TextColor = Colors.White };
+    private readonly Button _entrar = new() { Text = "Entrar", BackgroundColor = Color.FromArgb("#232B36"), TextColor = Colors.White };
+    private readonly Button _crearCuenta = new() { Text = "Crear una cuenta", BackgroundColor = Color.FromArgb("#232B36"), TextColor = Colors.White };
+    private readonly Button _olvide = new() { Text = "He olvidado la contraseña", FontSize = 12, BackgroundColor = Colors.Transparent, TextColor = Color.FromArgb("#8FB3D9") };
+    private readonly VerticalStackLayout _bloqueEntrada = new() { Spacing = 10 };
+
+    private readonly Label _email = new() { FontAttributes = FontAttributes.Bold, FontSize = 16, TextColor = Colors.White };
+    private readonly Label _plan = new() { TextColor = Color.FromArgb("#A7B0BC") };
+    private readonly Label _puntos = new() { FontSize = 12, TextColor = Color.FromArgb("#A7B0BC") };
+    private readonly Button _pagar = new() { Text = "Pagar la licencia", HeightRequest = 48, FontAttributes = FontAttributes.Bold, BackgroundColor = Color.FromArgb("#4CD137"), TextColor = Colors.Black };
+    private readonly Button _suscripcion = new() { Text = "Gestionar la suscripción", BackgroundColor = Color.FromArgb("#232B36"), TextColor = Colors.White };
+    private readonly Button _cambiarClave = new() { Text = "Cambiar la contraseña", BackgroundColor = Color.FromArgb("#232B36"), TextColor = Colors.White };
+    private readonly Button _salir = new() { Text = "Salir", BackgroundColor = Color.FromArgb("#2A1F22"), TextColor = Colors.White };
+    private readonly VerticalStackLayout _bloqueSesion = new() { Spacing = 10 };
+
     private readonly Label _estado = new() { TextColor = Color.FromArgb("#A7B0BC"), LineBreakMode = LineBreakMode.WordWrap };
+
+    private readonly VerticalStackLayout _listaImpresoras = new() { Spacing = 4 };
+    private readonly Button _refrescar = new() { Text = "Buscar", FontSize = 12, Padding = new Thickness(10, 4), BackgroundColor = Color.FromArgb("#232B36"), TextColor = Colors.White };
     private readonly Picker _impresoras = new() { Title = "Impresora", TextColor = Colors.White };
     private readonly Switch _esEtiqueta = new() { IsToggled = true, OnColor = Color.FromArgb("#4CD137") };
-    private readonly Button _entrar = new() { Text = "Entrar", BackgroundColor = Color.FromArgb("#232B36"), TextColor = Colors.White };
     private readonly Button _enviar = new()
     {
         Text = "Elegir PDF y enviar",
-        IsVisible = false,
         HeightRequest = 52,
         FontAttributes = FontAttributes.Bold,
         BackgroundColor = Color.FromArgb("#4CD137"),
         TextColor = Colors.Black,
     };
-    private readonly Button _salir = new() { Text = "Salir", IsVisible = false, BackgroundColor = Color.FromArgb("#232B36"), TextColor = Colors.White };
-    private readonly Button _actualizar = new() { Text = "Actualizar", IsVisible = false, FontSize = 12, Padding = new Thickness(10, 4), BackgroundColor = Color.FromArgb("#232B36"), TextColor = Colors.White };
-    private readonly Button _refrescar = new() { Text = "Buscar", FontSize = 12, Padding = new Thickness(10, 4), BackgroundColor = Color.FromArgb("#232B36"), TextColor = Colors.White };
-    private readonly Label _cuenta = new() { IsVisible = false, TextColor = Colors.White };
+
     private readonly VerticalStackLayout _historial = new() { Spacing = 8 };
     private readonly Label _resumenHistorial = new() { FontSize = 12, TextColor = Color.FromArgb("#A7B0BC") };
+    private readonly Button _actualizar = new() { Text = "Actualizar", FontSize = 12, Padding = new Thickness(10, 4), BackgroundColor = Color.FromArgb("#232B36"), TextColor = Colors.White };
 
-    private Border? _tarjetaImpresora;
+    private readonly Border _tarjetaImpresoras;
+    private readonly Border _tarjetaEnviar;
     private SupabaseClient? _cliente;
     private CloudPrintService? _servicio;
 
-    public RemotePrintPage()
+    public AccountPage()
     {
-        Title = "Imprimir a distancia";
+        Title = "Cuenta";
         BackgroundColor = Color.FromArgb("#10141A");
 
         _entrar.Clicked += async (_, _) => await EntrarAsync();
-        _enviar.Clicked += async (_, _) => await EnviarAsync();
+        _crearCuenta.Clicked += async (_, _) => await CrearCuentaAsync();
+        _olvide.Clicked += async (_, _) => await RecuperarClaveAsync();
+        _pagar.Clicked += async (_, _) => await PagarAsync();
+        _suscripcion.Clicked += async (_, _) => await SuscripcionAsync();
+        _cambiarClave.Clicked += async (_, _) => await CambiarClaveAsync();
         _salir.Clicked += async (_, _) => await SalirAsync();
-        _actualizar.Clicked += async (_, _) => await RefrescarHistorialAsync();
         _refrescar.Clicked += async (_, _) => await CargarImpresorasAsync();
+        _enviar.Clicked += async (_, _) => await EnviarAsync();
+        _actualizar.Clicked += async (_, _) => await RefrescarHistorialAsync();
 
 #if DEBUG
         // Relleno de pruebas: así se entra pulsando «Entrar» casi sin teclear nada.
@@ -62,12 +74,36 @@ public sealed class RemotePrintPage : ContentPage
         _correo.Text = "pidf.prueba@example.com";
 #endif
 
-        _tarjetaImpresora = Tarjeta(
-            "IMPRESORA DEL PC",
+        _bloqueEntrada.Add(_correo);
+        _bloqueEntrada.Add(_clave);
+        _bloqueEntrada.Add(_entrar);
+        _bloqueEntrada.Add(_crearCuenta);
+        _bloqueEntrada.Add(_olvide);
+
+        _bloqueSesion.Add(_email);
+        _bloqueSesion.Add(_plan);
+        _bloqueSesion.Add(_puntos);
+        _bloqueSesion.Add(_pagar);
+        _bloqueSesion.Add(_suscripcion);
+        _bloqueSesion.Add(_cambiarClave);
+        _bloqueSesion.Add(_salir);
+        _bloqueSesion.IsVisible = false;
+
+        _tarjetaImpresoras = Tarjeta("IMPRESORAS DISPONIBLES", _listaImpresoras, _refrescar);
+        _tarjetaImpresoras.IsVisible = false;
+
+        _tarjetaEnviar = Tarjeta(
+            "ENVIAR A IMPRIMIR",
             _impresoras,
             Fila("Es etiqueta 4×6", _esEtiqueta),
-            _refrescar);
-        _tarjetaImpresora.IsVisible = false;
+            _enviar,
+            new Label
+            {
+                Text = "Se imprime en el PC que tenga el servidor de πDF encendido.",
+                FontSize = 11,
+                TextColor = Color.FromArgb("#6C7784"),
+            });
+        _tarjetaEnviar.IsVisible = false;
 
         var cabeceraHistorial = new Grid
         {
@@ -87,14 +123,14 @@ public sealed class RemotePrintPage : ContentPage
                 {
                     new Label
                     {
-                        Text = "Manda el PDF a las impresoras del PC. Se imprime en cuanto el PC esté encendido con πDF.",
+                        Text = "Crea tu cuenta, paga la licencia y mira qué impresoras tienes disponibles: las de tu PC o las que te comparta otra cuenta.",
                         FontSize = 12,
                         TextColor = Color.FromArgb("#A7B0BC"),
                     },
-                    Tarjeta("CUENTA", _correo, _clave, _entrar, _cuenta, _salir),
-                    _tarjetaImpresora,
-                    _enviar,
+                    Tarjeta("CUENTA", _bloqueEntrada, _bloqueSesion),
                     _estado,
+                    _tarjetaImpresoras,
+                    _tarjetaEnviar,
                     new BoxView { HeightRequest = 1, Color = Color.FromArgb("#1B2128") },
                     cabeceraHistorial,
                     _resumenHistorial,
@@ -140,33 +176,25 @@ public sealed class RemotePrintPage : ContentPage
         return grid;
     }
 
-    private static SupabaseClient CrearCliente()
-        => new(new CloudOptions
-        {
-            Url = new Uri(UrlProyecto),
-            AnonKey = ClavePublica,
-            DeviceName = DeviceInfo.Current.Name ?? "Android",
-            Platform = "android",
-        });
-
     private async Task RestaurarAsync()
     {
         try
         {
-            var token = await SecureStorage.Default.GetAsync(ClaveToken);
+            var token = await SecureStorage.Default.GetAsync(Nube.ClaveToken);
             if (string.IsNullOrWhiteSpace(token))
             {
-                _estado.Text = "Entra con tu correo para usar la impresora del PC.";
+                _estado.Text = "Entra o crea una cuenta cuando quieras imprimir o pagar la licencia. El visor funciona sin cuenta.";
                 return;
             }
 
             _estado.Text = "Continuando la sesión…";
-            _cliente = CrearCliente();
+            _cliente = Nube.CrearCliente();
             var sesion = await _cliente.ResumeAsync(token, CancellationToken.None);
             await CompletarSesionAsync(sesion);
         }
         catch (Exception exception)
         {
+            _cliente?.Dispose();
             _cliente = null;
             _estado.Text = $"No se pudo continuar la sesión: {exception.Message}";
         }
@@ -174,16 +202,15 @@ public sealed class RemotePrintPage : ContentPage
 
     private async Task EntrarAsync()
     {
-        if (string.IsNullOrWhiteSpace(_correo.Text) || string.IsNullOrWhiteSpace(_clave.Text))
+        if (!DatosRellenos())
         {
-            _estado.Text = "Escribe el correo y la contraseña.";
             return;
         }
 
         try
         {
             _estado.Text = "Entrando…";
-            _cliente = CrearCliente();
+            _cliente = Nube.CrearCliente();
             var sesion = await _cliente.SignInAsync(_correo.Text.Trim(), _clave.Text, CancellationToken.None);
             _clave.Text = string.Empty;
             await CompletarSesionAsync(sesion);
@@ -194,6 +221,177 @@ public sealed class RemotePrintPage : ContentPage
         }
     }
 
+    /// <summary>Crea la cuenta con el correo y la contraseña escritos arriba.</summary>
+    private async Task CrearCuentaAsync()
+    {
+        if (!DatosRellenos())
+        {
+            return;
+        }
+
+        if (_clave.Text.Length < 6)
+        {
+            _estado.Text = "La contraseña necesita al menos 6 caracteres.";
+            return;
+        }
+
+        try
+        {
+            _estado.Text = "Creando la cuenta…";
+            _cliente = Nube.CrearCliente();
+            var sesion = await _cliente.SignUpAsync(_correo.Text.Trim(), _clave.Text, CancellationToken.None);
+            _clave.Text = string.Empty;
+
+            if (sesion is null)
+            {
+                _estado.Text = $"Cuenta creada con {_correo.Text.Trim()}. Mira el correo y confírmala; después entra aquí.";
+                _cliente.Dispose();
+                _cliente = null;
+                return;
+            }
+
+            await CompletarSesionAsync(sesion);
+        }
+        catch (Exception exception)
+        {
+            _estado.Text = $"No se pudo crear la cuenta: {exception.Message}";
+        }
+    }
+
+    /// <summary>Pide el código por correo y deja poner una contraseña nueva.</summary>
+    private async Task RecuperarClaveAsync()
+    {
+        var correo = await DisplayPromptAsync(
+            "He olvidado la contraseña",
+            "Escribe tu correo y te mando un código.",
+            "Enviar",
+            "Cancelar",
+            "correo@ejemplo.com",
+            120,
+            Keyboard.Email,
+            _correo.Text?.Trim() ?? string.Empty);
+
+        if (string.IsNullOrWhiteSpace(correo))
+        {
+            return;
+        }
+
+        try
+        {
+            _estado.Text = "Enviando el código…";
+            var cliente = Nube.CrearCliente();
+            await cliente.RequestPasswordResetCodeAsync(correo.Trim(), CancellationToken.None);
+
+            var codigo = await DisplayPromptAsync("Código del correo", "Escribe el código que acaba de llegar.", "Seguir", "Cancelar", "código", 20);
+            if (string.IsNullOrWhiteSpace(codigo))
+            {
+                return;
+            }
+
+            var sesion = await cliente.VerifyPasswordResetCodeAsync(correo.Trim(), codigo.Trim(), CancellationToken.None);
+
+            var nueva = await DisplayPromptAsync("Contraseña nueva", "Escribe la nueva contraseña.", "Cambiar", "Cancelar", "contraseña nueva", 60);
+            if (string.IsNullOrWhiteSpace(nueva))
+            {
+                return;
+            }
+
+            await cliente.ChangePasswordAsync(nueva, CancellationToken.None);
+
+            _cliente?.Dispose();
+            _cliente = cliente;
+            await CompletarSesionAsync(sesion);
+            _estado.Text = "Contraseña cambiada. Ya estás dentro.";
+        }
+        catch (Exception exception)
+        {
+            _estado.Text = $"No se pudo recuperar la contraseña: {exception.Message}";
+        }
+    }
+
+    private async Task CambiarClaveAsync()
+    {
+        if (_cliente is null)
+        {
+            return;
+        }
+
+        var nueva = await DisplayPromptAsync("Contraseña nueva", "Escribe la contraseña nueva (mínimo 6 caracteres).", "Cambiar", "Cancelar", "contraseña nueva", 60);
+        if (string.IsNullOrWhiteSpace(nueva))
+        {
+            return;
+        }
+
+        if (nueva.Length < 6)
+        {
+            _estado.Text = "La contraseña necesita al menos 6 caracteres.";
+            return;
+        }
+
+        try
+        {
+            _estado.Text = "Cambiando la contraseña…";
+            await _cliente.ChangePasswordAsync(nueva, CancellationToken.None);
+            _estado.Text = "Contraseña cambiada.";
+        }
+        catch (Exception exception)
+        {
+            _estado.Text = $"No se pudo cambiar: {exception.Message}";
+        }
+    }
+
+    /// <summary>Abre Stripe para pagar o renovar la licencia.</summary>
+    private async Task PagarAsync()
+    {
+        if (_cliente is null)
+        {
+            return;
+        }
+
+        try
+        {
+            _estado.Text = "Abriendo la página de pago…";
+            var plan = _plan.Text == "Plan ilimitado" ? "ilimitado_mes" : "puntos_100_mes";
+            await Nube.AbrirStripeAsync(_cliente, "checkout", new { plan, origin = "https://pidf.app" });
+            _estado.Text = "Termina el pago en el navegador y vuelve: el plan se actualiza al entrar.";
+        }
+        catch (Exception exception)
+        {
+            _estado.Text = $"No se pudo abrir el pago: {exception.Message}";
+        }
+    }
+
+    /// <summary>Panel de Stripe para cambiar la tarjeta, cambiar de plan o cancelar.</summary>
+    private async Task SuscripcionAsync()
+    {
+        if (_cliente is null)
+        {
+            return;
+        }
+
+        try
+        {
+            _estado.Text = "Abriendo la gestión de la suscripción…";
+            await Nube.AbrirStripeAsync(_cliente, "portal", new { origin = "https://pidf.app" });
+            _estado.Text = "Gestiona la suscripción en el navegador.";
+        }
+        catch (Exception exception)
+        {
+            _estado.Text = $"No se pudo abrir la gestión: {exception.Message}";
+        }
+    }
+
+    private bool DatosRellenos()
+    {
+        if (!string.IsNullOrWhiteSpace(_correo.Text) && !string.IsNullOrWhiteSpace(_clave.Text))
+        {
+            return true;
+        }
+
+        _estado.Text = "Escribe el correo y la contraseña.";
+        return false;
+    }
+
     private async Task CompletarSesionAsync(CloudSession sesion)
     {
         if (_cliente is null)
@@ -201,45 +399,40 @@ public sealed class RemotePrintPage : ContentPage
             return;
         }
 
-        await SecureStorage.Default.SetAsync(ClaveToken, sesion.RefreshToken);
+        await SecureStorage.Default.SetAsync(Nube.ClaveToken, sesion.RefreshToken);
 
-        var cuenta = await CloudAccounts.EnsureAsync(_cliente, CancellationToken.None);
-        var cuentas = await CloudAccounts.ListAsync(_cliente, CancellationToken.None);
+        _servicio = await Nube.ServicioAsync(_cliente, CancellationToken.None);
 
-        // Si te han compartido una cuenta con impresoras, se usa esa; si no, la tuya.
-        CloudAccountInfo? elegida = null;
-        foreach (var opcion in cuentas)
-        {
-            if (!opcion.IsMine && opcion.PrinterCount > 0)
-            {
-                elegida = opcion;
-                break;
-            }
-        }
+        _email.Text = sesion.Email;
+        _bloqueEntrada.IsVisible = false;
+        _bloqueSesion.IsVisible = true;
+        _tarjetaImpresoras.IsVisible = true;
+        _tarjetaEnviar.IsVisible = true;
 
-        elegida ??= cuentas.Count > 0 ? cuentas[0] : null;
-        _servicio = new CloudPrintService(_cliente, elegida?.Id ?? cuenta.Id);
-
-        var impresoras = await CargarImpresorasAsync();
-
-        _enviar.IsVisible = true;
-        _salir.IsVisible = true;
-        _actualizar.IsVisible = true;
-        _cuenta.Text = sesion.Email;
-        _cuenta.IsVisible = true;
-        if (_tarjetaImpresora is not null)
-        {
-            _tarjetaImpresora.IsVisible = true;
-        }
-        _correo.IsVisible = false;
-        _clave.IsVisible = false;
-        _entrar.IsVisible = false;
-
-        _estado.Text = impresoras.Count == 0
-            ? $"Sesión iniciada como {sesion.Email}, pero no hay impresoras compartidas contigo."
-            : string.Create(CultureInfo.InvariantCulture, $"{sesion.Email} · {impresoras.Count} impresora(s) disponible(s).");
-
+        await CargarPlanAsync();
+        await CargarImpresorasAsync();
         await RefrescarHistorialAsync();
+    }
+
+    private async Task CargarPlanAsync()
+    {
+        if (_cliente is null)
+        {
+            return;
+        }
+
+        try
+        {
+            var (plan, puntos) = await Nube.PlanAsync(_cliente);
+            _plan.Text = plan;
+            _puntos.Text = puntos;
+            _pagar.Text = plan == "Plan gratuito" ? "Pagar la licencia" : "Renovar la licencia";
+        }
+        catch (Exception exception)
+        {
+            _plan.Text = "Plan gratuito";
+            _puntos.Text = $"No se pudo leer el plan: {exception.Message}";
+        }
     }
 
     /// <summary>Vuelve a pedir al PC la lista de impresoras compartidas.</summary>
@@ -255,14 +448,36 @@ public sealed class RemotePrintPage : ContentPage
             var impresoras = await _servicio.GetPrintersAsync(CancellationToken.None);
 
             _impresoras.Items.Clear();
+            _listaImpresoras.Clear();
+
             foreach (var impresora in impresoras)
             {
                 _impresoras.Items.Add(impresora.Name);
+                _listaImpresoras.Add(new Label
+                {
+                    Text = $"• {impresora.Name}",
+                    TextColor = Colors.White,
+                    FontSize = 13,
+                });
             }
 
-            if (_impresoras.Items.Count > 0)
+            if (impresoras.Count == 0)
+            {
+                _listaImpresoras.Add(new Label
+                {
+                    Text = "Todavía no hay ninguna. Enciende el PC con πDF y comparte una impresora desde la app de Windows, o pide que te la compartan desde otra cuenta.",
+                    FontSize = 12,
+                    TextColor = Color.FromArgb("#A7B0BC"),
+                });
+
+                _estado.Text = "No hay impresoras disponibles en tu cuenta.";
+            }
+            else
             {
                 _impresoras.SelectedIndex = 0;
+                _estado.Text = impresoras.Count == 1
+                    ? "1 impresora disponible."
+                    : string.Create(CultureInfo.CurrentCulture, $"{impresoras.Count} impresoras disponibles.");
             }
 
             return impresoras;
@@ -336,7 +551,7 @@ public sealed class RemotePrintPage : ContentPage
             Text = "Ver",
             FontSize = 12,
             Padding = new Thickness(10, 4),
-            BackgroundColor = Color.FromArgb("#1B2128"),
+            BackgroundColor = Color.FromArgb("#232B36"),
             TextColor = Colors.White,
         };
 
@@ -427,7 +642,18 @@ public sealed class RemotePrintPage : ContentPage
 
     private async Task EnviarAsync()
     {
-        if (_servicio is null || _impresoras.SelectedIndex < 0)
+        if (_servicio is null)
+        {
+            return;
+        }
+
+        if (_impresoras.Items.Count == 0)
+        {
+            _estado.Text = "No hay impresoras disponibles en tu cuenta. Enciende el PC con πDF o pide que te compartan una.";
+            return;
+        }
+
+        if (_impresoras.SelectedIndex < 0)
         {
             _estado.Text = "Elige una impresora.";
             return;
@@ -458,7 +684,7 @@ public sealed class RemotePrintPage : ContentPage
             if (etiqueta)
             {
                 _estado.Text = "Buscando etiquetas 4×6 en el documento…";
-                aEnviar.AddRange(RecortarEtiquetas(archivo.FileName, bytes));
+                aEnviar.AddRange(Nube.RecortarEtiquetas(archivo.FileName, bytes));
             }
 
             if (aEnviar.Count == 0)
@@ -493,74 +719,23 @@ public sealed class RemotePrintPage : ContentPage
         }
     }
 
-    /// <summary>
-    /// Recorta las etiquetas 4×6 que haya dentro de la hoja, en el propio móvil y sin
-    /// perder calidad (el recorte es vectorial). Así al PC solo le llega lo que hay que
-    /// imprimir y el resultado es idéntico al que se ve aquí.
-    /// </summary>
-    private static List<(string Nombre, byte[] Contenido)> RecortarEtiquetas(string nombre, byte[] contenido)
-    {
-        var resultado = new List<(string Nombre, byte[] Contenido)>();
-
-        try
-        {
-            using var documento = PdfiumDocument.Load(contenido);
-
-            var detectadas = LabelDetector
-                .Order(LabelDetector.DetectDocument(
-                    documento,
-                    new LabelDetectionOptions { LabelSize = LabelSize.FourBySix },
-                    cancellationToken: CancellationToken.None))
-                .ToList();
-
-            if (detectadas.Count == 0)
-            {
-                return resultado;
-            }
-
-            var recortadas = LabelExtractor.CreateSeparateDocuments(
-                contenido,
-                detectadas,
-                new LabelExportOptions { LabelSize = LabelSize.FourBySix, RotateToFitLabel = true });
-
-            var baseNombre = System.IO.Path.GetFileNameWithoutExtension(nombre);
-            for (var i = 0; i < recortadas.Count; i++)
-            {
-                resultado.Add(($"{baseNombre}-etiqueta-{i + 1}.pdf", recortadas[i]));
-            }
-        }
-        catch (Exception)
-        {
-            // Si el documento no se puede analizar, se envía tal cual: mejor eso que nada.
-            resultado.Clear();
-        }
-
-        return resultado;
-    }
-
     private async Task SalirAsync()
     {
-        SecureStorage.Default.Remove(ClaveToken);
+        SecureStorage.Default.Remove(Nube.ClaveToken);
         _cliente?.Dispose();
         _cliente = null;
         _servicio = null;
 
-        _correo.IsVisible = true;
-        _clave.IsVisible = true;
-        _entrar.IsVisible = true;
-        _enviar.IsVisible = false;
-        _salir.IsVisible = false;
-        _actualizar.IsVisible = false;
-        _cuenta.IsVisible = false;
-        _cuenta.Text = string.Empty;
+        _bloqueEntrada.IsVisible = true;
+        _bloqueSesion.IsVisible = false;
         _impresoras.Items.Clear();
+        _impresoras.SelectedIndex = -1;
+        _listaImpresoras.Clear();
         _historial.Clear();
         _resumenHistorial.Text = string.Empty;
-
-        if (_tarjetaImpresora is not null)
-        {
-            _tarjetaImpresora.IsVisible = false;
-        }
+        _email.Text = string.Empty;
+        _tarjetaImpresoras.IsVisible = false;
+        _tarjetaEnviar.IsVisible = false;
 
         _estado.Text = "Sesión cerrada.";
 

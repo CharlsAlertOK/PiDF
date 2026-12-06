@@ -23,11 +23,14 @@ verlo, sin cuenta y sin conexión; lo demás son opciones al lado.
    aparece en «Abrir con» de Archivos, Correo, WhatsApp… y puede quedar como
    visor predeterminado.
 3. **Crear un PDF** tamaño carta con fotos, en el propio teléfono.
-4. **Imprimir a distancia** (opción aparte): iniciar sesión con correo y
-   contraseña (Supabase Auth), elegir la impresora del PC y enviar el trabajo.
-5. **Detectar etiquetas 4×6** y recortarlas en el propio móvil, para que lo que se
-   envíe ya esté listo para imprimir.
-6. **Historial**: ver qué se ha impreso, descargar los archivos, reenviar y borrar.
+4. **Cuenta** (opción aparte): crear la cuenta, entrar, ver el plan y los puntos,
+   pagar o renovar la licencia con Stripe, gestionar la suscripción y cambiar la
+   contraseña o recuperarla por código de correo.
+5. **Imprimir en el PC** desde el propio documento: al imprimir se mira qué
+   impresoras tiene la cuenta (las de tu PC o las que te comparta otra cuenta) y,
+   si no hay ninguna, se dice en vez de fallar. Si la impresora es de etiquetas,
+   antes se recortan las 4×6 en el móvil, sin perder calidad.
+6. **Historial**: ver qué se ha impreso, descargar los archivos y borrar.
 
 El móvil **envía**, no imprime: la impresión la hace el PC que esté como servidor.
 
@@ -75,7 +78,8 @@ android/
     Views/
       StartPage.cs        Inicio: abrir, crear desde fotos, imprimir a distancia
       ViewerPage.cs       Visor y herramientas del PDF
-      RemotePrintPage.cs  Cuenta, impresora del PC, envío e historial
+      AccountPage.cs      Cuenta: entrar o crearla, licencia, impresoras e historial
+      Cloud.cs            Cliente de la nube, Stripe y recorte de etiquetas
       SignaturePadPage.cs Firma con el dedo
     Platforms/Android/    MainActivity (visor de PDF del sistema) y PdfIntent
   README.md               Este archivo

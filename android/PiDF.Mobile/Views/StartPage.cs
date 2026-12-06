@@ -38,7 +38,7 @@ public sealed class StartPage : ContentPage
                     Accion("Abrir un PDF", "Del teléfono, Descargas o la nube", AbrirAsync, destacada: true),
                     Accion("Crear un PDF con fotos", "Una página por foto, tamaño carta", CrearDesdeFotosAsync),
                     new BoxView { HeightRequest = 1, Color = Color.FromArgb("#1B2128") },
-                    Accion("Imprimir a distancia", "Manda el PDF a las impresoras del PC", ImprimirAsync),
+                    Accion("Cuenta", "Crear cuenta, licencia e impresoras del PC", CuentaAsync),
                     _estado,
                     new Label
                     {
@@ -133,8 +133,8 @@ public sealed class StartPage : ContentPage
         await Navigation.PushAsync(new ViewerPage(archivo.FileName, memoria.ToArray()));
     }
 
-    private async Task ImprimirAsync()
-        => await Navigation.PushAsync(new RemotePrintPage());
+    private async Task CuentaAsync()
+        => await Navigation.PushAsync(new AccountPage());
 
     /// <summary>
     /// Convierte una o varias fotos en un PDF tamaño carta con una página por imagen,

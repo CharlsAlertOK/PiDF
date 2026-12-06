@@ -1,0 +1,217 @@
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text.Json;
+using PiDF.Cloud;
+using PiDF.Labels;
+using PiDF.Pdfium;
+
+namespace PiDF.Mobile.Views;
+
+/// <summary>
+/// Lo que comparten la cuenta y la impresión: el cliente de la nube, la cuenta que
+/// tiene las impresoras y el envío de un PDF al PC.
+/// </summary>
+internal static class Nube
+{
+    /// <summary>Clave pública (anon): es segura en el cliente, los permisos los decide RLS.</summary>
+    public const string ClavePublica = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imd5enp1Ym1sd2xnam12emRibXZpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYzMzIzNTQsImV4cCI6MjExMTkwODM1NH0.F7TkLHJIfIhjisWicL0N1c2rdo47KhgcbXb8uNDTxUI";
+
+    public const string UrlProyecto = "https://gyzzubmlwlgjmvzdbmvi.supabase.co";
+
+    public const string ClaveToken = "pidf.refresh";
+
+    private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(30) };
+
+    public static SupabaseClient CrearCliente()
+        => new(new CloudOptions
+        {
+            Url = new Uri(UrlProyecto),
+            AnonKey = ClavePublica,
+            DeviceName = DeviceInfo.Current.Name ?? "Android",
+            Platform = "android",
+        });
+
+    /// <summary>Cliente con la sesión guardada, o null si no hay o ya no vale.</summary>
+    public static async Task<SupabaseClient?> ConSesionAsync()
+    {
+        var token = await SecureStorage.Default.GetAsync(ClaveToken);
+        if (string.IsNullOrWhiteSpace(token))
+        {
+            return null;
+        }
+
+        var cliente = CrearCliente();
+
+        try
+        {
+            await cliente.ResumeAsync(token, CancellationToken.None);
+            return cliente;
+        }
+        catch (Exception)
+        {
+            cliente.Dispose();
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// La cuenta cuyas impresoras puede usar esta sesión: una cuenta compartida
+    /// contigo con impresoras o, si no hay, la tuya.
+    /// </summary>
+    public static async Task<CloudPrintService> ServicioAsync(SupabaseClient cliente, CancellationToken cancellationToken)
+    {
+        var cuenta = await CloudAccounts.EnsureAsync(cliente, cancellationToken);
+        var cuentas = await CloudAccounts.ListAsync(cliente, cancellationToken);
+
+        CloudAccountInfo? elegida = null;
+        foreach (var opcion in cuentas)
+        {
+            if (!opcion.IsMine && opcion.PrinterCount > 0)
+            {
+                elegida = opcion;
+                break;
+            }
+        }
+
+        elegida ??= cuentas.Count > 0 ? cuentas[0] : null;
+        return new CloudPrintService(cliente, elegida?.Id ?? cuenta.Id);
+    }
+
+    /// <summary>Pide a la nube una dirección de Stripe (pago o gestión) y la abre.</summary>
+    public static async Task AbrirStripeAsync(SupabaseClient cliente, string funcion, object cuerpo)
+    {
+        await cliente.EnsureFreshSessionAsync(CancellationToken.None);
+
+        using var peticion = new HttpRequestMessage(HttpMethod.Post, $"{UrlProyecto}/functions/v1/{funcion}")
+        {
+            Content = JsonContent.Create(cuerpo),
+        };
+
+        peticion.Headers.Authorization = new AuthenticationHeaderValue("Bearer", cliente.Session!.AccessToken);
+        peticion.Headers.Add("apikey", ClavePublica);
+
+        using var respuesta = await Http.SendAsync(peticion);
+        var texto = await respuesta.Content.ReadAsStringAsync();
+
+        if (!respuesta.IsSuccessStatusCode)
+        {
+            throw new InvalidOperationException(DescribeError(texto));
+        }
+
+        using var documento = JsonDocument.Parse(texto);
+        if (!documento.RootElement.TryGetProperty("url", out var url) || url.GetString() is not { } direccion)
+        {
+            throw new InvalidOperationException("La respuesta no traía la dirección de pago.");
+        }
+
+        await Launcher.Default.OpenAsync(new Uri(direccion));
+    }
+
+    /// <summary>Plan, puntos y caducidad de la cuenta, tal como los cuenta la nube.</summary>
+    public static async Task<(string Plan, string Puntos)> PlanAsync(SupabaseClient cliente)
+    {
+        var resultado = await cliente.RpcAsync("my_credits", new { }, CancellationToken.None);
+
+        JsonElement fila = resultado.ValueKind switch
+        {
+            JsonValueKind.Array when resultado.GetArrayLength() > 0 => resultado[0],
+            JsonValueKind.Object => resultado,
+            _ => default,
+        };
+
+        if (fila.ValueKind != JsonValueKind.Object)
+        {
+            return ("Plan gratuito", "Sin puntos todavía.");
+        }
+
+        var plan = fila.TryGetProperty("plan_code", out var codigo) && codigo.ValueKind == JsonValueKind.String
+            ? codigo.GetString()
+            : null;
+
+        var nombre = string.IsNullOrWhiteSpace(plan)
+            ? "Plan gratuito"
+            : plan switch
+            {
+                "ilimitado_mes" or "ilimitado_ano" => "Plan ilimitado",
+                _ => "Plan de puntos",
+            };
+
+        var saldo = fila.TryGetProperty("balance", out var puntos) && puntos.ValueKind == JsonValueKind.Number
+            ? puntos.GetInt32()
+            : 0;
+
+        if (fila.TryGetProperty("next_expiry", out var caduca)
+            && caduca.ValueKind == JsonValueKind.String
+            && DateTimeOffset.TryParse(caduca.GetString(), out var fecha))
+        {
+            return (nombre, saldo == 1
+                ? $"1 punto · caduca el {fecha.ToLocalTime():d}"
+                : $"{saldo} puntos · caducan el {fecha.ToLocalTime():d}");
+        }
+
+        return (nombre, saldo == 1 ? "1 punto disponible." : $"{saldo} puntos disponibles.");
+    }
+
+    /// <summary>
+    /// Recorta las etiquetas 4×6 que haya dentro de la hoja, en el propio móvil y sin
+    /// perder calidad (el recorte es vectorial). Así al PC solo le llega lo que hay que
+    /// imprimir y el resultado es idéntico al que se ve aquí.
+    /// </summary>
+    public static List<(string Nombre, byte[] Contenido)> RecortarEtiquetas(string nombre, byte[] contenido)
+    {
+        var resultado = new List<(string Nombre, byte[] Contenido)>();
+
+        try
+        {
+            using var documento = PdfiumDocument.Load(contenido);
+
+            var detectadas = LabelDetector
+                .Order(LabelDetector.DetectDocument(
+                    documento,
+                    new LabelDetectionOptions { LabelSize = LabelSize.FourBySix },
+                    cancellationToken: CancellationToken.None))
+                .ToList();
+
+            if (detectadas.Count == 0)
+            {
+                return resultado;
+            }
+
+            var recortadas = LabelExtractor.CreateSeparateDocuments(
+                contenido,
+                detectadas,
+                new LabelExportOptions { LabelSize = LabelSize.FourBySix, RotateToFitLabel = true });
+
+            var baseNombre = System.IO.Path.GetFileNameWithoutExtension(nombre);
+            for (var i = 0; i < recortadas.Count; i++)
+            {
+                resultado.Add(($"{baseNombre}-etiqueta-{i + 1}.pdf", recortadas[i]));
+            }
+        }
+        catch (Exception)
+        {
+            // Si el documento no se puede analizar, se envía tal cual: mejor eso que nada.
+            resultado.Clear();
+        }
+
+        return resultado;
+    }
+
+    private static string DescribeError(string texto)
+    {
+        try
+        {
+            using var documento = JsonDocument.Parse(texto);
+            if (documento.RootElement.TryGetProperty("error", out var error))
+            {
+                return error.GetString() ?? "No se pudo completar la operación.";
+            }
+        }
+        catch (JsonException)
+        {
+            // Sin JSON: se usa el texto tal cual.
+        }
+
+        return string.IsNullOrWhiteSpace(texto) ? "No se pudo completar la operación." : texto;
+    }
+}
