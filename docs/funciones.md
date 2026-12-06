@@ -50,8 +50,8 @@ interfaz, archivos, notificaciones y el binario de PDFium.
 | Función | Dónde | Windows | Android | iOS |
 |---|---|---|---|---|
 | Resaltar, subrayar, tachar | `PiDF.Annotations` | **Hecho** (arrastrar sobre la página) | Hecho (resaltar) | Planificado |
-| Notas y comentarios con autor y fecha | igual | **Hecho** (pide el texto y guarda autor y fecha) | En curso (nota simple, sin autor) | Planificado |
-| Lápiz, rectángulo, flecha, texto, sello | igual | **Hecho** (lápiz y flecha) | Hecho (lápiz, recuadro, flecha, texto y tapar) | Planificado |
+| Notas y comentarios con autor y fecha | igual | **Hecho** (se leen con doble clic o con el botón derecho, y se pueden quitar) | En curso (nota simple, sin autor) | Planificado |
+| Lápiz, rectángulo, flecha, texto, sello | igual | **Hecho** (el recuadro usa el color y el grosor elegidos; las marcas se pintan dentro de la página) | Hecho (lápiz, recuadro, flecha, texto y tapar) | Planificado |
 | Guardar como anotaciones reales del PDF | `FPDFPage_CreateAnnot` | **Hecho** (probado) | Hecho | Planificado |
 | Importar / exportar XFDF | `PiDF.Annotations` | **Hecho** (lee las anotaciones del PDF y las devuelve al documento) | Planificado | Planificado |
 
@@ -73,7 +73,7 @@ interfaz, archivos, notificaciones y el binario de PDFium.
 | Escribir texto nuevo encima de la página | `PiDF.Pdfium` | **Hecho** (recuadro, tamaño y color) | **Hecho** (Más → Escribir texto) | Planificado |
 | Tapar una zona para corregirla sin borrarla | `PiDF.Pdfium` | **Hecho** (relleno opaco; el contenido sigue debajo) | **Hecho** (Más → Tapar una zona) | Planificado |
 | Mover y editar líneas de texto existentes | `PiDF.Pdf` + PDFium | **Hecho** en la práctica: se tapa y se escribe encima (no se reescribe el contenido original) | Planificado | Planificado |
-| Mover, escalar y sustituir imágenes | igual | **Hecho** (añadir, mover arrastrando y escalar) | Planificado | Planificado |
+| Mover, escalar y sustituir imágenes | igual | **Hecho** (herramienta de mano: el contorno sigue al ratón; también con el botón derecho) | Planificado | Planificado |
 | Editar enlaces | igual | **Hecho** (cinta: Enlace, arrastra la zona y escribe la dirección) | Planificado | Planificado |
 
 ### Módulo 5 · Formularios (E6)
@@ -81,7 +81,7 @@ interfaz, archivos, notificaciones y el binario de PDFium.
 | Función | Dónde | Windows | Android | iOS |
 |---|---|---|---|---|
 | Rellenar campos (texto y casilla) | `PiDF.Pdfium` | **Hecho** | Planificado | Planificado |
-| Crear campos nuevos | `PiDF.PdfWrite` | **Hecho** (texto y casilla, dibujados a mano) | — | — |
+| Crear campos nuevos | `PiDF.PdfWrite` | **Hecho** (texto, casilla con varias opciones y zona de firma; en columna o en fila) | — | — |
 | Aplanar el formulario | igual | **Hecho** | Planificado | Planificado |
 | Importar / exportar FDF y XFDF | `Fdf`, `Xfdf` | **Hecho** (FDF de datos de formulario y XFDF de anotaciones) | Planificado | Planificado |
 
