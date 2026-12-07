@@ -58,24 +58,24 @@ Supabase para los correos que **envía** la aplicación.
 
 ### Estado del cambio a `pidf.app` (7 de diciembre de 2026)
 
-En la cuenta de Zoho hay un solo dominio, `buysupply365.com`, que ocupa la plaza del plan
-gratuito (*Mail Free*: un dominio). Para poner `pidf.app` hay que quitar antes el viejo:
+**Hecho:**
 
-1. Entrar en <https://mailadmin.zoho.com> con la cuenta de superadministrador
-   (`main.techsolutions.llc@gmail.com`).
-2. **Dominios → ⋯ → Eliminar dominio** sobre `buysupply365.com`. Zoho pedirá **confirmar la
-   contraseña** (y un código si hay verificación en dos pasos): es una reautenticación
-   obligatoria, sin ella la operación devuelve `400 / Z223 Invalid Access`.
-   Si la ventana de confirmación se cierra, hay que volver a iniciar sesión en Zoho.
-3. **Dominios → Añadir** y escribir `pidf.app`. Zoho muestra un TXT de verificación.
-4. En Cloudflare → `pidf.app` → DNS: añadir ese TXT, esperar a que verifique.
-5. Añadir los MX que indique Zoho (`mx.zoho.com` 10, `mx2.zoho.com` 20, `mx3.zoho.com` 50) y
-   el CNAME de DKIM que genere el panel (`zmail._domainkey`).
-6. **Usuarios → Añadir**: `support@pidf.app`, con la contraseña que se quiera.
+- `buysupply365.com` eliminado de Zoho (el plan *Mail Free* admite un solo dominio, así que
+  había que liberar la plaza). Al borrarlo se pierden sus buzones, incluido
+  `techsolutionsllc@buysupply365.com`.
+- `pidf.app` añadido y **verificado** por TXT. Zoho lo marca como **Completado**.
+- **MX** en Cloudflare: `mx.zoho.com` (10), `mx2.zoho.com` (20), `mx3.zoho.com` (50).
+- **SPF**: `v=spf1 include:spf.brevo.com include:zoho.com ~all` (sirven Zoho y Brevo).
+- **DKIM** de Zoho en `zmail._domainkey` (TXT) y el de Brevo en sus dos CNAME.
+- El panel de Zoho muestra **MX 1/1, SPF 1/1 y DKIM 1/1**.
 
-Ya hecho: el **SPF** de `pidf.app` incluye a los dos proveedores
-(`v=spf1 include:spf.brevo.com include:zoho.com ~all`), así que los correos que envíe Zoho y
-los que envía Brevo pasan la autenticación. El DKIM de Brevo sigue en sus dos CNAME.
+**Pendiente:** crear el buzón `support@pidf.app` en **Usuarios → Añadir**. A la consola le
+cuesta completar altas y bajas de usuarios: las operaciones destructivas piden reautenticar la
+contraseña (`400 / Z223`) y el alta devuelve «Invalid Input», así que conviene hacerlo con la
+sesión recién confirmada y con la ventana de verificación sin cerrar.
+
+Si se prefiere algo inmediato sin contraseña, un **grupo** (`support@pidf.app` → reenvío al
+correo personal) recibe igual y no necesita buzón propio.
 
 ## Lo que un usuario ve en su panel
 
