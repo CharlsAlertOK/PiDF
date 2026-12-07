@@ -5,6 +5,7 @@ using PiDF.Core.Imaging;
 using PiDF.Labels;
 using PiDF.Pdf;
 using PiDF.Pdfium;
+using PiDF.PdfWrite;
 
 namespace PiDF.Mobile.Views;
 
@@ -151,7 +152,9 @@ public sealed class ViewerPage : ContentPage
             "Anotar",
             "Escribir texto",
             "Tapar una zona",
+            "Redactar una zona",
             "Recortar zona",
+            "Documento y seguridad",
             "Firmar",
             "Firmar dibujando",
             "Mi firma guardada");
@@ -200,8 +203,14 @@ public sealed class ViewerPage : ContentPage
             case "Tapar una zona":
                 PrepareCover();
                 break;
+            case "Redactar una zona":
+                PrepareRedaction();
+                break;
             case "Recortar zona":
                 PrepareCrop();
+                break;
+            case "Documento y seguridad":
+                await DocumentoSeguridadAsync();
                 break;
             case "Firmar":
                 await StampSignatureAsync();
@@ -937,6 +946,9 @@ public sealed class ViewerPage : ContentPage
             case "recortar":
                 await PlaceCropAsync(pageIndex, posicion, anchoPintado, altoPintado);
                 return;
+            case "redactar":
+                await PlaceRedactionAsync(pageIndex, posicion, anchoPintado, altoPintado);
+                return;
             default:
                 await PlaceAnnotationAsync(pageIndex, posicion, anchoPintado, altoPintado);
                 return;
@@ -1163,6 +1175,499 @@ public sealed class ViewerPage : ContentPage
             _estado.Text = $"No se pudo tapar: {exception.Message}";
         }
     }
+
+    /// <summary>
+    /// Redacta de verdad: al marcar la zona con dos toques, el contenido que cae dentro se
+    /// borra del archivo (no se tapa) y el hueco queda en negro.
+    /// </summary>
+    private void PrepareRedaction()
+    {
+        _modoEdicion = "redactar";
+        _pendiente = null;
+        _esquinaRecorte = null;
+        _estado.Text = "Toca una esquina de lo que quieres eliminar; después, la esquina opuesta.";
+    }
+
+    private async Task PlaceRedactionAsync(int pageIndex, Point? posicion, int anchoPintado, int altoPintado)
+    {
+        if (posicion is null || anchoPintado <= 0 || altoPintado <= 0)
+        {
+            return;
+        }
+
+        var x = posicion.Value.X / anchoPintado * 100;
+        var y = posicion.Value.Y / altoPintado * 100;
+
+        if (_esquinaRecorte is null || _paginaRecorte != pageIndex)
+        {
+            _paginaRecorte = pageIndex;
+            _esquinaRecorte = new Point(x, y);
+            _estado.Text = "Primera esquina marcada. Toca la esquina opuesta para redactar.";
+            return;
+        }
+
+        var primera = _esquinaRecorte.Value;
+        var izquierda = Math.Min(primera.X, x);
+        var derecha = Math.Max(primera.X, x);
+        var arriba = Math.Min(primera.Y, y);
+        var abajo = Math.Max(primera.Y, y);
+
+        if (derecha - izquierda < 2 || abajo - arriba < 1)
+        {
+            _estado.Text = "La zona es demasiado pequeña. Toca una esquina más alejada.";
+            return;
+        }
+
+        _esquinaRecorte = null;
+        _modoEdicion = null;
+
+        var seguir = await DisplayAlertAsync(
+            "Redactar la zona",
+            $"Se borrará el contenido que hay dentro de la zona de la página {pageIndex + 1}. Esto no se puede deshacer: guarda antes una copia si la necesitas.",
+            "Redactar",
+            "Cancelar");
+
+        if (!seguir)
+        {
+            _estado.Text = "Redacción cancelada.";
+            return;
+        }
+
+        try
+        {
+            _estado.Text = "Borrando el contenido…";
+            await Task.Yield();
+
+            double anchoPagina;
+            double altoPagina;
+            using (var documento = PdfiumDocument.Load(_contenido, _clave))
+            {
+                using var pagina = documento.LoadPage(pageIndex);
+                anchoPagina = pagina.Width;
+                altoPagina = pagina.Height;
+            }
+
+            var area = new RedactionArea(
+                pageIndex,
+                izquierda / 100 * anchoPagina,
+                arriba / 100 * altoPagina,
+                derecha / 100 * anchoPagina,
+                abajo / 100 * altoPagina);
+
+            var contenido = _contenido;
+            var clave = _clave;
+            var (borrados, salida) = await Task.Run(() =>
+            {
+                var cuantos = PdfStamping.Redact(contenido, [area], out var resultado, clave);
+                return (cuantos, resultado);
+            });
+
+            _contenido = salida;
+
+            await RenderAsync();
+
+            _estado.Text = borrados == 0
+                ? $"No había contenido dentro de la zona de la página {pageIndex + 1}: solo se puso el recuadro negro."
+                : $"Redactado: {borrados} objeto(s) borrados de la página {pageIndex + 1}. El texto ya no se puede extraer.";
+        }
+        catch (Exception exception)
+        {
+            _estado.Text = $"No se pudo redactar: {exception.Message}";
+        }
+    }
+
+    /// <summary>Lo que se aplica al documento entero: formularios, contraseña, peso y marcas.</summary>
+    private async Task DocumentoSeguridadAsync()
+    {
+        var opcion = await DisplayActionSheetAsync(
+            "Documento y seguridad",
+            "Cancelar",
+            null,
+            "Rellenar el formulario",
+            "Aplanar el formulario",
+            "Exportar los datos del formulario",
+            "Importar datos de un formulario",
+            "Proteger con contraseña",
+            "Quitar la contraseña",
+            "Comprimir el PDF",
+            "Poner una marca de agua",
+            "Numerar las páginas");
+
+        switch (opcion)
+        {
+            case "Rellenar el formulario":
+                await FillFormAsync();
+                break;
+            case "Aplanar el formulario":
+                FlattenForm();
+                break;
+            case "Exportar los datos del formulario":
+                await ExportFdfAsync();
+                break;
+            case "Importar datos de un formulario":
+                await ImportFdfAsync();
+                break;
+            case "Proteger con contraseña":
+                await ProtectAsync();
+                break;
+            case "Quitar la contraseña":
+                await UnprotectAsync();
+                break;
+            case "Comprimir el PDF":
+                await CompressAsync();
+                break;
+            case "Poner una marca de agua":
+                await WatermarkAsync();
+                break;
+            case "Numerar las páginas":
+                await NumberPagesAsync();
+                break;
+        }
+    }
+
+    /// <summary>Lista los campos del formulario y deja escribir los nuevos valores.</summary>
+    private async Task FillFormAsync()
+    {
+        try
+        {
+            var contenido = _contenido;
+            var clave = _clave;
+            var campos = await Task.Run(() => PdfPageOperations.GetFormFields(contenido, clave));
+
+            if (campos.Count == 0)
+            {
+                _estado.Text = "Este documento no tiene campos de formulario.";
+                return;
+            }
+
+            var formulario = new FormFieldsPage(_nombre, campos);
+            await Navigation.PushModalAsync(formulario);
+            var valores = await formulario.Result;
+
+            if (valores is null || valores.Count == 0)
+            {
+                _estado.Text = "No has cambiado ningún campo.";
+                return;
+            }
+
+            var relleno = await Task.Run(() => PdfPageOperations.FillForm(contenido, valores, out _, clave));
+            _contenido = relleno;
+            await RenderAsync();
+            _estado.Text = string.Create(
+                CultureInfo.CurrentCulture,
+                $"Formulario rellenado: {valores.Count} campo(s). Los valores quedan guardados en el PDF; el visor no redibuja los campos, así que se ven al abrirlo en tu lector.");
+        }
+        catch (Exception exception)
+        {
+            _estado.Text = $"No se pudo rellenar el formulario: {exception.Message}";
+        }
+    }
+
+    /// <summary>Fija las anotaciones y los campos: dejan de poder editarse.</summary>
+    private void FlattenForm()
+    {
+        try
+        {
+            _estado.Text = "Aplanando…";
+            var contenido = _contenido;
+            var aplanadas = PdfStamping.FlattenForm(contenido, out var resultado, _clave);
+
+            if (aplanadas == 0)
+            {
+                _estado.Text = "No había nada que aplanar.";
+                return;
+            }
+
+            _contenido = resultado;
+            _ = RenderAsync();
+            _estado.Text = $"Formulario aplanado en {aplanadas} página(s): ya no se puede editar.";
+        }
+        catch (Exception exception)
+        {
+            _estado.Text = $"No se pudo aplanar: {exception.Message}";
+        }
+    }
+
+    /// <summary>Guarda los valores del formulario en un FDF, que entienden Acrobat y Foxit.</summary>
+    private async Task ExportFdfAsync()
+    {
+        try
+        {
+            var contenido = _contenido;
+            var clave = _clave;
+            var campos = await Task.Run(() => PdfPageOperations.GetFormFields(contenido, clave));
+
+            if (campos.Count == 0)
+            {
+                _estado.Text = "Este documento no tiene campos que guardar.";
+                return;
+            }
+
+            var fdf = Fdf.Write(campos);
+            await ShareAsync(fdf, $"{Path.GetFileNameWithoutExtension(_nombre)}-formulario.fdf");
+            _estado.Text = $"Datos de {campos.Count} campo(s) listos para guardar o enviar.";
+        }
+        catch (Exception exception)
+        {
+            _estado.Text = $"No se pudieron exportar los datos: {exception.Message}";
+        }
+    }
+
+    /// <summary>Rellena el formulario con los valores de un FDF que elija el usuario.</summary>
+    private async Task ImportFdfAsync()
+    {
+        try
+        {
+            var archivo = await FilePicker.Default.PickAsync(new PickOptions { PickerTitle = "Elige el archivo FDF" });
+            if (archivo is null)
+            {
+                return;
+            }
+
+            using var origen = await archivo.OpenReadAsync();
+            using var memoria = new MemoryStream();
+            await origen.CopyToAsync(memoria);
+
+            var valores = Fdf.Read(memoria.ToArray());
+            if (valores.Count == 0)
+            {
+                _estado.Text = "Ese archivo no trae datos de formulario.";
+                return;
+            }
+
+            var contenido = _contenido;
+            var clave = _clave;
+            _contenido = await Task.Run(() => PdfPageOperations.FillForm(contenido, valores, out _, clave));
+            await RenderAsync();
+            _estado.Text = $"Datos importados: {valores.Count} campo(s).";
+        }
+        catch (Exception exception)
+        {
+            _estado.Text = $"No se pudieron importar los datos: {exception.Message}";
+        }
+    }
+
+    /// <summary>Cifra el documento con AES-256 y una contraseña de apertura.</summary>
+    private async Task ProtectAsync()
+    {
+        if (_clave is not null)
+        {
+            _estado.Text = "Este documento ya está protegido con contraseña.";
+            return;
+        }
+
+        var clave = await DisplayPromptAsync(
+            "Proteger con contraseña",
+            "Contraseña para abrir el PDF",
+            "Seguir",
+            "Cancelar",
+            "mínimo 4 caracteres",
+            40);
+
+        if (string.IsNullOrWhiteSpace(clave))
+        {
+            return;
+        }
+
+        if (clave.Length < 4)
+        {
+            _estado.Text = "La contraseña necesita al menos 4 caracteres.";
+            return;
+        }
+
+        var repetida = await DisplayPromptAsync(
+            "Repite la contraseña",
+            "Escríbela otra vez para asegurarte",
+            "Proteger",
+            "Cancelar",
+            "contraseña",
+            40);
+
+        if (!string.Equals(clave, repetida, StringComparison.Ordinal))
+        {
+            _estado.Text = "Las contraseñas no coinciden; no se ha cambiado nada.";
+            return;
+        }
+
+        var permisos = await DisplayActionSheetAsync(
+            "Sin la contraseña, ¿qué se puede hacer?",
+            "Cancelar",
+            null,
+            "Todo",
+            "Solo leer (ni copiar ni editar)");
+
+        if (permisos is null or "Cancelar")
+        {
+            return;
+        }
+
+        try
+        {
+            _estado.Text = "Cifrando con AES-256…";
+            await Task.Yield();
+
+            var contenido = _contenido;
+            var opciones = permisos == "Todo" ? PdfPermissions.All : PdfPermissions.ReadOnly;
+            var protegido = await Task.Run(() => PdfProtector.Protect(contenido, clave, null, opciones));
+
+            // El documento abierto se queda como estaba: así se puede seguir editando y, si
+            // hace falta, volver a protegerlo. Lo que se guarda es la copia cifrada.
+            await RenderAsync();
+            await ShareAsync(protegido, NombreConSufijo("-protegido"));
+
+            _estado.Text = "Copia protegida con AES-256 lista para guardar. El documento abierto sigue sin contraseña para que puedas seguir editándolo.";
+        }
+        catch (Exception exception)
+        {
+            _estado.Text = $"No se pudo proteger: {exception.Message}";
+        }
+    }
+
+    /// <summary>Quita la contraseña de un documento que ya está abierto con ella.</summary>
+    private async Task UnprotectAsync()
+    {
+        if (_clave is null)
+        {
+            _estado.Text = "Este documento no está protegido con contraseña.";
+            return;
+        }
+
+        try
+        {
+            _estado.Text = "Quitando la contraseña…";
+            await Task.Yield();
+
+            var contenido = _contenido;
+            var clave = _clave;
+            _contenido = await Task.Run(() => PdfProtector.RemoveProtection(contenido, clave));
+            _clave = null;
+
+            await RenderAsync();
+            _estado.Text = "Contraseña y cifrado quitados. Comparte el PDF para guardarlo sin clave.";
+        }
+        catch (Exception exception)
+        {
+            _estado.Text = $"No se pudo quitar la contraseña: {exception.Message}";
+        }
+    }
+
+    /// <summary>Limpia objetos y datos que sobran y dice cuánto se ha ahorrado.</summary>
+    private async Task CompressAsync()
+    {
+        try
+        {
+            _estado.Text = "Comprimiendo…";
+            await Task.Yield();
+
+            var contenido = _contenido;
+            var clave = _clave;
+            var (resultado, ahorrado) = await Task.Run(() =>
+            {
+                var bytes = PdfOptimizer.Rewrite(contenido, out var ahorro, clave);
+                return (bytes, ahorro);
+            });
+
+            if (ahorrado <= 0)
+            {
+                _estado.Text = "El documento ya estaba limpio: no se ha podido quitar nada.";
+                return;
+            }
+
+            _contenido = resultado;
+            await RenderAsync();
+
+            var antes = contenido.Length / 1024.0;
+            var ahora = resultado.Length / 1024.0;
+            _estado.Text = string.Create(
+                CultureInfo.CurrentCulture,
+                $"Comprimido: de {antes:0} KB a {ahora:0} KB.");
+        }
+        catch (Exception exception)
+        {
+            _estado.Text = $"No se pudo comprimir: {exception.Message}";
+        }
+    }
+
+    /// <summary>Pone un texto en diagonal, transparente, encima de todas las páginas.</summary>
+    private async Task WatermarkAsync()
+    {
+        var texto = await DisplayPromptAsync(
+            "Marca de agua",
+            "Texto que aparecerá en diagonal sobre las páginas",
+            "Poner",
+            "Cancelar",
+            "por ejemplo: COPIA",
+            40);
+
+        if (string.IsNullOrWhiteSpace(texto))
+        {
+            return;
+        }
+
+        try
+        {
+            _estado.Text = "Poniendo la marca de agua…";
+            await Task.Yield();
+
+            var contenido = _contenido;
+            var clave = _clave;
+            var opciones = new WatermarkOptions { Text = texto };
+            _contenido = await Task.Run(() => PdfStamping.AddWatermark(contenido, opciones, clave));
+
+            await RenderAsync();
+            _estado.Text = $"Marca de agua «{texto}» puesta en todas las páginas.";
+        }
+        catch (Exception exception)
+        {
+            _estado.Text = $"No se pudo poner la marca: {exception.Message}";
+        }
+    }
+
+    /// <summary>Numera las páginas abajo al centro, con el formato «n / total».</summary>
+    private async Task NumberPagesAsync()
+    {
+        var formato = await DisplayPromptAsync(
+            "Numerar las páginas",
+            "Usa {n} para el número y {total} para el total",
+            "Numerar",
+            "Cancelar",
+            "{n} / {total}",
+            40,
+            initialValue: "{n} / {total}");
+
+        if (formato is null)
+        {
+            return;
+        }
+
+        // Si se deja vacío se usa el formato de siempre.
+        if (string.IsNullOrWhiteSpace(formato))
+        {
+            formato = "{n} / {total}";
+        }
+
+        try
+        {
+            _estado.Text = "Numerando…";
+            await Task.Yield();
+
+            var contenido = _contenido;
+            var clave = _clave;
+            var opciones = new PageNumberOptions { Format = formato };
+            _contenido = await Task.Run(() => PdfStamping.AddPageNumbers(contenido, opciones, clave));
+
+            await RenderAsync();
+            _estado.Text = "Páginas numeradas abajo al centro.";
+        }
+        catch (Exception exception)
+        {
+            _estado.Text = $"No se pudo numerar: {exception.Message}";
+        }
+    }
+
+    /// <summary>Nombre de archivo con un sufijo antes de la extensión.</summary>
+    private string NombreConSufijo(string sufijo)
+        => $"{Path.GetFileNameWithoutExtension(_nombre)}{sufijo}.pdf";
 
     private async Task PlaceAnnotationAsync(int pageIndex, Point? posicion, int anchoPintado, int altoPintado)
     {

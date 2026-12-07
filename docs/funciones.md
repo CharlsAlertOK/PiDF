@@ -81,10 +81,10 @@ interfaz, archivos, notificaciones y el binario de PDFium.
 
 | Función | Dónde | Windows | Android | iOS |
 |---|---|---|---|---|
-| Rellenar campos (texto y casilla) | `PiDF.Pdfium` | **Hecho** | Planificado | Planificado |
+| Rellenar campos (texto y casilla) | `PiDF.Pdfium` | **Hecho** | **Hecho** (Más → Documento y seguridad → Rellenar el formulario) | Planificado |
 | Crear campos nuevos | `PiDF.PdfWrite` | **Hecho** (texto, casilla con varias opciones y zona de firma; en columna o en fila) | — | — |
-| Aplanar el formulario | igual | **Hecho** | Planificado | Planificado |
-| Importar / exportar FDF y XFDF | `Fdf`, `Xfdf` | **Hecho** (FDF de datos de formulario y XFDF de anotaciones) | Planificado | Planificado |
+| Aplanar el formulario | igual | **Hecho** | **Hecho** | Planificado |
+| Importar / exportar FDF y XFDF | `Fdf`, `Xfdf` | **Hecho** (FDF de datos de formulario y XFDF de anotaciones) | **Hecho** (FDF de datos; XFDF todavía no) | Planificado |
 
 > Los valores se leen y escriben en el diccionario de cada widget (`/T`, `/V`, `/FT`). Las
 > funciones `FPDFAnnot_GetFormField*` necesitan `FPDFDOC_InitFormFillEnvironment` y sin él el
@@ -107,7 +107,7 @@ interfaz, archivos, notificaciones y el binario de PDFium.
 | Añadir una página en blanco | `PdfPageOperations.AppendBlankPage` | **Hecho** | **Hecho** («Más → Añadir una página en blanco») | Planificado |
 | Añadir imágenes como páginas completas | `ImageToPdf` + `DocumentTools.Merge` | **Hecho** («Imagen a página») | Hecho (imágenes a PDF) | Planificado |
 | Unir, dividir y extraer rangos | `PiDF.Pdf` | **Hecho** (dividir pregunta: una página por archivo, partes iguales o los tramos que escribas) | **Hecho** (dividir pregunta: una página por archivo o por tramos) | Planificado |
-| Marcas de agua y numeración | `PiDF.Pdfium` | **Hecho** (texto girado, con opacidad, y numeración por posición) | Planificado | Planificado |
+| Marcas de agua y numeración | `PiDF.Pdfium` | **Hecho** (texto girado, con opacidad, y numeración por posición) | **Hecho** (diagonal transparente y formato `{n} / {total}`) | Planificado |
 | Guardado seguro con copia `.bak` | `PiDF.App` | Hecho | Planificado | Planificado |
 
 ### Módulo 7 · OCR (E8)
@@ -129,9 +129,9 @@ interfaz, archivos, notificaciones y el binario de PDFium.
 
 | Función | Dónde | Windows | Android | iOS |
 |---|---|---|---|---|
-| Cifrado AES-256 al guardar | `PiDF.PdfWrite` | **Hecho** (revisión 6 del estándar) | Planificado | Planificado |
-| Contraseña de apertura | `PiDF.PdfWrite` | **Hecho** | Planificado | Planificado |
-| Permisos (imprimir, copiar, modificar) | `PiDF.PdfWrite` | **Hecho** (imprimir, copiar, modificar, anotar, rellenar y reorganizar) | Planificado | Planificado |
+| Cifrado AES-256 al guardar | `PiDF.PdfWrite` | **Hecho** (revisión 6 del estándar) | **Hecho** (`/Encrypt` + `/AESV3`, comprobado en el móvil) | Planificado |
+| Contraseña de apertura | `PiDF.PdfWrite` | **Hecho** | **Hecho** (Más → Documento y seguridad) | Planificado |
+| Permisos (imprimir, copiar, modificar) | `PiDF.PdfWrite` | **Hecho** (imprimir, copiar, modificar, anotar, rellenar y reorganizar) | **Hecho** (todo o solo lectura) | Planificado |
 
 > PDFium no expone el cifrado al guardar, así que lo hace **PDFsharp 6** (MIT), que reescribe el
 > archivo con AES-256 y conserva el contenido. Comprobado con PDFium: sin contraseña no se abre,
@@ -141,8 +141,8 @@ interfaz, archivos, notificaciones y el binario de PDFium.
 
 | Función | Dónde | Windows | Android | iOS |
 |---|---|---|---|---|
-| Marcar zonas y eliminar el contenido de verdad | `PiDF.Pdfium` | **Hecho** | Planificado | Planificado |
-| Comprobar que no queda recuperable | `PiDF.Pdfium` | **Hecho** (el texto desaparece de la extracción) | Planificado | Planificado |
+| Marcar zonas y eliminar el contenido de verdad | `PiDF.Pdfium` | **Hecho** | **Hecho** (Más → Redactar una zona) | Planificado |
+| Comprobar que no queda recuperable | `PiDF.Pdfium` | **Hecho** (el texto desaparece de la extracción) | **Hecho** (cuenta los objetos borrados y lo avisa) | Planificado |
 
 > **Comprobado el 5 de diciembre de 2026.** La clave que faltaba era
 > `FPDFPage_GenerateContent`: sin esa llamada PDFium no escribe nada, y con ella **sí** aplica
@@ -169,7 +169,7 @@ interfaz, archivos, notificaciones y el binario de PDFium.
 | Función | Dónde | Windows | Android | iOS |
 |---|---|---|---|---|
 | Recomprimir imágenes | `PiDF.Pdf` | **Hecho** | Planificado | Planificado |
-| Subconjuntos de fuentes y limpieza de objetos | `PdfOptimizer` | En curso (limpieza de objetos hecha; falta reducir las fuentes) | Planificado | Planificado |
+| Subconjuntos de fuentes y limpieza de objetos | `PdfOptimizer` | En curso (limpieza de objetos hecha; falta reducir las fuentes) | En curso (limpieza de objetos hecha; falta reducir las fuentes) | Planificado |
 
 ### Módulo 11 · Comparar (E9)
 

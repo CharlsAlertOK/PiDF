@@ -34,6 +34,7 @@
     <ProjectReference Include="..\..\shared\PiDF.Cloud\PiDF.Cloud.csproj" />
     <ProjectReference Include="..\..\shared\PiDF.Labels\PiDF.Labels.csproj" />
     <ProjectReference Include="..\..\shared\PiDF.Pdf\PiDF.Pdf.csproj" />
+    <ProjectReference Include="..\..\windows\PiDF.PdfWrite\PiDF.PdfWrite.csproj" />
   </ItemGroup>
 
   <!-- PDFium nativo por arquitectura (lo baja build/fetch-pdfium-android.ps1).

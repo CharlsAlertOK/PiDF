@@ -8,13 +8,13 @@
 
 ## En qué punto está
 
-El desarrollo va por **E10 de E11**. Hoy el catálogo marca **82 funciones hechas en Windows** (y una en curso) y **36 en Android**; el detalle función a función está en el [catálogo por plataforma](docs/funciones.md).
+El desarrollo va por **E10 de E11**. Hoy el catálogo marca **82 funciones hechas en Windows** (y una en curso) y **45 en Android**; el detalle función a función está en el [catálogo por plataforma](docs/funciones.md).
 
 | | Windows | Android |
 |---|---|---|
-| Hechas | **82** | **36** |
-| En curso | 1 | 3 |
-| Pendientes | 0 | 33 |
+| Hechas | **82** | **45** |
+| En curso | 1 | 4 |
+| Pendientes | 0 | 23 |
 | No aplican todavía | 0 | 11 |
 | Pruebas automáticas | **202**, en verde en cada push | — |
 
@@ -28,12 +28,12 @@ El desarrollo va por **E10 de E11**. Hoy el catálogo marca **82 funciones hecha
 | Anotar y comentar (5) | 5 ✅ | 3 ✅ · 1 🚧 · 1 ⬜ |
 | Firmar (6) | 6 ✅ | 1 ✅ · 1 🚧 · 3 ⬜ · 1 ➖ |
 | Editar texto e imágenes (6) | 6 ✅ | 2 ✅ · 4 ⬜ |
-| Formularios (4) | 4 ✅ | 3 ⬜ · 1 ➖ |
-| Organizar páginas (8) | 8 ✅ | 6 ✅ · 2 ⬜ |
+| Formularios (4) | 4 ✅ | 3 ✅ · 1 ➖ |
+| Organizar páginas (8) | 8 ✅ | 7 ✅ · 1 ⬜ |
 | OCR (4) | 4 ✅ | 4 ⬜ |
-| Seguridad (3) | 3 ✅ | 3 ⬜ |
-| Redacción real (2) | 2 ✅ | 2 ⬜ |
-| Comprimir y optimizar (2) | 1 ✅ · 1 🚧 | 2 ⬜ |
+| Seguridad (3) | 3 ✅ | 3 ✅ |
+| Redacción real (2) | 2 ✅ | 2 ✅ |
+| Comprimir y optimizar (2) | 1 ✅ · 1 🚧 | 1 🚧 · 1 ⬜ |
 | Comparar (1) | 1 ✅ | 1 ➖ |
 | Convertir (3) | 3 ✅ | 3 ✅ |
 | Etiquetas 4×6 (10) | 10 ✅ | 8 ✅ · 2 ➖ |
@@ -62,9 +62,9 @@ resuelve con el **Keystore** propio de la plataforma, así que esa función no a
 - **Imágenes a PDF** con una página por imagen.
 - **Nube**: sesión, impresión remota, historial de 30 días, licencias y dispositivos.
 
-**Lo que ya funciona en Android:** entrar con correo, continuar la sesión, enviar un PDF (con detección y recorte de etiquetas 4×6), historial con descarga y borrado, visor, buscar, girar, extraer, **dividir (una página por archivo o por tramos)**, borrar, mover e insertar páginas, **añadir una página en blanco**, unir, guardar PNG y texto, anotar (resaltar, recuadro, flecha, lápiz, nota), sello de firma, **firma dibujada con el dedo** (y recordada para reutilizarla), escribir texto, tapar zonas, **recortar una zona de la hoja**, **crear una hoja en blanco** y **convertir fotos en un PDF tamaño carta**.
+**Lo que ya funciona en Android:** entrar con correo, continuar la sesión, enviar un PDF (con detección y recorte de etiquetas 4×6), historial con descarga y borrado, visor, buscar, girar, extraer, **dividir (una página por archivo o por tramos)**, borrar, mover e insertar páginas, **añadir una página en blanco**, unir, guardar PNG y texto, anotar (resaltar, recuadro, flecha, lápiz, nota), sello de firma, **firma dibujada con el dedo** (y recordada para reutilizarla), escribir texto, tapar zonas, **redactar una zona de verdad** (borra el contenido y avisa de cuántos objetos quitó), **recortar una zona de la hoja**, **crear una hoja en blanco**, **convertir fotos en un PDF tamaño carta**, **rellenar, aplanar y pasar a FDF los formularios**, **proteger con contraseña AES-256** (todo o solo lectura), **marca de agua y numeración** y **comprimir** limpiando objetos de sobra.
 
-**Lo que falta** está en la [hoja de ruta](#hoja-de-ruta). En **Windows** solo queda una cosa **en curso** —reducir los subconjuntos de fuentes al limpiar el documento— y ninguna pendiente. En **Android** falta llevar la edición de contenido (texto e imágenes), los formularios, el OCR, la seguridad y la redacción, más la nube desde el móvil.
+**Lo que falta** está en la [hoja de ruta](#hoja-de-ruta). En **Windows** solo queda una cosa **en curso** —reducir los subconjuntos de fuentes al limpiar el documento— y ninguna pendiente. En **Android** falta llevar la edición de imágenes y enlaces, el OCR, la firma con certificado y buena parte de la nube desde el móvil.
 
 ## Descargas
 
