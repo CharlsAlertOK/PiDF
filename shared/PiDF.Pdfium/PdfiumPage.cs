@@ -64,6 +64,51 @@ public sealed unsafe class PdfiumPage : IDisposable
         set => PdfiumNative.FPDFPage_SetRotation(_page, value % 4);
     }
 
+    /// <summary>
+    /// Pasa un punto de la pÃ¡gina tal y como se ve (origen arriba a la izquierda, con la
+    /// rotaciÃ³n y la caja de recorte ya aplicadas) a coordenadas PDF (origen abajo a la
+    /// izquierda), que es donde trabajan los objetos de contenido.
+    /// </summary>
+    /// <remarks>
+    /// La ida la hace PDFium al extraer el texto. Restar la altura no sirve: si la pÃ¡gina
+    /// tiene caja de recorte desplazada o estÃ¡ girada, la marca sale unas lÃneas mÃ¡s abajo.
+    /// </remarks>
+    public (double X, double Y) ViewToPdf(double x, double y)
+    {
+        ObjectDisposedException.ThrowIf(_disposed != 0, this);
+
+        var width = Width;
+        var height = Height;
+        var sizeX = Math.Max(1, (int)Math.Round(width));
+        var sizeY = Math.Max(1, (int)Math.Round(height));
+        var scaleX = width / sizeX;
+        var scaleY = height / sizeY;
+
+        try
+        {
+            if (PdfiumNative.FPDF_DeviceToPage(
+                    _page,
+                    0,
+                    0,
+                    sizeX,
+                    sizeY,
+                    0,
+                    (int)Math.Round(x / scaleX),
+                    (int)Math.Round(y / scaleY),
+                    out var pageX,
+                    out var pageY))
+            {
+                return (pageX, pageY);
+            }
+        }
+        catch (Exception exception) when (exception is EntryPointNotFoundException or DllNotFoundException or BadImageFormatException)
+        {
+            // Si la biblioteca no trae esta función se sigue con el cálculo simple.
+        }
+
+        return (x, height - y);
+    }
+
     /// <summary>Identificador nativo de la pÃ¡gina. Solo para la capa de interop.</summary>
     internal nint Handle
     {

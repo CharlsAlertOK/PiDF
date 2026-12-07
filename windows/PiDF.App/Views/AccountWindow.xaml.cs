@@ -3,7 +3,10 @@ using PiDF.App.Cloud;
 
 namespace PiDF.App.Views;
 
-/// <summary>Ventana «Mi cuenta»: plan, puntos y equipos con la sesión abierta.</summary>
+/// <summary>
+/// Ventana «Cuenta»: entrar o crear la cuenta, plan y puntos, equipos con la sesión abierta
+/// e impresoras compartidas.
+/// </summary>
 public partial class AccountWindow : Window
 {
     private readonly AccountViewModel _viewModel;
@@ -15,17 +18,10 @@ public partial class AccountWindow : Window
         _viewModel = viewModel;
         DataContext = viewModel;
 
+        // PasswordBox no admite enlace de datos: se copia a mano.
+        PasswordEntry.PasswordChanged += (_, _) => viewModel.Cloud.Password = PasswordEntry.Password;
+        NewPasswordEntry.PasswordChanged += (_, _) => viewModel.Cloud.NewPassword = NewPasswordEntry.Password;
+
         Loaded += async (_, _) => await viewModel.RefreshAsync();
-    }
-
-    /// <summary>Se llama cada vez que la ventana pasa a primer plano (por ejemplo al volver del pago).</summary>
-    protected override async void OnActivated(EventArgs e)
-    {
-        base.OnActivated(e);
-
-        if (IsLoaded)
-        {
-            await _viewModel.RefreshAsync();
-        }
     }
 }

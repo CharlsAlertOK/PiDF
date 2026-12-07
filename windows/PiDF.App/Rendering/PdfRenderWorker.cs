@@ -16,6 +16,7 @@ internal sealed class PdfRenderWorker : IDisposable
 
     private readonly byte[] _content;
     private readonly string? _password;
+    private readonly ConcurrentQueue<RenderRequest> _visible = new();
     private readonly ConcurrentQueue<RenderRequest> _queue = new();
     private readonly SemaphoreSlim _signal = new(0);
     private readonly CancellationTokenSource _cancellation = new();
@@ -57,16 +58,31 @@ internal sealed class PdfRenderWorker : IDisposable
             return;
         }
 
-        // Si la cola crece demasiado es que el usuario cambió de vista: lo pendiente ya no sirve.
-        if (_queue.Count > MaxQueuedRequests)
+        // Si la cola crece demasiado, se van cayendo las peticiones más viejas: lo que se acaba
+        // de pedir (la página que se está mirando) es lo que interesa. Antes se vaciaba la cola
+        // entera, y con un documento de muchas páginas eso dejaba la página en blanco.
+        var descartadas = 0;
+
+        while (_queue.Count > MaxQueuedRequests && _queue.TryDequeue(out _))
         {
-            while (_queue.TryDequeue(out _))
-            {
-                _signal.Wait(0);
-            }
+            _signal.Wait(0);
+            descartadas++;
         }
 
-        _queue.Enqueue(request);
+        if (descartadas > 0)
+        {
+            PiDF.App.Services.AppLog.Write("render.log", $"cola llena: se descartaron {descartadas} teselas viejas");
+        }
+
+        if (request.Visible)
+        {
+            _visible.Enqueue(request);
+        }
+        else
+        {
+            _queue.Enqueue(request);
+        }
+
         _signal.Release();
     }
 
@@ -82,7 +98,7 @@ internal sealed class PdfRenderWorker : IDisposable
 
             while (!_cancellation.IsCancellationRequested)
             {
-                if (!_queue.TryDequeue(out var request))
+                if (!_visible.TryDequeue(out var request) && !_queue.TryDequeue(out request))
                 {
                     try
                     {
@@ -92,12 +108,18 @@ internal sealed class PdfRenderWorker : IDisposable
                     {
                         break;
                     }
+                    catch (ObjectDisposedException)
+                    {
+                        // El documento se está cerrando: se termina sin ruido.
+                        break;
+                    }
 
                     continue;
                 }
 
                 try
                 {
+                    var unaTesela = System.Diagnostics.Stopwatch.StartNew();
                     var page = GetPage(document, pages, pageOrder, request.Key.PageIndex);
                     var pixels = new byte[request.Stride * request.TileHeight];
 
@@ -124,15 +146,43 @@ internal sealed class PdfRenderWorker : IDisposable
 
                     image.Freeze();
                     TileRendered?.Invoke(this, new RenderResult(request.Key, image));
+
+                    // Una tesela que tarda mucho explica que una página tarde en aparecer.
+                    if (unaTesela.ElapsedMilliseconds > 400)
+                    {
+                        PiDF.App.Services.AppLog.Write(
+                            "render.log",
+                            $"tesela lenta pag={request.Key.PageIndex} {request.TileWidth}x{request.TileHeight} en ({request.TileX},{request.TileY}): {unaTesela.ElapsedMilliseconds} ms");
+                    }
                 }
-                catch (PdfiumException exception)
+                catch (Exception exception)
                 {
-                    Failed?.Invoke(this, exception);
+                    // Cualquier fallo al pintar una tesela se avisa y se sigue con la
+                    // siguiente. Antes solo se atrapaba PdfiumException: si saltaba otra cosa,
+                    // el hilo moría y el documento entero se quedaba en blanco.
+                    PiDF.App.Services.AppLog.Write(
+                        "render.log",
+                        $"tesela pag={request.Key.PageIndex} {request.TileWidth}x{request.TileHeight} en ({request.TileX},{request.TileY}): {exception.GetType().Name}: {exception.Message}");
+
+                    try
+                    {
+                        Failed?.Invoke(this, exception);
+                    }
+                    catch (Exception)
+                    {
+                        // El aviso tampoco debe tumbar el hilo de pintado.
+                    }
                 }
             }
         }
-        catch (PdfiumException exception)
+        catch (Exception exception)
         {
+            // Si el hilo se muere, el documento se queda en blanco para siempre: se apunta
+            // todo lo que pase, no solo lo de PDFium.
+            PiDF.App.Services.AppLog.Write(
+                "render.log",
+                $"hilo de pintado detenido: {exception.GetType().Name}: {exception.Message}");
+
             Failed?.Invoke(this, exception);
         }
         finally
@@ -180,8 +230,31 @@ internal sealed class PdfRenderWorker : IDisposable
         }
 
         _cancellation.Cancel();
-        _signal.Release();
-        _thread?.Join(TimeSpan.FromSeconds(2));
+
+        try
+        {
+            _signal.Release();
+        }
+        catch (ObjectDisposedException)
+        {
+            // Ya estaba cerrado.
+        }
+        catch (SemaphoreFullException)
+        {
+            // No hay tope, pero por si acaso.
+        }
+
+        // Si una página grande aún se está pintando, no se espera para siempre ni se cierran
+        // los objetos que ese hilo todavía usa: antes se cerraban igualmente y el programa
+        // podía caerse. El hilo es de fondo y terminará solo.
+        var terminado = _thread is null || _thread.Join(TimeSpan.FromSeconds(2));
+
+        if (!terminado)
+        {
+            PiDF.App.Services.AppLog.Write("render.log", "el hilo de pintado no terminó a tiempo; se deja cerrar solo");
+            return;
+        }
+
         _cancellation.Dispose();
         _signal.Dispose();
     }

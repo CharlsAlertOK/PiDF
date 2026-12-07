@@ -13,8 +13,43 @@ public sealed class AppSettings
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
     };
 
-    /// <summary>Impresora de etiquetas preferida. Vacío usa la predeterminada de Windows.</summary>
+    /// <summary>
+    /// Impresora de etiquetas preferida. Vacío hace que se pregunte la primera vez y se
+    /// recuerde lo que elija el usuario.
+    /// </summary>
     public string? LabelPrinter { get; set; }
+
+    /// <summary>
+    /// Impresora para documentos normales (carta, A4). Vacío usa la predeterminada de Windows.
+    /// </summary>
+    public string? DocumentPrinter { get; set; }
+
+    /// <summary>
+    /// Nombre con el que el usuario conoce cada impresora, por nombre real. Sirve para verlas
+    /// como «Etiquetas del almacén» en la nube en vez del nombre largo del controlador.
+    /// </summary>
+    public Dictionary<string, string> PrinterNames { get; set; } = [];
+
+    /// <summary>Alias de una impresora, o su nombre real si no tiene.</summary>
+    public string PrinterNameOf(string realName)
+        => PrinterNames.TryGetValue(realName, out var alias) && !string.IsNullOrWhiteSpace(alias)
+            ? alias
+            : realName;
+
+    /// <summary>Guarda el alias de una impresora. Vacío lo borra.</summary>
+    public void StorePrinterName(string realName, string? alias)
+    {
+        if (string.IsNullOrWhiteSpace(alias) || string.Equals(alias, realName, StringComparison.OrdinalIgnoreCase))
+        {
+            _ = PrinterNames.Remove(realName);
+        }
+        else
+        {
+            PrinterNames[realName] = alias.Trim();
+        }
+
+        Save();
+    }
 
     /// <summary>Tamaño de etiqueta elegido, como «ancho x alto» en puntos (por ejemplo 288x432).</summary>
     public string? LabelSize { get; set; }

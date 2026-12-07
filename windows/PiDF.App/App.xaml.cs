@@ -11,22 +11,53 @@ public partial class App : Application
 
     protected override void OnStartup(StartupEventArgs e)
     {
-        StartupFiles = e.Args;
+        // --log CARPETA: los registros van ahí. Sirve para leerlos desde el equipo real
+        // cuando la app se ejecuta dentro de Windows Sandbox.
+        for (var i = 0; i < e.Args.Length - 1; i++)
+        {
+            if (string.Equals(e.Args[i], "--log", StringComparison.OrdinalIgnoreCase))
+            {
+                PiDF.App.Services.AppLog.Folder = e.Args[i + 1];
+            }
+        }
+
+        StartupFiles = e.Args.Where(argumento => !argumento.StartsWith("--", StringComparison.Ordinal)).ToArray();
         base.OnStartup(e);
         DispatcherUnhandledException += OnDispatcherUnhandledException;
+
+        // Lo que se cae en un hilo de fondo no pasa por el manejador de la interfaz: sin esto,
+        // la ventana desaparecía sin dejar rastro en el registro.
+        AppDomain.CurrentDomain.UnhandledException += (_, args) =>
+        {
+            if (args.ExceptionObject is Exception exception)
+            {
+                WriteErrorLog("hilo de fondo:\r\n" + Describe(exception));
+            }
+        };
+
+        TaskScheduler.UnobservedTaskException += (_, args) =>
+        {
+            WriteErrorLog("tarea sin observar:\r\n" + Describe(args.Exception));
+            args.SetObserved();
+        };
+    }
+
+    private static string Describe(Exception exception)
+    {
+        var message = new System.Text.StringBuilder();
+        for (var current = exception; current is not null; current = current.InnerException)
+        {
+            message.AppendLine(CultureInfo.InvariantCulture, $"{current.GetType().FullName}: {current.Message}");
+            message.AppendLine(current.StackTrace);
+            message.AppendLine();
+        }
+
+        return message.ToString().TrimEnd();
     }
 
     private static void OnDispatcherUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)
     {
-        var message = new System.Text.StringBuilder();
-        for (var exception = e.Exception; exception is not null; exception = exception.InnerException)
-        {
-            message.AppendLine(CultureInfo.InvariantCulture, $"{exception.GetType().FullName}: {exception.Message}");
-            message.AppendLine(exception.StackTrace);
-            message.AppendLine();
-        }
-
-        var text = message.ToString().TrimEnd();
+        var text = Describe(e.Exception);
         WriteErrorLog(text);
 
         MessageBox.Show(
@@ -39,20 +70,5 @@ public partial class App : Application
     }
 
     private static void WriteErrorLog(string text)
-    {
-        try
-        {
-            var directory = System.IO.Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "PiDF");
-            System.IO.Directory.CreateDirectory(directory);
-            System.IO.File.AppendAllText(
-                System.IO.Path.Combine(directory, "error.log"),
-                $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] {text}{Environment.NewLine}{Environment.NewLine}");
-        }
-        catch (System.IO.IOException)
-        {
-            // Si no se puede escribir el registro, el aviso al usuario ya está dado.
-        }
-    }
+        => PiDF.App.Services.AppLog.Write("error.log", text);
 }

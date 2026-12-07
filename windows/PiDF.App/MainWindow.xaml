@@ -1,4 +1,4 @@
-<ui:FluentWindow x:Class="PiDF.App.MainWindow"
+﻿<ui:FluentWindow x:Class="PiDF.App.MainWindow"
                  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                  xmlns:controls="clr-namespace:PiDF.App.Controls"
@@ -223,6 +223,15 @@
       <DockPanel LastChildFill="False">
         <StackPanel DockPanel.Dock="Left" Orientation="Horizontal">
           <Button Style="{StaticResource ActionButton}"
+                  Command="{Binding NewDocumentCommand}"
+                  AutomationProperties.Name="Nuevo" ToolTip="Crear un PDF en blanco">
+            <StackPanel Orientation="Horizontal">
+              <ui:SymbolIcon Symbol="DocumentAdd24" FontSize="18" />
+              <TextBlock Margin="7,0,0,0" VerticalAlignment="Center" Text="Nuevo" />
+            </StackPanel>
+          </Button>
+
+          <Button Style="{StaticResource ActionButton}"
                   Command="{Binding OpenCommand}"
                   AutomationProperties.Name="Abrir" ToolTip="Abrir un PDF (Ctrl+O)">
             <StackPanel Orientation="Horizontal">
@@ -290,6 +299,42 @@
                   Command="{Binding FitWidthCommand}"
                   AutomationProperties.Name="Ajustar al ancho" ToolTip="Ajustar el zoom al ancho de la ventana">
             <ui:SymbolIcon Symbol="ZoomFit24" FontSize="18" />
+          </Button>
+          <Border Width="1" Height="22" Margin="8,0" Background="{DynamicResource CardStrokeColorDefaultBrush}" />
+
+          <!-- Cuenta: avatar redondo, como en las webs y apps modernas -->
+          <Button x:Name="AccountButton"
+                  Width="36"
+                  Height="36"
+                  Margin="2,0,0,0"
+                  VerticalAlignment="Center"
+                  AutomationProperties.Name="Tu cuenta"
+                  Click="OnAccountButtonClick"
+                  Cursor="Hand"
+                  ToolTip="Tu cuenta: entrar, equipos y licencia">
+            <Button.Template>
+              <ControlTemplate TargetType="Button">
+                <Border x:Name="Marco" CornerRadius="18">
+                  <Border.Background>
+                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                      <GradientStop Offset="0" Color="#2F6BFF" />
+                      <GradientStop Offset="1" Color="#7A5CFF" />
+                    </LinearGradientBrush>
+                  </Border.Background>
+                  <TextBlock HorizontalAlignment="Center"
+                             VerticalAlignment="Center"
+                             FontSize="15"
+                             FontWeight="Bold"
+                             Foreground="White"
+                             Text="{Binding AccountInitial}" />
+                </Border>
+                <ControlTemplate.Triggers>
+                  <Trigger Property="IsMouseOver" Value="True">
+                    <Setter TargetName="Marco" Property="Opacity" Value="0.85" />
+                  </Trigger>
+                </ControlTemplate.Triggers>
+              </ControlTemplate>
+            </Button.Template>
           </Button>
         </StackPanel>
       </DockPanel>
@@ -675,8 +720,24 @@
           </StackPanel>
 
           <!-- Página: ordenar y recortar -->
-          <StackPanel Orientation="Horizontal"
-                      Visibility="{Binding IsPageSection, Converter={StaticResource BoolToVisibility}}">
+          <StackPanel Orientation="Horizontal" Visibility="{Binding IsPageSection, Converter={StaticResource BoolToVisibility}}">
+            <Button Style="{StaticResource RibbonButton}"
+                    Command="{Binding AddBlankPageCommand}"
+                    AutomationProperties.Name="Página en blanco" ToolTip="Añadir una página en blanco al final del documento">
+              <StackPanel>
+                <ui:SymbolIcon Symbol="DocumentAdd24" FontSize="22" HorizontalAlignment="Center" />
+                <TextBlock Style="{StaticResource RibbonLabel}" Text="Pág. en blanco" />
+              </StackPanel>
+            </Button>
+            <Button Style="{StaticResource RibbonButton}"
+                    Command="{Binding InsertImagesAsPagesCommand}"
+                    AutomationProperties.Name="Imágenes como páginas" ToolTip="Añadir imágenes al final, cada una como una página completa">
+              <StackPanel>
+                <ui:SymbolIcon Symbol="ImageAdd24" FontSize="22" HorizontalAlignment="Center" />
+                <TextBlock Style="{StaticResource RibbonLabel}" Text="Imagen a página" />
+              </StackPanel>
+            </Button>
+            <Border Style="{StaticResource RibbonSeparator}" />
             <ToggleButton Style="{StaticResource RibbonToggle}"
                           IsChecked="{Binding IsSelectionMode}"
                           AutomationProperties.Name="Recortar zona" ToolTip="Arrastra sobre la hoja para marcar la etiqueta o la zona">
@@ -813,6 +874,14 @@
               </StackPanel>
             </Button>
             <Button Style="{StaticResource RibbonButton}"
+                    Command="{Binding OcrImagesToPdfCommand}"
+                    AutomationProperties.Name="Imágenes reconocidas" ToolTip="Reconocer el texto de varias imágenes y crear un PDF: solo texto o con la imagen y el texto buscado">
+              <StackPanel>
+                <ui:SymbolIcon Symbol="DocumentTextExtract24" FontSize="22" HorizontalAlignment="Center" />
+                <TextBlock Style="{StaticResource RibbonLabel}" Text="OCR imágenes" />
+              </StackPanel>
+            </Button>
+            <Button Style="{StaticResource RibbonButton}"
                     Command="{Binding ImagesToPdfCommand}"
                     AutomationProperties.Name="Imágenes a PDF" ToolTip="Crear un PDF con varias imágenes">
               <StackPanel>
@@ -881,6 +950,14 @@
               <StackPanel>
                 <ui:SymbolIcon Symbol="DocumentTextExtract24" FontSize="22" HorizontalAlignment="Center" />
                 <TextBlock Style="{StaticResource RibbonLabel}" Text="Solo etiquetas" />
+              </StackPanel>
+            </Button>
+            <Button Style="{StaticResource RibbonButton}"
+                    Command="{Binding OpenPrintersCommand}"
+                    AutomationProperties.Name="Impresoras" ToolTip="Decir qué impresora es para etiquetas y cuál para documentos">
+              <StackPanel>
+                <ui:SymbolIcon Symbol="Print24" FontSize="22" HorizontalAlignment="Center" />
+                <TextBlock Style="{StaticResource RibbonLabel}" Text="Impresoras" />
               </StackPanel>
             </Button>
           </StackPanel>
@@ -956,7 +1033,10 @@
                  BorderThickness="0"
                  ItemsSource="{Binding Pages}"
                  ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                 SelectionChanged="OnThumbnailSelectionChanged">
+                 ScrollViewer.CanContentScroll="True"
+                 SelectionChanged="OnThumbnailSelectionChanged"
+                 VirtualizingPanel.IsVirtualizing="True"
+                 VirtualizingPanel.VirtualizationMode="Recycling">
           <ListBox.ItemContainerStyle>
             <Style TargetType="ListBoxItem">
               <Setter Property="Padding" Value="4" />
@@ -1353,7 +1433,8 @@
               <Button Margin="6,0,0,0"
                       Padding="12,6"
                       Command="{Binding PrintCropCommand}"
-                      Content="Imprimir etiqueta" />
+                      Content="Imprimir etiqueta"
+                      ToolTip="Pregunta en qué impresora imprimir la primera vez y lo recuerda" />
               <Button Margin="6,0,0,0"
                       Padding="12,6"
                       Command="{Binding SaveCropCommand}"

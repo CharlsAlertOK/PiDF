@@ -76,5 +76,9 @@ Dynadot  ->  nameservers  ->  Cloudflare (DNS + CDN + SSL)
   `pidf.app` no se completa (Livewire responde 200 pero no guarda).
 - Los enlaces de descarga apuntan a `releases/latest/download/<archivo>`, asi que siguen
   funcionando aunque cambie la version.
+- La portada anuncia **v0.4.0**. Esa cifra sale de `Version` en `Directory.Build.props`: cambia
+  las dos etiquetas `class="version"` de `index.html` a la vez que subas la version del proyecto.
+  Los botones de descarga siguen sirviendo la ultima release publicada, asi que conviene publicar
+  la release de la misma version antes de dar la nota por buena.
 
 

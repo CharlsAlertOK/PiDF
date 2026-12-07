@@ -1,4 +1,4 @@
-# Catálogo de funciones de πDF
+﻿# Catálogo de funciones de πDF
 
 Este documento es **la lista completa de lo que hace πDF**, dónde vive cada cosa y qué
 necesita cada plataforma para hacerlo igual. Sirve para dos cosas:
@@ -102,8 +102,11 @@ interfaz, archivos, notificaciones y el binario de PDFium.
 | Función | Dónde | Windows | Android | iOS |
 |---|---|---|---|---|
 | Mover, duplicar y eliminar páginas | `PiDF.Pdf` | Hecho (eliminar, extraer, girar) | Hecho (girar, extraer, borrar, mover) | Planificado |
+| Crear un PDF en blanco | `PdfPageOperations.CreateBlankDocument` | **Hecho** (botón «Nuevo») | **Hecho** («Crear una hoja en blanco») | Planificado |
 | Insertar páginas desde otro PDF | `PiDF.Pdf` | **Hecho** | **Hecho** (unir e insertar tras la página actual) | Planificado |
-| Unir, dividir y extraer rangos | `PiDF.Pdf` | Hecho (CLI: `merge`, `split`, `extract`) | Hecho (unir y extraer) | Planificado |
+| Añadir una página en blanco | `PdfPageOperations.AppendBlankPage` | **Hecho** | **Hecho** («Más → Añadir una página en blanco») | Planificado |
+| Añadir imágenes como páginas completas | `ImageToPdf` + `DocumentTools.Merge` | **Hecho** («Imagen a página») | Hecho (imágenes a PDF) | Planificado |
+| Unir, dividir y extraer rangos | `PiDF.Pdf` | **Hecho** (dividir pregunta: una página por archivo, partes iguales o los tramos que escribas) | **Hecho** (dividir pregunta: una página por archivo o por tramos) | Planificado |
 | Marcas de agua y numeración | `PiDF.Pdfium` | **Hecho** (texto girado, con opacidad, y numeración por posición) | Planificado | Planificado |
 | Guardado seguro con copia `.bak` | `PiDF.App` | Hecho | Planificado | Planificado |
 
@@ -113,13 +116,14 @@ interfaz, archivos, notificaciones y el binario de PDFium.
 |---|---|---|---|---|
 | Reconocer texto en un PDF escaneado | `PiDF.Ocr` + `PiDF.Ocr.Tesseract` | **Hecho** (motor propio) | Planificado | Planificado |
 | Añadir capa de texto invisible y buscable | igual | **Hecho** | Planificado | Planificado |
+| Convertir imágenes en un PDF de texto | `PiDF.Pdf.OcrTextPdf` | **Hecho** («OCR imágenes»: solo texto o imagen con texto buscable) | Planificado | Planificado |
 | Detectar el idioma | igual | **Hecho** (prueba los instalados y elige el de más confianza) | Planificado | Planificado |
-
 > El motor es **Tesseract 5** (Apache-2.0 con Leptonica, BSD-2-Clause): viaja con la
 > aplicación, no depende de los paquetes de idioma de Windows y funciona sin internet. Los
-> datos de idioma (`tessdata_fast`, ~2-4 MB por idioma) se descargan con
-> `build/fetch-tessdata.ps1` y no se versionan. Si faltan, la aplicación sigue funcionando
-> con el OCR de Windows como respaldo.
+> datos de idioma (`tessdata_fast`, ~2-4 MB por idioma) viajan junto al ejecutable y no se
+> versionan. Si faltan, la aplicación los descarga sola la primera vez en
+> `%LOCALAPPDATA%\PiDF\tessdata`; si no hay internet, sigue con el OCR de Windows como
+> respaldo.
 
 ### Módulo 8 · Seguridad (E7)
 
@@ -217,9 +221,10 @@ ser idénticos en todas las plataformas.
 | Publicar las impresoras del equipo | `PublishPrintersAsync` | Hecho | — | — |
 | Enviar un documento a imprimir | `CloudPrintService.SendAsync` | Hecho | Hecho (desde el propio documento, con las impresoras de todas tus cuentas) | Planificado |
 | Cola con reintentos que nunca falla | `PrintQueueAgent` | Hecho | — | — |
-| Servidor en segundo plano con bandeja | `TrayIcon` | **Hecho** (icono con estado, se oculta en la bandeja y sigue imprimiendo) | — | — |
+| Servidor en segundo plano con bandeja | `TrayIcon` | **Hecho** (al cerrar se queda en la bandeja; su menú abre la cuenta, los equipos, las impresoras compartidas y el servidor) | — | — |
+| Elegir impresora para etiquetas y para documentos | `Settings/PrintersWindow` | **Hecho** (se asigna una vez; al imprimir una etiqueta sale el diálogo completo con esa impresora ya elegida) | Planificado | — |
 | Historial de 30 días: ver, descargar, borrar | `CloudPrintService` | Hecho | Hecho | Planificado |
-| Compartir impresoras con otras personas | `printer_shares` | **Hecho** (panel de la nube: quién puede usar cada impresora) | Planificado | Planificado |
+| Compartir impresoras con otras personas | `printer_shares` | **Hecho** (panel de la nube: quién puede usar cada impresora y nombre para reconocerla) | Planificado | Planificado |
 | Auditoría de cada cambio de estado | `job_events` | **Hecho** (la base de datos la registra y la ventana la muestra) | — | — |
 | Plan gratuito y plan con licencia | `my_license` | Hecho | Hecho | Planificado |
 | Comprar o renovar la licencia desde la web | Stripe Checkout | **Hecho** (pidf.app/panel, en dólares) | — | — |

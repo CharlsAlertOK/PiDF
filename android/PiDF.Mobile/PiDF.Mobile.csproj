@@ -13,8 +13,8 @@
 
     <ApplicationTitle>πDF</ApplicationTitle>
     <ApplicationId>es.pidf.mobile</ApplicationId>
-    <ApplicationDisplayVersion>0.1</ApplicationDisplayVersion>
-    <ApplicationVersion>1</ApplicationVersion>
+    <ApplicationDisplayVersion>$(Version)</ApplicationDisplayVersion>
+    <ApplicationVersion>400</ApplicationVersion>
     <SupportedOSPlatformVersion>24.0</SupportedOSPlatformVersion>
 
     <!-- SDK de Android de este equipo (hay varios instalados). -->

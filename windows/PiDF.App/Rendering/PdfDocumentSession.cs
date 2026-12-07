@@ -28,9 +28,12 @@ public sealed class PdfDocumentSession : IDisposable
         byte[] content,
         string? password,
         IReadOnlyList<PdfPageGeometry> pages,
-        Dispatcher dispatcher)
+        Dispatcher dispatcher,
+        int? reuseId = null)
     {
-        Id = Interlocked.Increment(ref _nextId);
+        // Al editar se reutiliza el mismo identificador para no perder las teselas de las
+        // páginas que no han cambiado: solo se descarta la página tocada.
+        Id = reuseId ?? Interlocked.Increment(ref _nextId);
         FilePath = filePath;
         Content = content;
         Pages = pages;
@@ -43,6 +46,14 @@ public sealed class PdfDocumentSession : IDisposable
     }
 
     public int Id { get; }
+
+    /// <summary>Descarta las teselas de una página (cuando es la única que ha cambiado).</summary>
+    public static void InvalidatePage(int sessionId, int pageIndex)
+        => SharedCache.RemovePage(sessionId, pageIndex);
+
+    /// <summary>Descarta todas las teselas de un documento.</summary>
+    public static void InvalidateAll(int sessionId)
+        => SharedCache.RemoveSession(sessionId);
 
     public string? FilePath { get; }
 
@@ -143,7 +154,7 @@ public sealed class PdfDocumentSession : IDisposable
         CancellationToken cancellationToken = default)
     {
         var content = await File.ReadAllBytesAsync(filePath, cancellationToken).ConfigureAwait(false);
-        return await OpenAsync(filePath, content, password, dispatcher, cancellationToken).ConfigureAwait(false);
+        return await OpenAsync(filePath, content, password, dispatcher, cancellationToken: cancellationToken).ConfigureAwait(false);
     }
 
     public static async Task<PdfDocumentSession> OpenAsync(
@@ -151,24 +162,66 @@ public sealed class PdfDocumentSession : IDisposable
         byte[] content,
         string? password,
         Dispatcher dispatcher,
+        int? reuseId = null,
         CancellationToken cancellationToken = default)
     {
-        var pages = await Task.Run(() => ReadGeometry(content, password), cancellationToken).ConfigureAwait(false);
-        return new PdfDocumentSession(filePath, content, password, pages, dispatcher);
+        var pages = await Task.Run(() => ReadGeometry(content, password, null, null).Pages, cancellationToken).ConfigureAwait(false);
+        return new PdfDocumentSession(filePath, content, password, pages, dispatcher, reuseId);
     }
 
-    private static List<PdfPageGeometry> ReadGeometry(byte[] content, string? password)
+    /// <summary>
+    /// Reabre el documento tras una edición reutilizando el identificador de la sesión
+    /// anterior, para que las páginas que no han cambiado sigan pintadas. Devuelve también si
+    /// el número de páginas sigue igual, que es lo que decide si se puede conservar la vista.
+    /// </summary>
+    public static async Task<(PdfDocumentSession Session, bool SameCount)> ReopenAsync(
+        PdfDocumentSession previous,
+        byte[] content,
+        int? changedPage,
+        CancellationToken cancellationToken = default)
+    {
+        var (pages, sameCount) = await Task
+            .Run(() => ReadGeometry(content, previous._password, previous, changedPage), cancellationToken)
+            .ConfigureAwait(false);
+
+        var session = new PdfDocumentSession(
+            previous.FilePath,
+            content,
+            previous._password,
+            pages,
+            previous._dispatcher,
+            previous.Id);
+
+        return (session, sameCount);
+    }
+
+    private static (List<PdfPageGeometry> Pages, bool SameCount) ReadGeometry(
+        byte[] content,
+        string? password,
+        PdfDocumentSession? previous,
+        int? changedPage)
     {
         using var document = PdfiumDocument.Load(content, password);
 
-        var pages = new List<PdfPageGeometry>(document.PageCount);
-        for (var index = 0; index < document.PageCount; index++)
+        var count = document.PageCount;
+        var sameCount = previous is not null && previous.PageCount == count;
+        var pages = new List<PdfPageGeometry>(count);
+
+        for (var index = 0; index < count; index++)
         {
+            // Al editar una sola página no hace falta volver a medir todas: basta con la que
+            // ha cambiado. En un documento largo eso ahorra recorrer el archivo entero.
+            if (sameCount && changedPage is int only && only != index)
+            {
+                pages.Add(previous!.Pages[index]);
+                continue;
+            }
+
             var (width, height) = document.GetPageSize(index);
             pages.Add(new PdfPageGeometry(width, height));
         }
 
-        return pages;
+        return (pages, sameCount);
     }
 
     public static bool TryGetTile(PdfTileKey key, out System.Windows.Media.Imaging.BitmapSource image)
@@ -276,6 +329,14 @@ public sealed class PdfDocumentSession : IDisposable
     }
 
     public void Dispose()
+        => Dispose(keepTiles: false);
+
+    /// <summary>
+    /// Cierra la sesión. Con <paramref name="keepTiles"/> no se borran las teselas: es lo que
+    /// se hace al editar, porque la sesión nueva reutiliza el mismo identificador y las
+    /// páginas que no han cambiado siguen sirviendo.
+    /// </summary>
+    public void Dispose(bool keepTiles)
     {
         if (Interlocked.Exchange(ref _disposed, 1) != 0)
         {
@@ -285,7 +346,11 @@ public sealed class PdfDocumentSession : IDisposable
         _worker.TileRendered -= OnTileRendered;
         _worker.Failed -= OnRenderFailed;
         _worker.Dispose();
-        SharedCache.RemoveSession(Id);
+
+        if (!keepTiles)
+        {
+            InvalidateAll(Id);
+        }
 
         // La extracción de texto puede estar en marcha en otro hilo: se espera antes
         // de liberar el documento para no usar un identificador nativo cerrado.

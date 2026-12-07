@@ -108,6 +108,10 @@ internal static unsafe partial class PdfiumNative
 
     [LibraryImport(Library)]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial nint FPDFPage_New(nint document, int pageIndex, double width, double height);
+
+    [LibraryImport(Library)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     internal static partial void FPDFPage_SetMediaBox(nint page, float left, float bottom, float right, float top);
 
     [LibraryImport(Library)]
@@ -175,6 +179,23 @@ internal static unsafe partial class PdfiumNative
     [LibraryImport(Library)]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     internal static partial nint FPDFPageObj_CreateNewRect(float x, float y, float width, float height);
+
+    /// <summary>Abre un trazado nuevo en el punto indicado (coordenadas PDF).</summary>
+    [LibraryImport(Library)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial nint FPDFPageObj_CreateNewPath(float x, float y);
+
+    /// <summary>Añade un segmento al trazado, hasta el punto indicado.</summary>
+    [LibraryImport(Library)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool FPDFPath_LineTo(nint pathObject, float x, float y);
+
+    /// <summary>Cierra el trazado (une el último punto con el primero).</summary>
+    [LibraryImport(Library)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool FPDFPath_Close(nint pathObject);
 
 
 
@@ -528,6 +549,25 @@ internal static unsafe partial class PdfiumNative
         double pageY,
         out int deviceX,
         out int deviceY);
+
+    /// <summary>
+    /// La inversa de <see cref="FPDF_PageToDevice"/>: de coordenadas de dispositivo (origen
+    /// arriba a la izquierda) a coordenadas de la página (origen abajo a la izquierda).
+    /// </summary>
+    [LibraryImport(Library)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool FPDF_DeviceToPage(
+        nint page,
+        int startX,
+        int startY,
+        int sizeX,
+        int sizeY,
+        int rotate,
+        int deviceX,
+        int deviceY,
+        out double pageX,
+        out double pageY);
 
     // --- Escritura ---------------------------------------------------------------
     /// <summary>

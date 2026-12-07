@@ -2,7 +2,7 @@ using System.Globalization;
 
 namespace PiDF.Pdfium;
 
-/// <summary>Dónde se escribe el número dentro de la página.</summary>
+/// <summary>DÃ³nde se escribe el nÃºmero dentro de la pÃ¡gina.</summary>
 public enum PageNumberPosition
 {
     BottomCenter,
@@ -13,10 +13,10 @@ public enum PageNumberPosition
     TopLeft,
 }
 
-/// <summary>Cómo se dibuja una marca de agua de texto.</summary>
+/// <summary>CÃ³mo se dibuja una marca de agua de texto.</summary>
 public sealed record WatermarkOptions
 {
-    /// <summary>Texto que se repite en el centro de la página.</summary>
+    /// <summary>Texto que se repite en el centro de la pÃ¡gina.</summary>
     public string Text { get; init; } = "BORRADOR";
 
     public double FontSize { get; init; } = 72;
@@ -32,18 +32,18 @@ public sealed record WatermarkOptions
 
     public byte Blue { get; init; } = 110;
 
-    /// <summary>Páginas donde se aplica (0-based). Vacío o nulo significa todas.</summary>
+    /// <summary>PÃ¡ginas donde se aplica (0-based). VacÃ­o o nulo significa todas.</summary>
     public IReadOnlyCollection<int>? Pages { get; init; }
 }
 
-/// <summary>Cómo se numeran las páginas. <c>{n}</c> es el número y <c>{total}</c> el total.</summary>
+/// <summary>CÃ³mo se numeran las pÃ¡ginas. <c>{n}</c> es el nÃºmero y <c>{total}</c> el total.</summary>
 public sealed record PageNumberOptions
 {
     public string Format { get; init; } = "{n} / {total}";
 
     public double FontSize { get; init; } = 10;
 
-    /// <summary>Separación desde el borde, en puntos.</summary>
+    /// <summary>SeparaciÃ³n desde el borde, en puntos.</summary>
     public double Margin { get; init; } = 28;
 
     public PageNumberPosition Position { get; init; } = PageNumberPosition.BottomCenter;
@@ -54,12 +54,12 @@ public sealed record PageNumberOptions
 
     public byte Blue { get; init; } = 70;
 
-    /// <summary>Primer número que se escribe. Sirve para continuar una numeración.</summary>
+    /// <summary>Primer nÃºmero que se escribe. Sirve para continuar una numeraciÃ³n.</summary>
     public int StartAt { get; init; } = 1;
 }
 
-/// <summary>Zona de una página cuyo contenido se elimina al redactar.</summary>
-/// <param name="PageIndex">Página afectada (0-based).</param>
+/// <summary>Zona de una pÃ¡gina cuyo contenido se elimina al redactar.</summary>
+/// <param name="PageIndex">PÃ¡gina afectada (0-based).</param>
 public readonly record struct RedactionArea(
     int PageIndex,
     double Left,
@@ -67,22 +67,22 @@ public readonly record struct RedactionArea(
     double Right,
     double Top);
 
-/// <summary>Recuadro marcado sobre la página, con el origen arriba a la izquierda.</summary>
+/// <summary>Recuadro marcado sobre la pÃ¡gina, con el origen arriba a la izquierda.</summary>
 public readonly record struct EditArea(int PageIndex, double Left, double Top, double Right, double Bottom);
 
 /// <summary>
-/// Escribe marcas de agua, numeración y redacción sobre un documento existente. Los cambios se
+/// Escribe marcas de agua, numeraciÃ³n y redacciÃ³n sobre un documento existente. Los cambios se
 /// hacen sobre una copia: el archivo de origen nunca queda a medias.
 /// </summary>
 /// <remarks>
-/// El contenido nuevo es texto real dentro de la página, así que lo ven todos los lectores y
-/// se puede buscar. Las imágenes y las formas no se pueden añadir todavía porque PDFium solo
-/// escribe objetos de texto al regenerar el contenido (comprobado con la versión 160); para
-/// tapar una zona redactada se usa una anotación rellena, que sí se guarda.
+/// El contenido nuevo es texto real dentro de la pÃ¡gina, asÃ­ que lo ven todos los lectores y
+/// se puede buscar. Las imÃ¡genes y las formas no se pueden aÃ±adir todavÃ­a porque PDFium solo
+/// escribe objetos de texto al regenerar el contenido (comprobado con la versiÃ³n 160); para
+/// tapar una zona redactada se usa una anotaciÃ³n rellena, que sÃ­ se guarda.
 /// </remarks>
 public static class PdfStamping
 {
-    /// <summary>Pone una marca de agua de texto en las páginas indicadas.</summary>
+    /// <summary>Pone una marca de agua de texto en las pÃ¡ginas indicadas.</summary>
     public static byte[] AddWatermark(byte[] source, WatermarkOptions options, string? password = null)
     {
         ArgumentNullException.ThrowIfNull(source);
@@ -104,7 +104,7 @@ public static class PdfStamping
 
             using var page = document.LoadPage(index);
 
-            // El texto se encoge para que quepa en el ancho útil de la página.
+            // El texto se encoge para que quepa en el ancho Ãºtil de la pÃ¡gina.
             var fontSize = Math.Min(options.FontSize, page.Width * 0.85 / Math.Max(1, options.Text.Length * 0.5));
 
             _ = PdfPageContent.AddText(
@@ -123,7 +123,7 @@ public static class PdfStamping
         return document.SaveBytes();
     }
 
-    /// <summary>Escribe el número de página en el pie (o donde se indique).</summary>
+    /// <summary>Escribe el nÃºmero de pÃ¡gina en el pie (o donde se indique).</summary>
     public static byte[] AddPageNumbers(byte[] source, PageNumberOptions? options = null, string? password = null)
     {
         ArgumentNullException.ThrowIfNull(source);
@@ -150,12 +150,12 @@ public static class PdfStamping
     }
 
     /// <summary>
-    /// Escribe texto nuevo dentro de un recuadro de la página, sin tocar el que ya había. Si el
-    /// recuadro está encima de un texto viejo, primero se tapa con <see cref="Cover"/>: así se
-    /// «corrige» un documento sin reescribir su contenido original.
+    /// Escribe texto nuevo dentro de un recuadro de la pÃ¡gina, sin tocar el que ya habÃ­a. Si el
+    /// recuadro estÃ¡ encima de un texto viejo, primero se tapa con <see cref="Cover"/>: asÃ­ se
+    /// Â«corrigeÂ» un documento sin reescribir su contenido original.
     /// </summary>
-    /// <param name="lines">Una entrada por línea; las vacías se saltan.</param>
-    /// <returns>El PDF con el texto añadido.</returns>
+    /// <param name="lines">Una entrada por lÃ­nea; las vacÃ­as se saltan.</param>
+    /// <returns>El PDF con el texto aÃ±adido.</returns>
     public static byte[] WriteText(
         byte[] source,
         EditArea area,
@@ -174,7 +174,7 @@ public static class PdfStamping
 
         if (area.PageIndex < 0 || area.PageIndex >= document.PageCount)
         {
-            throw new ArgumentOutOfRangeException(nameof(area), "La página indicada no existe.");
+            throw new ArgumentOutOfRangeException(nameof(area), "La pÃ¡gina indicada no existe.");
         }
 
         using var page = document.LoadPage(area.PageIndex);
@@ -185,7 +185,7 @@ public static class PdfStamping
         var arriba = Math.Min(area.Top, area.Bottom);
         var centroX = (izquierda + derecha) / 2;
 
-        // Cada línea baja un renglón; la primera queda pegada al borde de arriba.
+        // Cada lÃ­nea baja un renglÃ³n; la primera queda pegada al borde de arriba.
         var avance = fontSize * 1.25;
         var renglon = 0;
 
@@ -224,23 +224,19 @@ public static class PdfStamping
 
         if (area.PageIndex < 0 || area.PageIndex >= document.PageCount)
         {
-            throw new ArgumentOutOfRangeException(nameof(area), "La página indicada no existe.");
+            throw new ArgumentOutOfRangeException(nameof(area), "La pÃ¡gina indicada no existe.");
         }
 
         using var page = document.LoadPage(area.PageIndex);
 
-        var alto = page.Height;
-        var izquierda = Math.Min(area.Left, area.Right);
-        var derecha = Math.Max(area.Left, area.Right);
-        var arriba = Math.Min(area.Top, area.Bottom);
-        var abajo = Math.Max(area.Top, area.Bottom);
+        var zona = ZonaEnPdf(page, area.Left, area.Top, area.Right, area.Bottom);
 
         _ = PdfPageContent.FillRectangle(
             page,
-            izquierda,
-            alto - abajo,
-            derecha,
-            alto - arriba,
+            zona.Left,
+            zona.Bottom,
+            zona.Right,
+            zona.Top,
             red,
             green,
             blue);
@@ -248,25 +244,43 @@ public static class PdfStamping
         return document.SaveBytes();
     }
 
-    /// <summary>Qué se pinta sobre la zona marcada.</summary>
+    /// <summary>
+    /// Pasa una zona de la pÃ¡gina tal y como se ve (origen arriba a la izquierda) a coordenadas
+    /// PDF (origen abajo a la izquierda). Se usa la misma matriz que la extracciÃ³n de texto:
+    /// restar la altura se desvÃ­a cuando la caja de recorte no empieza en cero.
+    /// </summary>
+    private static (double Left, double Bottom, double Right, double Top) ZonaEnPdf(
+        PdfiumPage page,
+        double left,
+        double top,
+        double right,
+        double bottom)
+    {
+        var (x1, y1) = page.ViewToPdf(Math.Min(left, right), Math.Min(top, bottom));
+        var (x2, y2) = page.ViewToPdf(Math.Max(left, right), Math.Max(top, bottom));
+
+        return (Math.Min(x1, x2), Math.Min(y1, y2), Math.Max(x1, x2), Math.Max(y1, y2));
+    }
+
+    /// <summary>QuÃ© se pinta sobre la zona marcada.</summary>
     public enum PageMark
     {
-        /// <summary>Relleno translúcido que deja leer el texto.</summary>
+        /// <summary>Relleno translÃºcido que deja leer el texto.</summary>
         Highlight,
 
-        /// <summary>Línea por debajo del texto.</summary>
+        /// <summary>LÃ­nea por debajo del texto.</summary>
         Underline,
 
-        /// <summary>Línea que tacha el texto.</summary>
+        /// <summary>LÃ­nea que tacha el texto.</summary>
         StrikeOut,
 
-        /// <summary>Borde de un rectángulo, con el color y el grosor indicados.</summary>
+        /// <summary>Borde de un rectÃ¡ngulo, con el color y el grosor indicados.</summary>
         Box,
     }
 
     /// <summary>
-    /// Pinta una marca dentro del contenido de la página: se ve en cualquier lector y no
-    /// depende de que el motor genere la apariencia de una anotación.
+    /// Pinta una marca dentro del contenido de la pÃ¡gina: se ve en cualquier lector y no
+    /// depende de que el motor genere la apariencia de una anotaciÃ³n.
     /// </summary>
     public static byte[] Mark(
         byte[] source,
@@ -280,47 +294,38 @@ public static class PdfStamping
     {
         ArgumentNullException.ThrowIfNull(source);
 
-        using var document = PdfiumDocument.Load(source, password);
-
-        if (area.PageIndex < 0 || area.PageIndex >= document.PageCount)
+        using (var document = PdfiumDocument.Load(source, password))
         {
-            throw new ArgumentOutOfRangeException(nameof(area), "La página indicada no existe.");
+            if (area.PageIndex < 0 || area.PageIndex >= document.PageCount)
+            {
+                throw new ArgumentOutOfRangeException(nameof(area), "La pÃ¡gina indicada no existe.");
+            }
         }
 
-        using var page = document.LoadPage(area.PageIndex);
-
-        var alto = page.Height;
-        var izquierda = Math.Min(area.Left, area.Right);
-        var derecha = Math.Max(area.Left, area.Right);
-        var arriba = Math.Min(area.Top, area.Bottom);
-        var abajo = Math.Max(area.Top, area.Bottom);
-
-        var pintada = PintarZona(
-            page,
-            alto,
-            izquierda,
-            arriba,
-            derecha,
-            abajo,
+        var (pdf, pintadas) = MarcarZonas(
+            source,
+            area.PageIndex,
+            [(area.Left, area.Top, area.Right, area.Bottom)],
             mark,
             red,
             green,
             blue,
-            strokeWidth);
+            strokeWidth,
+            password);
 
-        if (!pintada)
+        if (pintadas == 0)
         {
-            throw new InvalidOperationException("No se pudo pintar la marca en la página.");
+            throw new InvalidOperationException("No se pudo pintar la marca en la pÃ¡gina.");
         }
 
-        return document.SaveBytes();
+        return pdf;
     }
 
     /// <summary>
-    /// Pinta la misma marca en varias zonas de una página de golpe. Es lo que necesita
-    /// resaltar un texto seleccionado, que ocupa varias líneas y hay que abrir el PDF una vez.
+    /// Pinta la misma marca en varias zonas de una pÃ¡gina de golpe. Es lo que necesita
+    /// resaltar un texto seleccionado, que ocupa varias lÃ­neas y hay que abrir el PDF una vez.
     /// </summary>
-    /// <returns>El PDF con las marcas, o el mismo si ninguna zona era válida.</returns>
+    /// <returns>El PDF con las marcas, o el mismo si ninguna zona era vÃ¡lida.</returns>
     public static byte[] MarkMany(
         byte[] source,
         int pageIndex,
@@ -340,99 +345,232 @@ public static class PdfStamping
             return source;
         }
 
+        return MarcarZonas(source, pageIndex, areas, mark, red, green, blue, strokeWidth, password).Pdf;
+    }
+
+    /// <summary>
+    /// Pinta todas las zonas de una vez. Primero quita las marcas anteriores del mismo color
+    /// que toquen alguna zona y aparta los trozos que quedan fuera; despuÃ©s calcula los trozos
+    /// nuevos que no pisan nada; y al final inserta todo y rehace el contenido de la pÃ¡gina
+    /// una sola vez.
+    /// </summary>
+    /// <remarks>
+    /// Rehacer el contenido es lo caro de una pÃ¡gina grande: antes se hacÃ­a una vez por objeto
+    /// (decenas en un pÃ¡rrafo), y por eso resaltar tardaba y podÃ­a tumbar el programa.
+    /// </remarks>
+    private static (byte[] Pdf, int Pintadas) MarcarZonas(
+        byte[] source,
+        int pageIndex,
+        IReadOnlyList<(double Left, double Top, double Right, double Bottom)> areas,
+        PageMark mark,
+        byte red,
+        byte green,
+        byte blue,
+        double strokeWidth,
+        string? password)
+    {
         using var document = PdfiumDocument.Load(source, password);
 
         if (pageIndex < 0 || pageIndex >= document.PageCount)
         {
-            return source;
+            return (source, 0);
         }
 
         using var page = document.LoadPage(pageIndex);
-        var alto = page.Height;
-        var pintadas = 0;
+
+        var nuevas = new List<(double Left, double Bottom, double Right, double Top)>(areas.Count);
 
         foreach (var area in areas)
         {
-            var izquierda = Math.Min(area.Left, area.Right);
-            var derecha = Math.Max(area.Left, area.Right);
-            var arriba = Math.Min(area.Top, area.Bottom);
-            var abajo = Math.Max(area.Top, area.Bottom);
+            // De Â«lo que se veÂ» a coordenadas PDF con la misma matriz que usa la extracciÃ³n de
+            // texto: asÃ­ la marca cae justo sobre el texto aunque la pÃ¡gina estÃ© girada o su
+            // caja de recorte no empiece en cero.
+            var (x1, y1) = page.ViewToPdf(area.Left, area.Top);
+            var (x2, y2) = page.ViewToPdf(area.Right, area.Bottom);
+
+            var izquierda = Math.Min(x1, x2);
+            var derecha = Math.Max(x1, x2);
+            var arriba = Math.Min(y1, y2);
+            var abajo = Math.Max(y1, y2);
 
             if (derecha - izquierda < 0.5 || abajo - arriba < 0.5)
             {
                 continue;
             }
 
-            if (PintarZona(page, alto, izquierda, arriba, derecha, abajo, mark, red, green, blue, strokeWidth))
+            nuevas.Add((izquierda, arriba, derecha, abajo));
+        }
+
+        if (nuevas.Count == 0)
+        {
+            return (source, 0);
+        }
+
+        // Un borde sÃ­ puede solaparse: no es una capa de color y cortarlo se verÃ­a peor.
+        if (mark == PageMark.Box)
+        {
+            var bordes = 0;
+            foreach (var zona in nuevas)
+            {
+                if (PintarMarca(page, zona.Left, zona.Bottom, zona.Right, zona.Top, mark, red, green, blue, strokeWidth, generateContent: false))
+                {
+                    bordes++;
+                }
+            }
+
+            if (bordes == 0)
+            {
+                return (source, 0);
+            }
+
+            _ = PdfPageContent.SaveContent(page);
+            return (document.SaveBytes(), bordes);
+        }
+
+        var esLinea = mark is PageMark.Underline or PageMark.StrikeOut;
+
+        // Solo se recortan marcas con el tamaÃ±o de un renglÃ³n: si una pÃ¡gina tiene un fondo o
+        // una franja del mismo color, no se toca.
+        var altoMaximo = (nuevas.Max(zona => zona.Top - zona.Bottom) * 2.5) + 12;
+
+        // 1. Marcas anteriores del mismo color que tocan alguna zona, sin repetir ninguna.
+        var anteriores = new List<(int Indice, double Left, double Bottom, double Right, double Top)>();
+
+        foreach (var zona in nuevas)
+        {
+            foreach (var marca in PdfPageContent.FindMarksInArea(
+                page, zona.Left, zona.Bottom, zona.Right, zona.Top, red, green, blue, minimo: 0))
+            {
+                if (marca.Top - marca.Bottom > altoMaximo)
+                {
+                    continue;
+                }
+
+                if (!anteriores.Exists(otra => otra.Indice == marca.Index))
+                {
+                    anteriores.Add((marca.Index, marca.Left, marca.Bottom, marca.Right, marca.Top));
+                }
+            }
+        }
+
+        var piezas = new List<(double Left, double Bottom, double Right, double Top)>();
+
+        // 2. De cada marca anterior se aparta lo que queda fuera de las zonas nuevas que de
+        //    verdad la pisan. Importante: de una raya solo se descuenta lo de su misma lÃ­nea.
+        foreach (var anterior in anteriores.OrderByDescending(marca => marca.Indice))
+        {
+            var pisadas = nuevas
+                .Where(zona => Solapan(
+                    (anterior.Left, anterior.Bottom, anterior.Right, anterior.Top),
+                    zona,
+                    esLinea))
+                .ToList();
+
+            var restos = RestarTodas(
+                (anterior.Left, anterior.Bottom, anterior.Right, anterior.Top),
+                pisadas,
+                esLinea);
+
+            if (PdfPageContent.RemoveObjectQuietly(page, anterior.Indice))
+            {
+                piezas.AddRange(restos);
+            }
+        }
+
+        // 3. Las zonas nuevas, cada trozo una sola vez (tampoco entre ellas).
+        var puestas = new List<(double Left, double Bottom, double Right, double Top)>(nuevas.Count);
+
+        foreach (var zona in nuevas)
+        {
+            var pisadas = puestas.Where(otra => Solapan(zona, otra, esLinea)).ToList();
+            piezas.AddRange(RestarTodas(zona, pisadas, esLinea));
+            puestas.Add(zona);
+        }
+
+        // 4. Se inserta todo y se rehace el contenido una Ãºnica vez.
+        var pintadas = 0;
+
+        foreach (var pieza in piezas)
+        {
+            if (PintarMarca(page, pieza.Left, pieza.Bottom, pieza.Right, pieza.Top, mark, red, green, blue, strokeWidth, generateContent: false))
             {
                 pintadas++;
             }
         }
 
-        return pintadas == 0 ? source : document.SaveBytes();
+        if (pintadas == 0)
+        {
+            return (source, 0);
+        }
+
+        _ = PdfPageContent.SaveContent(page);
+        return (document.SaveBytes(), pintadas);
     }
 
     /// <summary>
-    /// Pinta una zona con el mismo criterio en todas partes: si ya hay una marca del mismo
-    /// color debajo, se le quita justo el trozo que se vuelve a pintar y el resto se repinta.
-    /// Así el trozo común tiene una sola capa y dos resaltados que se solapan se ven como uno,
-    /// con la misma transparencia, en vez de apilarse y quedar un amarillo plano.
+    /// Si dos cajas se pisan de verdad. Una raya (subrayado o tachado) solo se pisa con otra
+    /// de su misma lÃ­nea: dos rayas a distinta altura nunca se estorban aunque coincidan en
+    /// horizontal.
     /// </summary>
-    private static bool PintarZona(
-        PdfiumPage page,
-        double alto,
-        double izquierda,
-        double arriba,
-        double derecha,
-        double abajo,
-        PageMark mark,
-        byte red,
-        byte green,
-        byte blue,
-        double strokeWidth)
+    private static bool Solapan(
+        (double Left, double Bottom, double Right, double Top) a,
+        (double Left, double Bottom, double Right, double Top) b,
+        bool esLinea)
     {
-        var abajoPdf = alto - abajo;
-        var arribaPdf = alto - arriba;
+        var izquierda = Math.Max(a.Left, b.Left);
+        var derecha = Math.Min(a.Right, b.Right);
 
-        // Un borde sí puede solaparse: no es una capa de color y cortarlo se vería peor.
-        if (mark == PageMark.Box)
+        if (derecha - izquierda <= 0.01)
         {
-            return PintarMarca(page, izquierda, abajoPdf, derecha, arribaPdf, mark, red, green, blue, strokeWidth);
+            return false;
         }
 
-        var esLinea = mark is PageMark.Underline or PageMark.StrikeOut;
-
-        // Las marcas anteriores del mismo color que tocan esta zona, aunque sea un poco.
-        var anteriores = PdfPageContent
-            .FindMarksInArea(page, izquierda, abajoPdf, derecha, arribaPdf, red, green, blue, minimo: 0)
-            .OrderByDescending(marca => marca.Index)
-            .ToList();
-
-        foreach (var anterior in anteriores)
+        if (esLinea)
         {
-            // De la marca anterior se quita justo el trozo que se va a pintar ahora; el resto
-            // se vuelve a pintar. Así el trozo común lo pinta solo la marca nueva.
-            var restos = RestosDeCaja(
-                anterior.Left, anterior.Bottom, anterior.Right, anterior.Top,
-                izquierda, abajoPdf, derecha, arribaPdf,
-                esLinea);
+            // Una raya se pinta en el borde de abajo del renglÃ³n (subrayado) o en su mitad
+            // (tachado). Se considera de la misma lÃ­nea si cae dentro del alto de la otra caja.
+            var centro = (a.Bottom + a.Top) / 2;
+            return centro >= b.Bottom - 2 && centro <= b.Top + 2;
+        }
 
-            if (!PdfPageContent.RemoveObject(page, anterior.Index))
+        var abajo = Math.Max(a.Bottom, b.Bottom);
+        var arriba = Math.Min(a.Top, b.Top);
+        return arriba - abajo > 0.01;
+    }
+
+    /// <summary>Los trozos de una caja que quedan fuera de todas las demÃ¡s.</summary>
+    private static List<(double Left, double Bottom, double Right, double Top)> RestarTodas(
+        (double Left, double Bottom, double Right, double Top) caja,
+        IReadOnlyList<(double Left, double Bottom, double Right, double Top)> fuera,
+        bool esLinea)
+    {
+        var trozos = new List<(double Left, double Bottom, double Right, double Top)> { caja };
+
+        foreach (var otra in fuera)
+        {
+            var siguientes = new List<(double Left, double Bottom, double Right, double Top)>(trozos.Count + 2);
+
+            foreach (var trozo in trozos)
             {
-                continue;
+                siguientes.AddRange(RestosDeCaja(
+                    trozo.Left, trozo.Bottom, trozo.Right, trozo.Top,
+                    otra.Left, otra.Bottom, otra.Right, otra.Top,
+                    esLinea));
             }
 
-            foreach (var resto in restos)
+            trozos = siguientes;
+
+            if (trozos.Count == 0)
             {
-                _ = PintarMarca(page, resto.Left, resto.Bottom, resto.Right, resto.Top, mark, red, green, blue, strokeWidth);
+                break;
             }
         }
 
-        return PintarMarca(page, izquierda, abajoPdf, derecha, arribaPdf, mark, red, green, blue, strokeWidth);
+        return trozos;
     }
 
     /// <summary>
-    /// Pinta una marca en una caja de la página, en coordenadas PDF (cero abajo).
+    /// Pinta una marca en una caja de la pÃ¡gina, en coordenadas PDF (cero abajo).
     /// </summary>
     private static bool PintarMarca(
         PdfiumPage page,
@@ -444,15 +582,16 @@ public static class PdfStamping
         byte red,
         byte green,
         byte blue,
-        double strokeWidth)
+        double strokeWidth,
+        bool generateContent = true)
         => mark switch
         {
             PageMark.Highlight => PdfPageContent.HighlightArea(
-                page, izquierda, abajo, derecha, arriba, red, green, blue),
+                page, izquierda, abajo, derecha, arriba, red, green, blue, generateContent: generateContent),
             PageMark.Box => PdfPageContent.StrokeRectangle(
-                page, izquierda, abajo, derecha, arriba, red, green, blue, strokeWidth),
+                page, izquierda, abajo, derecha, arriba, red, green, blue, strokeWidth, generateContent),
             PageMark.Underline => PdfPageContent.StrokeLine(
-                page, izquierda, abajo, derecha, abajo, red, green, blue, strokeWidth),
+                page, izquierda, abajo, derecha, abajo, red, green, blue, strokeWidth, generateContent),
             _ => PdfPageContent.StrokeLine(
                 page,
                 izquierda,
@@ -462,7 +601,8 @@ public static class PdfStamping
                 red,
                 green,
                 blue,
-                strokeWidth),
+                strokeWidth,
+                generateContent),
         };
 
     /// <summary>Los trozos de una caja que quedan fuera de otra (arriba, abajo, izquierda y derecha).</summary>
@@ -478,12 +618,17 @@ public static class PdfStamping
         bool esLinea)
     {
         const double minimo = 0.6;
+
+        // En una raya se exige un trozo mayor: los bordes que PDFium cuenta de mÃ¡s por el
+        // grosor del trazo (1-2 pt) no son una raya que haya que repintar.
+        const double minimoRaya = 3;
+
         var restos = new List<(double Left, double Bottom, double Right, double Top)>(4);
 
         // Una raya se recorta solo por los lados: los trozos siguen siendo rayas.
         if (esLinea)
         {
-            if (zonaIzquierda - marcaIzquierda >= minimo)
+            if (zonaIzquierda - marcaIzquierda >= minimoRaya)
             {
                 restos.Add((
                     marcaIzquierda,
@@ -492,7 +637,7 @@ public static class PdfStamping
                     marcaArriba));
             }
 
-            if (marcaDerecha - zonaDerecha >= minimo)
+            if (marcaDerecha - zonaDerecha >= minimoRaya)
             {
                 restos.Add((
                     Math.Max(marcaIzquierda, zonaDerecha),
@@ -534,8 +679,8 @@ public static class PdfStamping
     }
 
     /// <summary>
-    /// Busca el objeto de contenido que hay en un punto y devuelve sus límites en puntos del
-    /// PDF (origen abajo a la izquierda), o <c>null</c> si no hay nada ahí.
+    /// Busca el objeto de contenido que hay en un punto y devuelve sus lÃ­mites en puntos del
+    /// PDF (origen abajo a la izquierda), o <c>null</c> si no hay nada ahÃ­.
     /// </summary>
     public static int FindObjectAt(
         byte[] source,
@@ -556,11 +701,10 @@ public static class PdfStamping
 
         using var page = document.LoadPage(pageIndex);
 
-        var height = page.Height;
-        var pdfY = height - y;
+        var (pdfX, pdfY) = page.ViewToPdf(x, y);
         var total = PdfPageContent.CountObjects(page);
 
-        // De arriba abajo: el último objeto dibujado es el que se ve encima.
+        // De arriba abajo: el Ãºltimo objeto dibujado es el que se ve encima.
         for (var index = total - 1; index >= 0; index--)
         {
             if (PdfPageContent.GetObjectBounds(page, index) is not { } limites)
@@ -568,7 +712,7 @@ public static class PdfStamping
                 continue;
             }
 
-            if (x >= limites.Left && x <= limites.Right && pdfY >= limites.Bottom && pdfY <= limites.Top)
+            if (pdfX >= limites.Left && pdfX <= limites.Right && pdfY >= limites.Bottom && pdfY <= limites.Top)
             {
                 bounds = limites;
                 return index;
@@ -593,7 +737,7 @@ public static class PdfStamping
 
         if (pageIndex < 0 || pageIndex >= document.PageCount)
         {
-            throw new ArgumentOutOfRangeException(nameof(pageIndex), "La página indicada no existe.");
+            throw new ArgumentOutOfRangeException(nameof(pageIndex), "La pÃ¡gina indicada no existe.");
         }
 
         using var page = document.LoadPage(pageIndex);
@@ -608,7 +752,7 @@ public static class PdfStamping
         return document.SaveBytes();
     }
 
-    /// <summary>Qué hay en un punto de la página.</summary>
+    /// <summary>QuÃ© hay en un punto de la pÃ¡gina.</summary>
     public enum HitKind
     {
         /// <summary>Nada.</summary>
@@ -617,7 +761,7 @@ public static class PdfStamping
         /// <summary>Un objeto del contenido (imagen, texto, forma).</summary>
         Content,
 
-        /// <summary>Una anotación (firma, nota, resaltado de otro programa…).</summary>
+        /// <summary>Una anotaciÃ³n (firma, nota, resaltado de otro programaâ€¦).</summary>
         Annotation,
     }
 
@@ -646,7 +790,7 @@ public static class PdfStamping
 
         using var page = document.LoadPage(pageIndex);
 
-        var pdfY = page.Height - y;
+        var (pdfX, pdfY) = page.ViewToPdf(x, y);
         var anotaciones = page.ReadAnnotations();
         var totalAnotaciones = page.AnnotationCount;
 
@@ -654,13 +798,13 @@ public static class PdfStamping
         {
             var anotacion = anotaciones[index];
 
-            if (x >= anotacion.Left && x <= anotacion.Right && pdfY >= anotacion.Bottom && pdfY <= anotacion.Top)
+            if (pdfX >= anotacion.Left && pdfX <= anotacion.Right && pdfY >= anotacion.Bottom && pdfY <= anotacion.Top)
             {
                 return new PageHit(HitKind.Annotation, index, anotacion.Left, anotacion.Bottom, anotacion.Right, anotacion.Top);
             }
         }
 
-        // El contenido se busca en la misma página ya abierta: no hace falta recargar nada.
+        // El contenido se busca en la misma pÃ¡gina ya abierta: no hace falta recargar nada.
         for (var index = PdfPageContent.CountObjects(page) - 1; index >= 0; index--)
         {
             if (PdfPageContent.GetObjectBounds(page, index) is not { } limites)
@@ -668,7 +812,7 @@ public static class PdfStamping
                 continue;
             }
 
-            if (x >= limites.Left && x <= limites.Right && pdfY >= limites.Bottom && pdfY <= limites.Top)
+            if (pdfX >= limites.Left && pdfX <= limites.Right && pdfY >= limites.Bottom && pdfY <= limites.Top)
             {
                 return new PageHit(HitKind.Content, index, limites.Left, limites.Bottom, limites.Right, limites.Top);
             }
@@ -677,7 +821,7 @@ public static class PdfStamping
         return default;
     }
 
-    /// <summary>Mueve lo que hay en un punto (contenido o anotación) y devuelve el PDF.</summary>
+    /// <summary>Mueve lo que hay en un punto (contenido o anotaciÃ³n) y devuelve el PDF.</summary>
     public static byte[] MoveHit(
         byte[] source,
         int pageIndex,
@@ -714,7 +858,7 @@ public static class PdfStamping
         return document.SaveBytes();
     }
 
-    /// <summary>Quita lo que hay en un punto, sea contenido o anotación.</summary>
+    /// <summary>Quita lo que hay en un punto, sea contenido o anotaciÃ³n.</summary>
     public static byte[] RemoveHit(byte[] source, int pageIndex, double x, double y, string? password = null)
     {
         ArgumentNullException.ThrowIfNull(source);
@@ -749,7 +893,7 @@ public static class PdfStamping
     /// Borra todo lo que hay dentro de una zona: los objetos del contenido y las anotaciones.
     /// Las coordenadas vienen de la pantalla, con el cero arriba.
     /// </summary>
-    /// <returns>Cuántas cosas se quitaron.</returns>
+    /// <returns>CuÃ¡ntas cosas se quitaron.</returns>
     public static (byte[] Pdf, int Quitados) RemoveArea(
         byte[] source,
         int pageIndex,
@@ -769,11 +913,11 @@ public static class PdfStamping
 
         using var page = document.LoadPage(pageIndex);
 
-        var alto = page.Height;
-        var pdfLeft = Math.Min(left, right);
-        var pdfRight = Math.Max(left, right);
-        var pdfBottom = alto - Math.Max(top, bottom);
-        var pdfTop = alto - Math.Min(top, bottom);
+        var zona = ZonaEnPdf(page, left, top, right, bottom);
+        var pdfLeft = zona.Left;
+        var pdfRight = zona.Right;
+        var pdfBottom = zona.Bottom;
+        var pdfTop = zona.Top;
 
         var quitados = PdfPageContent.RemoveObjectsInArea(page, pdfLeft, pdfBottom, pdfRight, pdfTop);
 
@@ -799,12 +943,12 @@ public static class PdfStamping
     }
 
     /// <summary>
-    /// Mueve todos los objetos de contenido y las anotaciones que estén dentro de la zona
+    /// Mueve todos los objetos de contenido y las anotaciones que estÃ©n dentro de la zona
     /// marcada. Sirve para recolocar un bloque entero (un recorte, una firma con su texto,
     /// una tabla) sin tocar lo de fuera. Las coordenadas de la zona van en puntos PDF con
     /// el cero arriba a la izquierda, como se ven en pantalla.
     /// </summary>
-    /// <returns>Cuántos objetos y anotaciones se movieron.</returns>
+    /// <returns>CuÃ¡ntos objetos y anotaciones se movieron.</returns>
     public static (byte[] Pdf, int Movidos) MoveArea(
         byte[] source,
         int pageIndex,
@@ -831,13 +975,11 @@ public static class PdfStamping
 
         using var page = document.LoadPage(pageIndex);
 
-        var alto = page.Height;
-
-        // La pantalla cuenta desde arriba; el PDF, desde abajo.
-        var pdfLeft = Math.Min(left, right);
-        var pdfRight = Math.Max(left, right);
-        var pdfBottom = alto - Math.Max(top, bottom);
-        var pdfTop = alto - Math.Min(top, bottom);
+        var zona = ZonaEnPdf(page, left, top, right, bottom);
+        var pdfLeft = zona.Left;
+        var pdfRight = zona.Right;
+        var pdfBottom = zona.Bottom;
+        var pdfTop = zona.Top;
 
         var movidos = PdfPageContent.TransformObjectsInArea(
             page,
@@ -871,7 +1013,7 @@ public static class PdfStamping
         return movidos == 0 ? (source, 0) : (document.SaveBytes(), movidos);
     }
 
-    /// <summary>Una nota del documento: en qué página está, su índice y su hueco.</summary>
+    /// <summary>Una nota del documento: en quÃ© pÃ¡gina estÃ¡, su Ã­ndice y su hueco.</summary>
     public readonly record struct NoteInfo(
         int PageIndex,
         int Index,
@@ -920,8 +1062,8 @@ public static class PdfStamping
     }
 
     /// <summary>
-    /// Dibuja una flecha como contenido de la página (cuerpo y punta). Las anotaciones de tipo
-    /// <c>Line</c> no llevan apariencia y no se verían: por eso la flecha se pinta dentro.
+    /// Dibuja una flecha como contenido de la pÃ¡gina (cuerpo y punta). Las anotaciones de tipo
+    /// <c>Line</c> no llevan apariencia y no se verÃ­an: por eso la flecha se pinta dentro.
     /// Las coordenadas van en puntos PDF, con el cero abajo a la izquierda.
     /// </summary>
     public static byte[] Arrow(
@@ -987,7 +1129,7 @@ public static class PdfStamping
 
         if (pageIndex < 0 || pageIndex >= document.PageCount)
         {
-            throw new ArgumentOutOfRangeException(nameof(pageIndex), "La página indicada no existe.");
+            throw new ArgumentOutOfRangeException(nameof(pageIndex), "La pÃ¡gina indicada no existe.");
         }
 
         using var page = document.LoadPage(pageIndex);
@@ -1002,10 +1144,10 @@ public static class PdfStamping
     }
 
     /// <summary>
-    /// Borra el contenido que haya en la franja donde se escribió una numeración anterior.
-    /// Sirve para cambiarla sin que queden dos números encima.
+    /// Borra el contenido que haya en la franja donde se escribiÃ³ una numeraciÃ³n anterior.
+    /// Sirve para cambiarla sin que queden dos nÃºmeros encima.
     /// </summary>
-    /// <returns>Cuántos objetos se quitaron.</returns>
+    /// <returns>CuÃ¡ntos objetos se quitaron.</returns>
     public static byte[] RemovePageNumberArea(
         byte[] source,
         PageNumberOptions options,
@@ -1040,8 +1182,8 @@ public static class PdfStamping
     }
 
     /// <summary>
-    /// Mueve la imagen que hay en el punto indicado. Devuelve el PDF nuevo y el índice del objeto
-    /// movido, o <c>-1</c> si ahí no había ninguna imagen.
+    /// Mueve la imagen que hay en el punto indicado. Devuelve el PDF nuevo y el Ã­ndice del objeto
+    /// movido, o <c>-1</c> si ahÃ­ no habÃ­a ninguna imagen.
     /// </summary>
     /// <param name="x">Coordenada desde el borde izquierdo, en puntos.</param>
     /// <param name="y">Coordenada desde el borde superior, en puntos.</param>
@@ -1061,7 +1203,7 @@ public static class PdfStamping
 
         if (pageIndex < 0 || pageIndex >= document.PageCount)
         {
-            throw new ArgumentOutOfRangeException(nameof(pageIndex), "La página indicada no existe.");
+            throw new ArgumentOutOfRangeException(nameof(pageIndex), "La pÃ¡gina indicada no existe.");
         }
 
         using var page = document.LoadPage(pageIndex);
@@ -1081,10 +1223,10 @@ public static class PdfStamping
 
     /// <summary>
     /// Elimina de verdad el contenido que cae dentro de las zonas indicadas y tapa el hueco con
-    /// una anotación opaca. El texto redactado deja de estar en el archivo: se puede comprobar
+    /// una anotaciÃ³n opaca. El texto redactado deja de estar en el archivo: se puede comprobar
     /// volviendo a extraerlo.
     /// </summary>
-    /// <returns>Cuántos objetos de contenido se eliminaron.</returns>
+    /// <returns>CuÃ¡ntos objetos de contenido se eliminaron.</returns>
     public static int Redact(
         byte[] source,
         IReadOnlyList<RedactionArea> areas,
@@ -1137,10 +1279,10 @@ public static class PdfStamping
     }
 
     /// <summary>
-    /// Fija las anotaciones y los formularios dentro de la página: dejan de poder editarse y se
+    /// Fija las anotaciones y los formularios dentro de la pÃ¡gina: dejan de poder editarse y se
     /// ven igual en cualquier lector.
     /// </summary>
-    /// <returns>Cuántas páginas se aplanaron correctamente.</returns>
+    /// <returns>CuÃ¡ntas pÃ¡ginas se aplanaron correctamente.</returns>
     public static int FlattenForm(byte[] source, out byte[] result, string? password = null)
     {
         ArgumentNullException.ThrowIfNull(source);

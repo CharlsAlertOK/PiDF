@@ -1,4 +1,5 @@
-using System.Collections.ObjectModel;
+﻿using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Net.Http;
 using System.Net.Http.Json;
@@ -45,40 +46,43 @@ public sealed class AccountDeviceItem
 }
 
 /// <summary>
-/// Ventana «Mi cuenta»: plan, puntos disponibles y los equipos con la sesión abierta.
-/// Se compra desde aquí abriendo la página de pago de Stripe en el navegador.
+/// Ventana «Cuenta»: entrar o crear la cuenta, ver el plan y los puntos, los equipos con la
+/// sesión abierta y las impresoras compartidas. Todo lo que ya sabe hacer la nube (entrar,
+/// compartir, invitar) se delega en <see cref="CloudViewModel"/>, para no tener dos versiones
+/// de la misma lógica.
 /// </summary>
 public sealed partial class AccountViewModel : ObservableObject
 {
     private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(30) };
 
-    private readonly SupabaseClient? _client;
-    private readonly string _projectUrl;
-    private readonly string _projectKey;
     private readonly string _deviceKey;
 
-    public AccountViewModel(SupabaseClient? client, string projectUrl, string projectKey, string deviceKey, string email)
+    public AccountViewModel(CloudViewModel cloud)
     {
-        _client = client;
-        _projectUrl = (projectUrl ?? string.Empty).TrimEnd('/');
-        _projectKey = projectKey ?? string.Empty;
-        _deviceKey = deviceKey ?? string.Empty;
-        Email = email ?? string.Empty;
+        Cloud = cloud;
+        _deviceKey = cloud.DeviceKey;
 
-        Status = client is null || !client.IsSignedIn
-            ? "Entra en la nube para ver tu plan y tus puntos."
-            : string.Empty;
+        Cloud.PropertyChanged += OnCloudPropertyChanged;
     }
 
-    public string Email { get; }
+    /// <summary>Estado de la nube: sesión, impresoras, equipos compartidos y miembros.</summary>
+    public CloudViewModel Cloud { get; }
 
     public ObservableCollection<AccountDeviceItem> Devices { get; } = [];
+
+    /// <summary>Inicial del correo, para el círculo de la cabecera.</summary>
+    public string Initial => string.IsNullOrWhiteSpace(Cloud.Email) ? "π" : Cloud.Email[..1].ToUpperInvariant();
+
+    /// <summary>Texto de la cabecera: el correo si hay sesión, o una invitación a entrar.</summary>
+    public string SessionTitle => HasSession && !string.IsNullOrWhiteSpace(Cloud.Email)
+        ? Cloud.Email
+        : "Entra con tu cuenta de πDF";
 
     [ObservableProperty]
     private int _balance;
 
     [ObservableProperty]
-    private string _planText = "Plan gratuito";
+    private string _planText = "Sin plan";
 
     [ObservableProperty]
     private string _creditsText = "Sin puntos todavía.";
@@ -89,32 +93,46 @@ public sealed partial class AccountViewModel : ObservableObject
     [ObservableProperty]
     private bool _isBusy;
 
-    [ObservableProperty]
-    private bool _isSignedIn;
+    /// <summary>Hay sesión abierta: se enseña el panel de la cuenta y no el de entrar.</summary>
+    public bool HasSession => Cloud.IsSignedIn;
 
-    /// <summary>Lee el saldo y los equipos. Se llama al abrir la ventana.</summary>
+    /// <summary>Motivo por el que no se puede usar la nube, si falta configuración.</summary>
+    public string? ConfigurationProblem =>
+        string.IsNullOrWhiteSpace(Cloud.ProjectUrl) || string.IsNullOrWhiteSpace(Cloud.ProjectKey)
+            ? "Este equipo no tiene configurada la dirección de la nube."
+            : null;
+
+    /// <summary>Lee el saldo y los equipos. Se llama al abrir la ventana y al volver del pago.</summary>
     [RelayCommand]
     public async Task RefreshAsync()
     {
-        if (_client is null || !_client.IsSignedIn)
+        var client = Cloud.Client;
+        OnPropertyChanged(nameof(HasSession));
+        OnPropertyChanged(nameof(SessionTitle));
+
+        if (client is null || !client.IsSignedIn)
         {
-            IsSignedIn = false;
+            Devices.Clear();
+            PlanText = "Sin plan";
+            CreditsText = "Entra con tu cuenta para ver tu plan y tus puntos.";
             return;
         }
 
-        IsSignedIn = true;
         IsBusy = true;
 
         try
         {
-            await _client.EnsureFreshSessionAsync(CancellationToken.None);
+            await client.EnsureFreshSessionAsync(CancellationToken.None);
 
-            await LoadCreditsAsync();
-            await LoadDevicesAsync();
+            // Las impresoras y los miembros los carga la ventana de la nube: se reutiliza.
+            await Cloud.RefreshCommand.ExecuteAsync(null);
+
+            await LoadCreditsAsync(client);
+            await LoadDevicesAsync(client);
 
             Status = string.Empty;
         }
-        catch (Exception exception)
+        catch (Exception exception) when (exception is CloudException or HttpRequestException or InvalidOperationException or JsonException)
         {
             Status = exception.Message;
         }
@@ -124,15 +142,31 @@ public sealed partial class AccountViewModel : ObservableObject
         }
     }
 
-    private async Task LoadCreditsAsync()
+    /// <summary>Cierra la sesión en este equipo y vuelve al formulario de entrada.</summary>
+    [RelayCommand]
+    private async Task SignOutAsync()
     {
-        var result = await _client!.RpcAsync("my_credits", new { }, CancellationToken.None);
+        await Cloud.SignOutAsync().ConfigureAwait(true);
+
+        Devices.Clear();
+        PlanText = "Sin plan";
+        CreditsText = "Has cerrado la sesión en este equipo.";
+        Status = string.Empty;
+
+        OnPropertyChanged(nameof(HasSession));
+        OnPropertyChanged(nameof(SessionTitle));
+    }
+
+    private async Task LoadCreditsAsync(SupabaseClient client)
+    {
+        var result = await client.RpcAsync("my_credits", new { }, CancellationToken.None);
         var row = FirstRow(result);
 
         if (row.ValueKind != JsonValueKind.Object)
         {
             PlanText = "Plan gratuito";
-            CreditsText = "Sin puntos todavía.";
+            CreditsText = "Aún no has comprado puntos.";
+            Balance = 0;
             return;
         }
 
@@ -165,12 +199,9 @@ public sealed partial class AccountViewModel : ObservableObject
         }
     }
 
-    private async Task LoadDevicesAsync()
+    private async Task LoadDevicesAsync(SupabaseClient client)
     {
-        var result = await _client!.RpcAsync(
-            "my_devices",
-            new { p_key = _deviceKey },
-            CancellationToken.None);
+        var result = await client.RpcAsync("my_devices", new { p_key = _deviceKey }, CancellationToken.None);
 
         Devices.Clear();
 
@@ -202,9 +233,10 @@ public sealed partial class AccountViewModel : ObservableObject
     [RelayCommand]
     private async Task ChangePasswordAsync()
     {
-        if (_client is null || !_client.IsSignedIn)
+        var client = Cloud.Client;
+        if (client is null || !client.IsSignedIn)
         {
-            Status = "Entra en la nube primero.";
+            Status = "Entra con tu cuenta primero.";
             return;
         }
 
@@ -231,7 +263,7 @@ public sealed partial class AccountViewModel : ObservableObject
 
         try
         {
-            await _client.ChangePasswordAsync(nueva, CancellationToken.None);
+            await client.ChangePasswordAsync(nueva, CancellationToken.None);
             Status = "Contraseña cambiada.";
         }
         catch (CloudException exception)
@@ -257,9 +289,9 @@ public sealed partial class AccountViewModel : ObservableObject
         {
             var url = await CallFunctionAsync("checkout", new { plan, origin = "https://pidf.app" });
             Open(url);
-            Status = "Termina el pago en el navegador; al volver, pulsa Actualizar.";
+            Status = "Termina el pago en el navegador; al volver, los puntos aparecen solos.";
         }
-        catch (Exception exception)
+        catch (Exception exception) when (exception is HttpRequestException or InvalidOperationException or JsonException)
         {
             Status = exception.Message;
         }
@@ -282,7 +314,7 @@ public sealed partial class AccountViewModel : ObservableObject
             Open(url);
             Status = "Gestiona la suscripción en el navegador.";
         }
-        catch (Exception exception)
+        catch (Exception exception) when (exception is HttpRequestException or InvalidOperationException or JsonException)
         {
             Status = exception.Message;
         }
@@ -300,29 +332,38 @@ public sealed partial class AccountViewModel : ObservableObject
             return;
         }
 
-        await RevokeAsync(new { action = "device", id = item.Id.ToString() }, "Sesión cerrada en ese equipo.");
+        await RevokeCoreAsync(new { action = "device", id = item.Id.ToString() }, "Sesión cerrada en ese equipo.");
     }
 
     /// <summary>Cierra la sesión en todos los equipos menos en este.</summary>
     [RelayCommand]
     private async Task RevokeOthersAsync()
     {
-        await RevokeAsync(new { action = "others", key = _deviceKey }, "Se cerró la sesión en los demás equipos.");
+        await RevokeCoreAsync(new { action = "others", key = _deviceKey }, "Se cerró la sesión en los demás equipos.");
     }
 
-    private async Task RevokeAsync(object body, string done)
+    private async Task RevokeCoreAsync(object body, string done)
     {
+        var client = Cloud.Client;
+        if (client?.Session is null)
+        {
+            return;
+        }
+
         IsBusy = true;
 
         try
         {
-            var url = $"{_projectUrl}/functions/v1/session-revoke";
+            var url = $"{Cloud.ProjectUrl.TrimEnd('/')}/functions/v1/session-revoke";
             using var request = new HttpRequestMessage(HttpMethod.Post, url)
             {
                 Content = JsonContent.Create(body),
             };
-            request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", _client!.Session!.AccessToken);
-            request.Headers.Add("apikey", _projectKey);
+
+            request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue(
+                "Bearer",
+                client.Session.AccessToken);
+            request.Headers.Add("apikey", Cloud.ProjectKey);
 
             using var response = await Http.SendAsync(request);
             var text = await response.Content.ReadAsStringAsync();
@@ -333,9 +374,9 @@ public sealed partial class AccountViewModel : ObservableObject
             }
 
             Status = done;
-            await LoadDevicesAsync();
+            await LoadDevicesAsync(client);
         }
-        catch (Exception exception)
+        catch (Exception exception) when (exception is HttpRequestException or InvalidOperationException or JsonException)
         {
             Status = exception.Message;
         }
@@ -347,19 +388,22 @@ public sealed partial class AccountViewModel : ObservableObject
 
     private async Task<string> CallFunctionAsync(string name, object body)
     {
-        if (_client is null || !_client.IsSignedIn)
+        var client = Cloud.Client;
+        if (client?.Session is null)
         {
-            throw new InvalidOperationException("Entra en la nube primero.");
+            throw new InvalidOperationException("Entra con tu cuenta primero.");
         }
 
-        await _client.EnsureFreshSessionAsync(CancellationToken.None);
-
-        using var request = new HttpRequestMessage(HttpMethod.Post, $"{_projectUrl}/functions/v1/{name}")
+        var url = $"{Cloud.ProjectUrl.TrimEnd('/')}/functions/v1/{name}";
+        using var request = new HttpRequestMessage(HttpMethod.Post, url)
         {
             Content = JsonContent.Create(body),
         };
-        request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", _client.Session!.AccessToken);
-        request.Headers.Add("apikey", _projectKey);
+
+        request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue(
+            "Bearer",
+            client.Session.AccessToken);
+        request.Headers.Add("apikey", Cloud.ProjectKey);
 
         using var response = await Http.SendAsync(request);
         var text = await response.Content.ReadAsStringAsync();
@@ -370,43 +414,59 @@ public sealed partial class AccountViewModel : ObservableObject
         }
 
         using var document = JsonDocument.Parse(text);
-        return document.RootElement.TryGetProperty("url", out var url)
-            ? url.GetString() ?? throw new InvalidOperationException("La respuesta no traía la dirección de pago.")
-            : throw new InvalidOperationException("La respuesta no traía la dirección de pago.");
+
+        return document.RootElement.TryGetProperty("url", out var urlValue) && urlValue.ValueKind == JsonValueKind.String
+            ? urlValue.GetString() ?? string.Empty
+            : throw new InvalidOperationException("La nube no devolvió la dirección de pago.");
     }
+
+    private static void Open(string url)
+        => Process.Start(new ProcessStartInfo { FileName = url, UseShellExecute = true });
+
+    private void OnCloudPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(CloudViewModel.IsSignedIn))
+        {
+            OnPropertyChanged(nameof(HasSession));
+            OnPropertyChanged(nameof(SessionTitle));
+            OnPropertyChanged(nameof(Initial));
+
+            // Al entrar o salir desde cualquier sitio, se recargan plan, puntos y equipos.
+            _ = RefreshAsync();
+        }
+        else if (e.PropertyName is nameof(CloudViewModel.IsBusy))
+        {
+            OnPropertyChanged(nameof(HasSession));
+            OnPropertyChanged(nameof(SessionTitle));
+        }
+    }
+
+    private static JsonElement FirstRow(JsonElement result)
+        => result.ValueKind == JsonValueKind.Array && result.GetArrayLength() > 0
+            ? result[0]
+            : default;
 
     private static string DescribeError(string text)
     {
         try
         {
             using var document = JsonDocument.Parse(text);
+
             if (document.RootElement.TryGetProperty("error", out var error))
             {
-                return error.GetString() ?? "No se pudo completar la operación.";
+                return error.GetString() ?? text;
+            }
+
+            if (document.RootElement.TryGetProperty("message", out var message))
+            {
+                return message.GetString() ?? text;
             }
         }
         catch (JsonException)
         {
-            // Sin JSON: se usa el texto tal cual.
+            // No era JSON: se devuelve el texto tal cual.
         }
 
-        return string.IsNullOrWhiteSpace(text) ? "No se pudo completar la operación." : text;
-    }
-
-    private static JsonElement FirstRow(JsonElement result) => result.ValueKind switch
-    {
-        JsonValueKind.Array when result.GetArrayLength() > 0 => result[0],
-        JsonValueKind.Object => result,
-        _ => default,
-    };
-
-    private static void Open(string url)
-    {
-        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri))
-        {
-            throw new InvalidOperationException("La dirección de pago no es válida.");
-        }
-
-        Process.Start(new ProcessStartInfo(uri.ToString()) { UseShellExecute = true });
+        return string.IsNullOrWhiteSpace(text) ? "La nube no respondió." : text;
     }
 }

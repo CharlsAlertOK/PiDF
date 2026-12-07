@@ -9,6 +9,38 @@ namespace PiDF.Pdfium;
 /// </summary>
 public static class PdfPageOperations
 {
+    /// <summary>Hoja carta en puntos PDF (8,5 × 11 pulgadas).</summary>
+    public const double LetterWidth = 612;
+
+    /// <summary>Alto de una hoja carta en puntos PDF.</summary>
+    public const double LetterHeight = 792;
+
+    /// <summary>Crea un documento nuevo con una sola página en blanco.</summary>
+    public static byte[] CreateBlankDocument(
+        double width = LetterWidth,
+        double height = LetterHeight)
+    {
+        using var document = PdfiumDocument.CreateNew();
+        using var page = document.AppendBlankPage(width, height);
+
+        return document.SaveBytes();
+    }
+
+    /// <summary>Añade una página en blanco al final del documento.</summary>
+    public static byte[] AppendBlankPage(
+        byte[] source,
+        double width = LetterWidth,
+        double height = LetterHeight,
+        string? password = null)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+
+        using var document = PdfiumDocument.Load(source, password);
+        using var page = document.AppendBlankPage(width, height);
+
+        return document.SaveBytes();
+    }
+
     /// <summary>Reordena las páginas según <paramref name="order"/>.</summary>
     public static byte[] Reorder(byte[] source, IReadOnlyList<int> order, string? password = null)
         => Build(source, order, null, password);
@@ -226,10 +258,7 @@ public static class PdfPageOperations
         var izquierda = Math.Min(left, right);
         var abajo = Math.Min(bottom, top);
 
-        for (var index = 0; index < PdfPageContent.CountObjects(page); index++)
-        {
-            _ = PdfPageContent.MoveObject(page, index, -izquierda, -abajo);
-        }
+        _ = PdfPageContent.MoveAllObjects(page, -izquierda, -abajo);
 
         page.TransformAnnotations(1, 0, 0, 1, -izquierda, -abajo);
 

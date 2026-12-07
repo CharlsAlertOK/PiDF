@@ -1,4 +1,4 @@
-using System.IO;
+﻿using System.IO;
 using System.Runtime.InteropServices.WindowsRuntime;
 using PiDF.Ocr;
 using PiDF.Ocr.Tesseract;
@@ -17,14 +17,17 @@ namespace PiDF.App.Ocr;
 /// </summary>
 public static class OcrService
 {
-    private static readonly Lazy<string?> OwnEngineProblem = new(ProbeOwnEngine);
+    private static readonly Lock Gate = new();
+
+    private static string? _ownEngineProblem;
+    private static bool _probed;
 
     /// <summary>Motor que se está usando: «Tesseract (spa)» o «Windows».</summary>
     public static string EngineName
     {
         get
         {
-            if (OwnEngineProblem.Value is not null)
+            if (OwnEngineProblemMessage is not null)
             {
                 return "Windows";
             }
@@ -35,10 +38,66 @@ public static class OcrService
     }
 
     /// <summary>Indica si se puede reconocer texto con alguno de los motores.</summary>
-    public static bool IsAvailable => OwnEngineProblem.Value is null || WindowsOcrAvailable;
+    public static bool IsAvailable => OwnEngineProblemMessage is null || WindowsOcrAvailable;
 
     /// <summary>Motivo por el que no se puede usar el motor propio, si no está disponible.</summary>
-    public static string? OwnEngineProblemMessage => OwnEngineProblem.Value;
+    public static string? OwnEngineProblemMessage
+    {
+        get
+        {
+            lock (Gate)
+            {
+                if (!_probed)
+                {
+                    _ownEngineProblem = ProbeOwnEngine();
+                    _probed = true;
+                }
+
+                return _ownEngineProblem;
+            }
+        }
+    }
+
+    /// <summary>Vuelve a comprobar el motor propio, por ejemplo despuÃ©s de descargar los datos.</summary>
+    public static void Refresh()
+    {
+        lock (Gate)
+        {
+            _ownEngineProblem = null;
+            _probed = false;
+        }
+    }
+
+    /// <summary>
+    /// Se asegura de que el motor propio tenga datos de idioma. Si faltan, los descarga en la
+    /// carpeta del usuario. Devuelve <c>true</c> si al terminar se puede reconocer texto.
+    /// </summary>
+    public static async Task<bool> EnsureOwnEngineAsync(
+        IProgress<string>? progress = null,
+        CancellationToken cancellationToken = default)
+    {
+        if (OwnEngineProblemMessage is null)
+        {
+            return true;
+        }
+
+        // Si los datos ya están pero el motor no arranca, descargarlos otra vez no arregla nada.
+        if (TesseractOcrEngine.IsAvailable())
+        {
+            return false;
+        }
+
+        var descargados = await TesseractOcrEngine
+            .DownloadDataAsync(progress: progress, cancellationToken: cancellationToken)
+            .ConfigureAwait(false);
+
+        if (descargados)
+        {
+            Refresh();
+        }
+
+        return descargados && OwnEngineProblemMessage is null;
+    }
 
     /// <summary>Idiomas del motor propio instalados en el equipo.</summary>
     public static IReadOnlyList<string> OwnLanguages => TesseractOcrEngine.Languages();
@@ -75,7 +134,7 @@ public static class OcrService
             return OcrResult.Empty;
         }
 
-        if (OwnEngineProblem.Value is null)
+        if (OwnEngineProblemMessage is null)
         {
             return await Task.Run(() =>
             {
@@ -103,7 +162,7 @@ public static class OcrService
     /// </summary>
     public static string? DetectLanguage(byte[] bgra, int width, int height)
     {
-        if (OwnEngineProblem.Value is not null)
+        if (OwnEngineProblemMessage is not null)
         {
             return null;
         }
@@ -181,14 +240,20 @@ public static class OcrService
     {
         try
         {
-            return TesseractOcrEngine.IsAvailable()
-                ? null
-                : $"No se encontraron los datos de idioma en {TesseractOcrEngine.DefaultDataPath()}. " +
-                  "Ejecuta build/fetch-tessdata.ps1.";
+            if (!TesseractOcrEngine.IsAvailable())
+            {
+                return $"Faltan los datos de idioma del OCR. πDF los descarga solo en {TesseractOcrEngine.WritableDataPath()}.";
+            }
+
+            // Se crea el motor de verdad: así se detecta si las bibliotecas nativas no cargan,
+            // que es lo que pasaba en el ejecutable de un solo archivo.
+            using var motor = new TesseractOcrEngine();
+            return null;
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        catch (Exception exception)
         {
-            return $"No se pudo leer la carpeta de datos de Tesseract: {exception.Message}";
+            return $"El motor de OCR propio no pudo arrancar ({exception.GetBaseException().Message}). " +
+                   "Se usará el OCR de Windows mientras tanto.";
         }
     }
 }

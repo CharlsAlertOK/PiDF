@@ -182,6 +182,31 @@ internal static class MinimalPdfFactory
         return Assemble(objects);
     }
 
+    /// <summary>
+    /// PÃ¡gina con la caja de recorte desplazada: el texto se dibuja en coordenadas PDF
+    /// normales, pero lo que se ve empieza mÃ¡s arriba. Es lo que pasa en muchos PDF hechos
+    /// con programas de maquetaciÃ³n y lo que descoloca las marcas si se resta la altura.
+    /// </summary>
+    public static byte[] OffsetCropBoxPage(double cropBottom = 40, double cropTop = 752)
+    {
+        const string content = "BT /F1 14 Tf 72 700 Td (Hola mundo) Tj ET";
+
+        var caja = string.Create(
+            CultureInfo.InvariantCulture,
+            $"[0 {cropBottom} 612 {cropTop}]");
+
+        var objects = new List<string>
+        {
+            "<< /Type /Catalog /Pages 2 0 R >>",
+            "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+            $"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /CropBox {caja} /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>",
+            $"<< /Length {content.Length} >>\nstream\n{content}endstream",
+            "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>",
+        };
+
+        return Assemble(objects);
+    }
+
     private static string Escape(string text)        => text.Replace("\\", "\\\\", StringComparison.Ordinal)
             .Replace("(", "\\(", StringComparison.Ordinal)
             .Replace(")", "\\)", StringComparison.Ordinal);

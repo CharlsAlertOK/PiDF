@@ -153,6 +153,32 @@ public static class PdfPrinter
         }
     }
 
+    /// <summary>
+    /// Ajusta el papel del ticket al tamaño de la etiqueta conservando lo demás que haya
+    /// elegido el usuario en el diálogo (copias, calidad, bandeja). Si el controlador no
+    /// admite ese tamaño se deja el ticket como estaba.
+    /// </summary>
+    public static PrintTicket TicketForLabel(PrintTicket ticket, LabelSize size)
+    {
+        ArgumentNullException.ThrowIfNull(ticket);
+
+        try
+        {
+            var ajustado = ticket.Clone();
+
+            // PageMediaSize va en unidades de 1/96 de pulgada.
+            ajustado.PageMediaSize = new PageMediaSize(
+                size.WidthPoints * DipPerPoint,
+                size.HeightPoints * DipPerPoint);
+
+            return ajustado;
+        }
+        catch (Exception exception) when (exception is PrintSystemException or ArgumentException or InvalidOperationException)
+        {
+            return ticket;
+        }
+    }
+
     private static Size PageSizeOf(PdfiumDocument document, PrintOptions options)
     {
         if (options.LabelSize is { } label)

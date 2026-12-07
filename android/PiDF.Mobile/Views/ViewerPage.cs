@@ -140,6 +140,7 @@ public sealed class ViewerPage : ContentPage
             "Imprimir en el PC",
             "Escanear las etiquetas 4×6",
             "Dividir en páginas",
+            "Añadir una página en blanco",
             "Borrar esta página",
             "Mover esta página",
             "Unir con otro PDF",
@@ -165,6 +166,9 @@ public sealed class ViewerPage : ContentPage
                 break;
             case "Dividir en páginas":
                 await SplitAsync();
+                break;
+            case "Añadir una página en blanco":
+                AddBlankPage();
                 break;
             case "Borrar esta página":
                 await DeleteAsync();
@@ -502,13 +506,59 @@ public sealed class ViewerPage : ContentPage
         }
     }
 
-    /// <summary>Parte el documento en un PDF por página y los comparte para guardarlos.</summary>
+    /// <summary>
+    /// Parte el documento en un PDF por página, o por los tramos que diga el usuario, y los
+    /// comparte para guardarlos.
+    /// </summary>
     private async Task SplitAsync()
     {
         if (_totalPaginas < 2)
         {
             _estado.Text = "El documento ya tiene una sola página.";
             return;
+        }
+
+        var modo = await DisplayActionSheetAsync(
+            "Dividir",
+            "Cancelar",
+            null,
+            "Una página por archivo",
+            "Por tramos (1-5, 8, 10-12)");
+
+        if (string.IsNullOrWhiteSpace(modo) || modo == "Cancelar")
+        {
+            return;
+        }
+
+        var tramos = new List<(int First, int Last)>();
+
+        if (modo == "Por tramos (1-5, 8, 10-12)")
+        {
+            var mitad = Math.Max(1, _totalPaginas / 2);
+            var texto = await DisplayPromptAsync(
+                "Tramos",
+                $"Escribe los tramos del 1 al {_totalPaginas}. Ejemplo: 1-5, 8, 10-12",
+                "Dividir",
+                "Cancelar",
+                string.Create(CultureInfo.CurrentCulture, $"1-{mitad}, {mitad + 1}-{_totalPaginas}"));
+
+            if (string.IsNullOrWhiteSpace(texto))
+            {
+                return;
+            }
+
+            if (!TryParseRanges(texto, _totalPaginas, tramos))
+            {
+                _estado.Text = "No entendí los tramos. Se escribe así: 1-5, 8, 10-12.";
+                return;
+            }
+        }
+        else
+        {
+            for (var i = 0; i < _totalPaginas; i++)
+            {
+                tramos.Add((i, i));
+            }
         }
 
         try
@@ -520,12 +570,22 @@ public sealed class ViewerPage : ContentPage
             Directory.CreateDirectory(carpeta);
 
             var baseNombre = Path.GetFileNameWithoutExtension(_nombre);
-            var archivos = new List<ShareFile>(_totalPaginas);
+            var archivos = new List<ShareFile>(tramos.Count);
 
-            for (var i = 0; i < _totalPaginas; i++)
+            foreach (var (primero, ultimo) in tramos)
             {
-                var parte = PdfPageOperations.Extract(_contenido, [i]);
-                var ruta = Path.Combine(carpeta, $"{baseNombre}-pagina{i + 1:00}.pdf");
+                var indices = new List<int>();
+                for (var i = primero; i <= ultimo; i++)
+                {
+                    indices.Add(i);
+                }
+
+                var parte = PdfPageOperations.Extract(_contenido, indices);
+                var sufijo = primero == ultimo
+                    ? string.Create(CultureInfo.CurrentCulture, $"pagina{primero + 1:00}")
+                    : string.Create(CultureInfo.CurrentCulture, $"{primero + 1:00}-{ultimo + 1:00}");
+
+                var ruta = Path.Combine(carpeta, $"{baseNombre}-{sufijo}.pdf");
                 await File.WriteAllBytesAsync(ruta, parte);
                 archivos.Add(new ShareFile(ruta));
             }
@@ -546,6 +606,37 @@ public sealed class ViewerPage : ContentPage
         }
     }
 
+    /// <summary>Lee textos como «1-5, 8, 10-12». Devuelve los tramos con base 0.</summary>
+    private static bool TryParseRanges(string texto, int total, List<(int First, int Last)> tramos)
+    {
+        foreach (var trozo in texto.Split([',', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            var partes = trozo.Split('-', StringSplitOptions.TrimEntries);
+
+            if (partes.Length is 0 or > 2
+                || !int.TryParse(partes[0], NumberStyles.Integer, CultureInfo.CurrentCulture, out var primera))
+            {
+                return false;
+            }
+
+            var ultima = primera;
+            if (partes.Length == 2
+                && !int.TryParse(partes[1], NumberStyles.Integer, CultureInfo.CurrentCulture, out ultima))
+            {
+                return false;
+            }
+
+            if (primera < 1 || ultima < primera || ultima > total)
+            {
+                return false;
+            }
+
+            tramos.Add((primera - 1, ultima - 1));
+        }
+
+        return tramos.Count > 0;
+    }
+
     private async Task DeleteAsync()
     {
         if (_totalPaginas <= 1)        {
@@ -563,6 +654,30 @@ public sealed class ViewerPage : ContentPage
         {
             Apply("Borrando…", () => PdfPageOperations.Delete(_contenido, [_paginaActual]));
         }
+    }
+
+    /// <summary>Añade una página en blanco al final, del mismo tamaño que la última.</summary>
+    private void AddBlankPage()
+    {
+        double ancho = PdfPageOperations.LetterWidth;
+        double alto = PdfPageOperations.LetterHeight;
+
+        try
+        {
+            using var documento = PdfiumDocument.Load(_contenido, _clave);
+            if (documento.PageCount > 0)
+            {
+                (ancho, alto) = documento.GetPageSize(documento.PageCount - 1);
+            }
+        }
+        catch (PdfiumException)
+        {
+            // Si no se puede leer el tamaño de la última página se usa carta.
+        }
+
+        Apply(
+            "Añadiendo una página en blanco…",
+            () => PdfPageOperations.AppendBlankPage(_contenido, ancho, alto, _clave));
     }
 
     /// <summary>Cambia de sitio la página que se está viendo.</summary>
@@ -1166,7 +1281,13 @@ public sealed class ViewerPage : ContentPage
                             "el motor no aceptó la anotación (página fuera de rango o tipo no soportado).");
                     }
 
-                    _pintadas.Add(new Pintada(pageIndex, anotacion.Rect, anotacion.Color, null));
+                    // Las notas ya las dibuja el motor con su propia apariencia (el sobre
+                    // amarillo): pintar además un rectángulo dejaba dos marcas en el mismo sitio.
+                    if (tipo.Value != AnnotationKind.Note)
+                    {
+                        _pintadas.Add(new Pintada(pageIndex, anotacion.Rect, anotacion.Color, null));
+                    }
+
                     actualizado = documento.SaveBytes();
                 }
             }

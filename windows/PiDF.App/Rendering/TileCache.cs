@@ -61,6 +61,28 @@ internal sealed class TileCache
         }
     }
 
+    /// <summary>Descarta las teselas de una página concreta de un documento.</summary>
+    public void RemovePage(int sessionId, int pageIndex)
+    {
+        lock (_gate)
+        {
+            var node = _lru.First;
+            while (node is not null)
+            {
+                var next = node.Next;
+
+                if (node.Value.Key.SessionId == sessionId && node.Value.Key.PageIndex == pageIndex)
+                {
+                    _lru.Remove(node);
+                    _index.Remove(node.Value.Key);
+                    _currentBytes -= node.Value.Size;
+                }
+
+                node = next;
+            }
+        }
+    }
+
     /// <summary>Descarta las teselas de un documento (al cerrarlo).</summary>
     public void RemoveSession(int sessionId)
     {

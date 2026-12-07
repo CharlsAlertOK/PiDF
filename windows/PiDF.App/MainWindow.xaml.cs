@@ -1,4 +1,4 @@
-using System.ComponentModel;
+﻿using System.ComponentModel;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows;
@@ -101,6 +101,8 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         {
             _tray = new TrayIcon("πDF — impresión remota");
             _tray.OpenRequested += (_, _) => MostrarVentana();
+            _tray.AccountRequested += (_, _) => MostrarCuenta();
+            _tray.SharePrintersRequested += (_, _) => MostrarCuenta();
             _tray.ToggleServerRequested += (_, _) => ToggleCloudServer();
             _tray.ExitRequested += (_, _) => SalirDeVerdad();
 
@@ -108,7 +110,9 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
             {
                 if (args.PropertyName is nameof(CloudViewModel.IsServerRunning)
                     or nameof(CloudViewModel.HasProblem)
-                    or nameof(CloudViewModel.ServerText))
+                    or nameof(CloudViewModel.ServerText)
+                    or nameof(CloudViewModel.IsSignedIn)
+                    or nameof(CloudViewModel.AccountText))
                 {
                     UpdateTray();
                 }
@@ -139,7 +143,16 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         };
 
         _tray.SetState(estado, _cloud.ServerText);
+        _tray.SetSession(_cloud.IsSignedIn, _cloud.Email);
     }
+
+    /// <summary>Ventana «Cuenta» desde la bandeja: se abre y se trae al frente.</summary>
+    private void MostrarCuenta()
+        => Dispatcher.BeginInvoke(new Action(() =>
+        {
+            MostrarVentana();
+            OpenAccount();
+        }));
 
     private void ToggleCloudServer()
     {
@@ -177,13 +190,15 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
 
     private void OnClosing(object? sender, CancelEventArgs e)
     {
-        if (_exiting || _tray is null || !_cloud.IsServerRunning)
+        if (_exiting || _tray is null)
         {
             _exiting = true;
             return;
         }
 
-        // El servidor está imprimiendo: se oculta en la bandeja en vez de cerrarse.
+        // Al cerrar, πDF se queda en la bandeja para que el servidor de impresión siga
+        // funcionando: es lo que espera quien reparte documentos desde el móvil. Se sale
+        // de verdad con «Salir» en el menú del icono.
         e.Cancel = true;
         _windowStateBeforeHiding = WindowState;
         Hide();
@@ -193,7 +208,9 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
             _avisoBandejaMostrado = true;
             _tray.Notify(
                 "πDF sigue en marcha",
-                "El servidor de impresión continúa activo. Se cierra del todo con «Salir» en el icono de la bandeja.");
+                _cloud.IsServerRunning
+                    ? "El servidor de impresión continúa activo. Se cierra del todo con «Salir» en el icono de la bandeja."
+                    : "πDF se queda en la bandeja. Ábrelo con doble clic en el icono; se cierra del todo con «Salir».");
         }
     }
 
@@ -1099,17 +1116,97 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
     private void OnPageTextSelectionChanged(object? sender, PageTextSelectionEventArgs e)
         => ViewModel.SetTextSelection(e.PageIndex, e.Start, e.Length);
 
-    /// <summary>Ventana «Mi cuenta»: plan, licencia, puntos y dispositivos.</summary>
+    /// <summary>Ventana «Cuenta»: entrar, plan, puntos, equipos e impresoras compartidas.</summary>
     private void OpenAccount()
     {
-        var cuenta = new PiDF.App.Cloud.AccountViewModel(
-            _cloud.Client,
-            _cloud.ProjectUrl,
-            _cloud.ProjectKey,
-            _cloud.DeviceKey,
-            _cloud.AccountText);
+        var cuenta = new PiDF.App.Cloud.AccountViewModel(_cloud);
 
         new AccountWindow(cuenta) { Owner = this }.ShowDialog();
+    }
+
+    /// <summary>
+    /// Menú del avatar de la cabecera: entrar o crear la cuenta, los equipos con sesión
+    /// abierta y la compra de licencia. Se arma al abrirlo para que siempre esté al día.
+    /// </summary>
+    private void OnAccountButtonClick(object sender, RoutedEventArgs e)
+    {
+        var menu = new ContextMenu
+        {
+            PlacementTarget = AccountButton,
+            Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom,
+        };
+
+        void Anyadir(string titulo, Ui.SymbolRegular icono, Action accion, bool activo = true)
+        {
+            var elemento = new MenuItem { Header = titulo, Icon = Icono(icono), IsEnabled = activo };
+            elemento.Click += (_, _) => accion();
+            menu.Items.Add(elemento);
+        }
+
+        var cuenta = _cloud.Account;
+
+        if (!_cloud.IsSignedIn)
+        {
+            var titulo = new MenuItem { Header = "Sin sesión", IsEnabled = false };
+            menu.Items.Add(titulo);
+            menu.Items.Add(new Separator());
+
+            Anyadir("Iniciar sesión", Ui.SymbolRegular.Person24, OpenAccount);
+            Anyadir("Crear una cuenta", Ui.SymbolRegular.PersonAdd24, OpenAccount);
+        }
+        else
+        {
+            var titulo = new MenuItem
+            {
+                Header = string.IsNullOrWhiteSpace(_cloud.Email) ? "Cuenta" : _cloud.Email,
+                IsEnabled = false,
+            };
+            menu.Items.Add(titulo);
+            menu.Items.Add(new Separator());
+
+            Anyadir("Mi cuenta y licencia", Ui.SymbolRegular.Person24, OpenAccount);
+            Anyadir("Comprar o renovar", Ui.SymbolRegular.WalletCreditCard24, OpenAccount);
+            Anyadir("Dispositivos con la sesión abierta", Ui.SymbolRegular.DeviceEq24, MostrarDispositivos);
+            Anyadir("Compartir impresoras", Ui.SymbolRegular.Print24, OpenCloud);
+
+            menu.Items.Add(new Separator());
+            Anyadir("Cerrar sesión", Ui.SymbolRegular.SignOut24, () =>
+            {
+                _cloud.SignOutCommand.Execute(null);
+                ViewModel.StatusText = "Sesión cerrada en este equipo.";
+            });
+        }
+
+        menu.IsOpen = true;
+    }
+
+    /// <summary>Lista los equipos con la cuenta abierta, con cuándo se vieron por última vez.</summary>
+    private void MostrarDispositivos()
+    {
+        var lista = _cloud.Account.Devices;
+        _ = ActualizarDispositivosAsync();
+        return;
+
+        async Task ActualizarDispositivosAsync()
+        {
+            await _cloud.Account.RefreshAsync();
+
+            if (lista.Count == 0)
+            {
+                MessageBox.Show(
+                    "No hay otros equipos con la cuenta abierta.",
+                    "Dispositivos",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Information);
+                return;
+            }
+
+            var texto = string.Join(
+                Environment.NewLine,
+                lista.Select(equipo => $"• {equipo.Title} — {equipo.Detail}"));
+
+            MessageBox.Show(texto, "Dispositivos con tu cuenta", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
     }
 
     /// <summary>
@@ -1324,6 +1421,21 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
             // El diálogo de impresión es de WPF y tiene que abrirse en el hilo de la ventana;
             // dentro de Task.Run fallaba con «el subproceso debe ser STA».
             var dialog = new System.Windows.Controls.PrintDialog();
+
+            // Si el usuario fijó una impresora para documentos, se propone esa.
+            if (!string.IsNullOrWhiteSpace(ViewModel.DocumentPrinter))
+            {
+                try
+                {
+                    using var server = new System.Printing.LocalPrintServer();
+                    dialog.PrintQueue = server.GetPrintQueue(ViewModel.DocumentPrinter);
+                }
+                catch (Exception exception) when (exception is System.Printing.PrintQueueException or InvalidOperationException)
+                {
+                    // La impresora ya no existe: se sigue con la predeterminada.
+                }
+            }
+
             if (dialog.ShowDialog() != true)
             {
                 ViewModel.StatusText = "Impresión cancelada.";

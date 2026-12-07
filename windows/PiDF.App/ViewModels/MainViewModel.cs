@@ -348,6 +348,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                 {
                     OnPropertyChanged(nameof(CloudSummary));
                     OnPropertyChanged(nameof(CloudSignedIn));
+                    OnPropertyChanged(nameof(AccountInitial));
                 }
             };
         }
@@ -368,6 +369,12 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     /// <summary>Hay sesión abierta en la nube.</summary>
     public bool CloudSignedIn => _cloud?.IsSignedIn == true;
+
+    /// <summary>Cuenta y nube, para el botón redondo de la cabecera.</summary>
+    public PiDF.App.Cloud.CloudViewModel? Cloud => _cloud;
+
+    /// <summary>Inicial del correo, para el avatar de la cabecera.</summary>
+    public string AccountInitial => _cloud?.Account is { } cuenta ? cuenta.Initial : "π";
 
     /// <summary>El usuario pidió ver la cuenta y la licencia.</summary>
     public event Action? AccountRequested;
@@ -552,10 +559,15 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
             try
             {
+                var reloj = System.Diagnostics.Stopwatch.StartNew();
                 var content = await File.ReadAllBytesAsync(path).ConfigureAwait(true);
+                var leido = reloj.ElapsedMilliseconds;
+
                 var session = await PdfDocumentSession
                     .OpenAsync(path, content, password, _dispatcher)
                     .ConfigureAwait(true);
+
+                Traza($"abrir {Path.GetFileName(path)}: {content.Length / 1024} KB, lectura {leido} ms, apertura {reloj.ElapsedMilliseconds - leido} ms, {session.PageCount} páginas");
 
                 FilePath = path;
                 _password = password;
@@ -596,19 +608,35 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     /// <summary>Se pide conservar el desplazamiento exacto de la vista tras una edición.</summary>
     public event Action? EditViewRestoreRequested;
 
-    private void ReplaceSession(PdfDocumentSession session, bool resetView = false)
+    private void ReplaceSession(PdfDocumentSession session, bool resetView = false, bool keepTiles = false)
     {
         var previous = Session;
         Session = session;
-        Pages.Clear();
 
-        for (var index = 0; index < session.PageCount; index++)
+        // Al editar, la lista de páginas se conserva y solo se cambia la sesión de cada una.
+        // Recrearla obligaba al visor a levantar otra vez todas las páginas, y eso se veía
+        // como un parpadeo y un salto de desplazamiento después de cada cambio.
+        var mismoNumero = previous is not null && previous.PageCount == session.PageCount;
+
+        if (mismoNumero && Pages.Count == session.PageCount)
         {
-            Pages.Add(new PdfPageItem(session, index));
+            foreach (var page in Pages)
+            {
+                page.Session = session;
+            }
+        }
+        else
+        {
+            Pages.Clear();
+
+            for (var index = 0; index < session.PageCount; index++)
+            {
+                Pages.Add(new PdfPageItem(session, index));
+            }
         }
 
         CurrentPage = Math.Clamp(CurrentPage, 1, Math.Max(1, session.PageCount));
-        previous?.Dispose();
+        previous?.Dispose(keepTiles);
 
         OnPropertyChanged(nameof(HasDocument));
         OnPropertyChanged(nameof(PageIndicator));
@@ -650,13 +678,28 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         try
         {
             var lista = new List<PdfNoteMarker>();
+            var notas = PdfStamping.ListNotes(_content, _password);
+
+            if (notas.Count == 0)
+            {
+                Notes = [];
+                return;
+            }
+
+            // El alto se consulta una sola vez por página y el documento se abre una sola vez:
+            // antes se abría por cada nota, y en un PDF con muchas notas eso tardaba segundos.
+            using var documento = PdfiumDocument.Load(_content, _password);
             var altoPorPagina = new Dictionary<int, double>();
 
-            foreach (var nota in PdfStamping.ListNotes(_content, _password))
+            foreach (var nota in notas)
             {
                 if (!altoPorPagina.TryGetValue(nota.PageIndex, out var alto))
                 {
-                    using var documento = PdfiumDocument.Load(_content, _password);
+                    if (nota.PageIndex < 0 || nota.PageIndex >= documento.PageCount)
+                    {
+                        continue;
+                    }
+
                     using var hoja = documento.LoadPage(nota.PageIndex);
                     alto = hoja.Height;
                     altoPorPagina[nota.PageIndex] = alto;
@@ -725,7 +768,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                 return documento.SaveBytes();
             },
             "Nota creada. Escribe dentro y pulsa el disco para guardarla.",
-            keepPage: pageIndex + 1).ConfigureAwait(true);
+            keepPage: pageIndex + 1, onlyPage: pageIndex).ConfigureAwait(true);
 
         Traza($"nota creada pagina={pageIndex} indice={indice}");
         return indice;
@@ -748,7 +791,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                     : content;
             },
             "Nota guardada.",
-            keepPage: pageIndex + 1);
+            keepPage: pageIndex + 1, onlyPage: pageIndex);
 
     /// <summary>Quita una nota entera.</summary>
     public Task RemoveNoteAsync(int pageIndex, int annotationIndex)
@@ -767,7 +810,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                     : content;
             },
             "Nota quitada.",
-            keepPage: pageIndex + 1);
+            keepPage: pageIndex + 1, onlyPage: pageIndex);
 
     private void UpdateTitle()
     {
@@ -958,14 +1001,14 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         => ApplyEditAsync(
             content => PdfStamping.MoveObject(content, pageIndex, objectIndex, offsetX, offsetY, _password),
             $"Objeto movido en la página {pageIndex + 1}. Guarda para conservarlo.",
-            keepPage: pageIndex + 1);
+            keepPage: pageIndex + 1, onlyPage: pageIndex);
 
     /// <summary>Quita el objeto de contenido indicado.</summary>
     public Task RemoveObjectAsync(int pageIndex, int objectIndex)
         => ApplyEditAsync(
             content => PdfStamping.RemoveObject(content, pageIndex, objectIndex, _password),
             $"Objeto quitado de la página {pageIndex + 1}. Guarda para conservarlo.",
-            keepPage: pageIndex + 1);
+            keepPage: pageIndex + 1, onlyPage: pageIndex);
 
     /// <summary>
     /// Edita el texto que hay bajo un punto: se tapa la palabra y se escribe la nueva con
@@ -1068,7 +1111,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                     : content;
             },
             $"Texto cambiado por «{reemplazo}» en su sitio. Guarda para conservarlo.",
-            keepPage: pageIndex + 1);
+            keepPage: pageIndex + 1, onlyPage: pageIndex);
     }
 
     /// <summary>Datos de lo que hay en un punto, para la mano y el menú del botón derecho.</summary>
@@ -1080,7 +1123,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         => ApplyEditAsync(
             content => PdfStamping.RemoveHit(content, pageIndex, x, y, _password),
             $"Quitado lo que había en la página {pageIndex + 1}. Guarda para conservarlo.",
-            keepPage: pageIndex + 1);
+            keepPage: pageIndex + 1, onlyPage: pageIndex);
 
     /// <summary>Mueve lo que haya en un punto el desplazamiento indicado.</summary>
     public Task MoveHitAsync(int pageIndex, double x, double y, double offsetX, double offsetY)
@@ -1102,7 +1145,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                 return resultado;
             },
             $"Objeto movido en la página {pageIndex + 1}. Guarda para conservarlo.",
-            keepPage: pageIndex + 1);
+            keepPage: pageIndex + 1, onlyPage: pageIndex);
     }
 
     /// <summary>Pone el objeto de un punto delante o detrás del resto de la página.</summary>
@@ -1134,7 +1177,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             alFrente
                 ? $"Objeto traído al frente en la página {pageIndex + 1}."
                 : $"Objeto enviado al fondo en la página {pageIndex + 1}.",
-            keepPage: pageIndex + 1);
+            keepPage: pageIndex + 1, onlyPage: pageIndex);
     }
 
     /// <summary>
@@ -1216,7 +1259,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                     _password);
             },
             $"Imagen recortada a la zona marcada en la página {pageIndex + 1}. Guarda para conservarlo.",
-            keepPage: pageIndex + 1);
+            keepPage: pageIndex + 1, onlyPage: pageIndex);
     }
 
     /// <summary>Estira el objeto seleccionado con los factores indicados (los de las esquinas).</summary>
@@ -1250,7 +1293,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                 return aplicado ? documento.SaveBytes() : content;
             },
             $"Tamaño cambiado en la página {pageIndex + 1}. Guarda para conservarlo.",
-            keepPage: pageIndex + 1);
+            keepPage: pageIndex + 1, onlyPage: pageIndex);
     }
 
     /// <summary>Pide un tamaño nuevo para el objeto de un punto y lo aplica.</summary>
@@ -1340,28 +1383,27 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         }
 
         return ApplyEditAsync(
-            content => PdfStamping.MarkMany(content, pageIndex, areas, marca, rojo, verde, azul, grosor, _password),
+            content =>
+            {
+            var reloj = System.Diagnostics.Stopwatch.StartNew();
+            var resultado = PdfStamping.MarkMany(content, pageIndex, areas, marca, rojo, verde, azul, grosor, _password);
+
+            var izquierda = areas.Min(a => Math.Min(a.Left, a.Right));
+            var derecha = areas.Max(a => Math.Max(a.Left, a.Right));
+            var arriba = areas.Min(a => Math.Min(a.Top, a.Bottom));
+            var abajo = areas.Max(a => Math.Max(a.Top, a.Bottom));
+
+            Traza($"marca {marca} pag={pageIndex} cajas={areas.Count} zona=({izquierda:0.#},{arriba:0.#})-({derecha:0.#},{abajo:0.#}) {content.Length}->{resultado.Length} bytes en {reloj.ElapsedMilliseconds} ms");
+            return resultado;
+            },
             $"{DescribirMarca(kind)} aplicado al texto de la página {pageIndex + 1}. Guarda para conservarlo.",
-            keepPage: pageIndex + 1);
+            keepPage: pageIndex + 1,
+            onlyPage: pageIndex);
     }
 
     /// <summary>Traza de diagnóstico del movimiento, en el mismo archivo que usa el visor.</summary>
-    private static void Traza(string mensaje)    {
-        try
-        {
-            var carpeta = System.IO.Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "PiDF");
-            System.IO.Directory.CreateDirectory(carpeta);
-            System.IO.File.AppendAllText(
-                System.IO.Path.Combine(carpeta, "mano.log"),
-                $"{DateTime.Now:HH:mm:ss.fff} vm {mensaje}{Environment.NewLine}");
-        }
-        catch (Exception exception) when (exception is System.IO.IOException or UnauthorizedAccessException)
-        {
-            // Solo es diagnóstico.
-        }
-    }
+    private static void Traza(string mensaje)
+        => PiDF.App.Services.AppLog.Write("mano.log", $"vm {mensaje}");
 
     /// <summary>Anotación que hay en un punto (para leer o quitar una nota).</summary>
     public PdfAnnotData? FindAnnotationAt(int pageIndex, double x, double y)
@@ -1383,7 +1425,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                 return pagina.RemoveAnnotationAt(x, y) ? documento.SaveBytes() : content;
             },
             $"Nota quitada de la página {pageIndex + 1}. Guarda para conservarlo.",
-            keepPage: pageIndex + 1);
+            keepPage: pageIndex + 1, onlyPage: pageIndex);
 
 
     [RelayCommand]
@@ -1436,7 +1478,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                     uri,
                     _password),
                 $"Enlace añadido: {uri}",
-                keepPage: CurrentPage);
+                keepPage: CurrentPage, onlyPage: pageIndex);
         }
         catch (Exception exception) when (exception is ArgumentException or InvalidOperationException or PdfiumException)
         {
@@ -1696,7 +1738,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                     kind == AnnotationKind.Highlight ? 1 : MarkStrokeWidth,
                     _password),
                 $"{DescribirMarca(kind)} en la página {pageIndex + 1}. Guarda para conservarla.",
-                keepPage: pageIndex + 1);
+                keepPage: pageIndex + 1, onlyPage: pageIndex);
         }
 
         // El autor va en /T y, en las notas, también en el texto: así se ve al abrir el
@@ -1727,7 +1769,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                 return documento.SaveBytes();
             },
             $"{(kind == AnnotationKind.Note ? "Nota" : "Anotación")} añadida en la página {pageIndex + 1}. Guarda para conservarla.",
-            keepPage: pageIndex + 1);
+            keepPage: pageIndex + 1, onlyPage: pageIndex);
     }
 
     private static string DescribirMarca(AnnotationKind kind) => kind switch
@@ -1797,7 +1839,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                     return resultado;
                 },
                 $"Flecha añadida en la página {pageIndex + 1}. Guarda para conservarla.",
-                keepPage: pageIndex + 1);
+                keepPage: pageIndex + 1, onlyPage: pageIndex);
         }
 
         var izquierda = points.Min(p => p.X);
@@ -1833,7 +1875,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                 return documento.SaveBytes();
             },
             $"{(kind == AnnotationKind.Arrow ? "Flecha" : "Trazo")} añadida en la página {pageIndex + 1}. Guarda para conservarla.",
-            keepPage: pageIndex + 1);
+            keepPage: pageIndex + 1, onlyPage: pageIndex);
     }
 
     private static string ColorFor(AnnotationKind kind) => kind switch
@@ -2390,38 +2432,340 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             keepPage: despues + 1);
     }
 
+    /// <summary>Crea un documento nuevo con una página en blanco y lo abre.</summary>
+    [RelayCommand]
+    private async Task NewDocument()
+    {
+        try
+        {
+            var bytes = await Task.Run(() => PdfPageOperations.CreateBlankDocument()).ConfigureAwait(true);
+            await AbrirContenidoNuevoAsync(bytes, "Documento nuevo").ConfigureAwait(true);
+        }
+        catch (Exception exception) when (exception is PdfiumException or IOException)
+        {
+            StatusText = $"No se pudo crear el documento: {exception.Message}";
+        }
+    }
+
+    /// <summary>Añade una página en blanco al final, del mismo tamaño que la última.</summary>
+    [RelayCommand]
+    private Task AddBlankPage()
+    {
+        var session = Session;
+        if (session is null)
+        {
+            StatusText = "Abre o crea un PDF antes de añadir páginas.";
+            return Task.CompletedTask;
+        }
+
+        var ancho = PdfPageOperations.LetterWidth;
+        var alto = PdfPageOperations.LetterHeight;
+
+        if (session.PageCount > 0)
+        {
+            var ultima = session.Pages[session.PageCount - 1];
+            ancho = ultima.Width;
+            alto = ultima.Height;
+        }
+
+        return ApplyEditAsync(
+            content => PdfPageOperations.AppendBlankPage(content, ancho, alto, _password),
+            $"Página en blanco añadida al final ({ancho:0} × {alto:0} pt).",
+            keepPage: session.PageCount + 1);
+    }
+
+    /// <summary>
+    /// Mete imágenes en el documento como páginas completas, una detrás de otra, al final.
+    /// </summary>
+    [RelayCommand]
+    private async Task InsertImagesAsPages()
+    {
+        var content = _content;
+        if (content is null)
+        {
+            StatusText = "Abre o crea un PDF antes de añadir imágenes.";
+            return;
+        }
+
+        var dialog = new OpenFileDialog
+        {
+            Title = "Imágenes para añadir como páginas",
+            Filter = "Imágenes (*.png;*.jpg;*.jpeg;*.bmp;*.tif;*.tiff)|*.png;*.jpg;*.jpeg;*.bmp;*.tif;*.tiff|Todos los archivos (*.*)|*.*",
+            Multiselect = true,
+            CheckFileExists = true,
+        };
+
+        if (dialog.ShowDialog() != true)
+        {
+            return;
+        }
+
+        IsBusy = true;
+        StatusText = "Añadiendo las imágenes…";
+
+        try
+        {
+            var paths = dialog.FileNames;
+            var primeraNueva = Session?.PageCount ?? 0;
+
+            var actualizado = await Task.Run(() =>
+            {
+                var imagenes = FromImages(paths);
+                return PiDF.Pdf.DocumentTools.Merge([content, imagenes], _password);
+            }).ConfigureAwait(true);
+
+            var session = await PdfDocumentSession
+                .OpenAsync(FilePath, actualizado, _password, _dispatcher)
+                .ConfigureAwait(true);
+
+            _content = actualizado;
+            ReplaceSession(session);
+            IsModified = true;
+
+            ScrollToPageRequested?.Invoke(primeraNueva);
+            StatusText = $"{paths.Length} imagen(es) añadidas como página(s), a partir de la {primeraNueva + 1}.";
+        }
+        catch (Exception exception) when (exception is IOException or NotSupportedException or InvalidOperationException or PdfiumException)
+        {
+            StatusText = $"No se pudieron añadir las imágenes: {exception.Message}";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    /// <summary>
+    /// Reconoce el texto de varias imágenes y crea un PDF: o solo con el texto, o con la
+    /// imagen y el texto buscable encima.
+    /// </summary>
+    [RelayCommand]
+    private async Task OcrImagesToPdf()
+    {
+        var dialog = new OpenFileDialog
+        {
+            Title = "Imágenes para reconocer",
+            Filter = "Imágenes (*.png;*.jpg;*.jpeg;*.bmp;*.tif;*.tiff)|*.png;*.jpg;*.jpeg;*.bmp;*.tif;*.tiff|Todos los archivos (*.*)|*.*",
+            Multiselect = true,
+            CheckFileExists = true,
+        };
+
+        if (dialog.ShowDialog() != true)
+        {
+            return;
+        }
+
+        if (Ocr.OcrService.OwnEngineProblemMessage is not null)
+        {
+            IsBusy = true;
+            StatusText = "Preparando el OCR…";
+
+            try
+            {
+                var progreso = new Progress<string>(mensaje => StatusText = mensaje);
+                _ = await Ocr.OcrService.EnsureOwnEngineAsync(progreso).ConfigureAwait(true);
+            }
+            finally
+            {
+                IsBusy = false;
+            }
+        }
+
+        if (!Ocr.OcrService.IsAvailable)
+        {
+            StatusText = Ocr.OcrService.OwnEngineProblemMessage
+                ?? "No hay ningún motor de OCR disponible.";
+            return;
+        }
+
+        var soloTexto = MessageBox.Show(
+            "¿Cómo quieres el PDF?\n\n" +
+            "Sí: solo el texto, sin las imágenes (se puede editar y buscar).\n" +
+            "No: las imágenes con el texto buscable encima (se ve igual que el original).",
+            "Imágenes a PDF con OCR",
+            MessageBoxButton.YesNoCancel,
+            MessageBoxImage.Question) switch
+        {
+            MessageBoxResult.Yes => true,
+            MessageBoxResult.No => false,
+            _ => (bool?)null,
+        };
+
+        if (soloTexto is null)
+        {
+            return;
+        }
+
+        var save = new SaveFileDialog
+        {
+            Title = "Guardar el PDF reconocido",
+            Filter = "Documento PDF (*.pdf)|*.pdf",
+            FileName = "reconocido.pdf",
+            AddExtension = true,
+            DefaultExt = ".pdf",
+        };
+
+        if (save.ShowDialog() != true)
+        {
+            return;
+        }
+
+        IsBusy = true;
+        StatusText = "Reconociendo las imágenes…";
+
+        try
+        {
+            var paths = dialog.FileNames;
+
+            var pdf = await Task.Run(async () =>
+            {
+                var paginas = new List<OcrTextPage>(paths.Length);
+
+                foreach (var path in paths)
+                {
+                    var (bgra, ancho, alto) = LoadBitmap(await File.ReadAllBytesAsync(path).ConfigureAwait(false));
+                    var lineas = await Ocr.OcrService.RecognizeAsync(bgra, ancho, alto).ConfigureAwait(false);
+
+                    paginas.Add(new OcrTextPage(
+                        PdfPageOperations.LetterWidth,
+                        PdfPageOperations.LetterHeight,
+                        lineas.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)));
+                }
+
+                if (soloTexto.Value)
+                {
+                    return OcrTextPdf.Create(paginas);
+                }
+
+                var imagenes = FromImages(paths);
+                var (conTexto, _) = await OcrTextLayer
+                    .ApplyAsync(imagenes, 0, paginas.Count - 1, null)
+                    .ConfigureAwait(false);
+
+                return conTexto;
+            }).ConfigureAwait(true);
+
+            await File.WriteAllBytesAsync(save.FileName, pdf).ConfigureAwait(true);
+
+            StatusText = soloTexto.Value
+                ? $"PDF de texto creado con {paths.Length} página(s)."
+                : $"PDF creado con las imágenes y el texto buscable ({paths.Length} página(s)).";
+
+            await LoadAsync(save.FileName).ConfigureAwait(true);
+        }
+        catch (Exception exception) when (exception is IOException
+            or NotSupportedException
+            or InvalidOperationException
+            or PdfiumException)
+        {
+            StatusText = $"No se pudo reconocer: {exception.Message}";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    /// <summary>Abre un contenido que no viene de un archivo: documento nuevo, por ejemplo.</summary>
+    private async Task AbrirContenidoNuevoAsync(byte[] bytes, string nombre)
+    {
+        var session = await PdfDocumentSession
+            .OpenAsync(null, bytes, null, _dispatcher)
+            .ConfigureAwait(true);
+
+        FilePath = null;
+        _password = null;
+        _content = bytes;
+
+        ReplaceSession(session, resetView: true);
+        IsModified = true;
+
+        StatusText = $"{nombre}: una página en blanco. Guarda para conservarlo.";
+    }
+
+    /// <summary>Pasa una imagen a BGRA de 32 bits, que es lo que come el OCR.</summary>
+    private static (byte[] Bgra, int Width, int Height) LoadBitmap(byte[] datos)
+    {
+        using var stream = new MemoryStream(datos);
+
+        var decoder = BitmapDecoder.Create(
+            stream,
+            BitmapCreateOptions.PreservePixelFormat,
+            BitmapCacheOption.OnLoad);
+
+        var frame = decoder.Frames[0];
+        var convertida = new FormatConvertedBitmap(frame, System.Windows.Media.PixelFormats.Bgra32, null, 0);
+
+        var stride = convertida.PixelWidth * 4;
+        var buffer = new byte[stride * convertida.PixelHeight];
+        convertida.CopyPixels(buffer, stride, 0);
+
+        return (buffer, convertida.PixelWidth, convertida.PixelHeight);
+    }
+
     /// <summary>Guarda cada página del documento como un PDF suelto.</summary>
     [RelayCommand]
-    private Task SplitDocument()    {
+    private Task SplitDocument()
+    {
         var content = _content;
         if (content is null)
         {
             return Task.CompletedTask;
         }
 
-        using var dialog = new System.Windows.Forms.FolderBrowserDialog
+        var pageCount = Session?.PageCount ?? 1;
+        var dialog = new SplitDialog(pageCount)
         {
-            Description = "Carpeta donde guardar las páginas sueltas",
+            Owner = Application.Current?.MainWindow,
+        };
+
+        if (dialog.ShowDialog() != true)
+        {
+            return Task.CompletedTask;
+        }
+
+        using var folderDialog = new System.Windows.Forms.FolderBrowserDialog
+        {
+            Description = "Carpeta donde guardar las partes",
             UseDescriptionForTitle = true,
         };
 
-        if (dialog.ShowDialog() != System.Windows.Forms.DialogResult.OK)
+        if (folderDialog.ShowDialog() != System.Windows.Forms.DialogResult.OK)
         {
             return Task.CompletedTask;
         }
 
         try
         {
-            var partes = PiDF.Pdf.DocumentTools.Split(content, 1, _password);
+            var tramos = dialog.Ranges;
             var baseNombre = Path.GetFileNameWithoutExtension(DocumentName);
 
-            for (var index = 0; index < partes.Count; index++)
+            for (var index = 0; index < tramos.Count; index++)
             {
-                var ruta = Path.Combine(dialog.SelectedPath, $"{baseNombre}-pagina{index + 1:000}.pdf");
-                File.WriteAllBytes(ruta, partes[index]);
+                var (primera, ultima) = tramos[index];
+                var parte = PiDF.Pdf.DocumentTools.ExtractRange(content, primera - 1, ultima - 1, _password);
+
+                var nombre = primera == ultima
+                    ? $"{baseNombre}-pagina{primera:000}.pdf"
+                    : $"{baseNombre}-{primera:000}-{ultima:000}.pdf";
+
+                File.WriteAllBytes(Path.Combine(folderDialog.SelectedPath, nombre), parte);
             }
 
-            StatusText = $"{partes.Count} archivo(s) guardados en {dialog.SelectedPath}";
+            var detalle = tramos.Count == pageCount
+                ? $"{tramos.Count} archivo(s), una página por archivo"
+                : $"{tramos.Count} archivo(s)";
+
+            StatusText = $"{detalle} en {folderDialog.SelectedPath}";
+
+            if (dialog.OpenFolder)
+            {
+                _ = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+                {
+                    FileName = folderDialog.SelectedPath,
+                    UseShellExecute = true,
+                });
+            }
         }
         catch (Exception exception) when (exception is IOException or InvalidOperationException or PdfiumException)
         {
@@ -2570,6 +2914,24 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             return;
         }
 
+        if (Ocr.OcrService.OwnEngineProblemMessage is not null)
+        {
+            // El motor propio no encuentra sus datos de idioma: se descargan una vez en la
+            // carpeta del usuario y se reintenta. Si no hay red, se sigue con lo que haya.
+            IsBusy = true;
+            StatusText = "Descargando los datos de OCR…";
+
+            try
+            {
+                var progreso = new Progress<string>(mensaje => StatusText = mensaje);
+                _ = await Ocr.OcrService.EnsureOwnEngineAsync(progreso).ConfigureAwait(true);
+            }
+            finally
+            {
+                IsBusy = false;
+            }
+        }
+
         if (!Ocr.OcrService.IsAvailable)
         {
             StatusText = Ocr.OcrService.OwnEngineProblemMessage
@@ -2648,9 +3010,14 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                 await ApplyTextLayerAsync(firstPage, lastPage);
             }
         }
-        catch (Exception exception) when (exception is IOException or InvalidOperationException or PdfiumException)
+        catch (Exception exception) when (exception is IOException
+            or InvalidOperationException
+            or PdfiumException
+            or System.Reflection.TargetInvocationException
+            or TypeInitializationException
+            or DllNotFoundException)
         {
-            StatusText = $"No se pudo reconocer el texto: {exception.Message}";
+            StatusText = $"No se pudo reconocer el texto: {exception.GetBaseException().Message}";
         }
         finally
         {
@@ -3143,7 +3510,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                 return documento.SaveBytes();
             },
             $"Firma puesta en la página {pageIndex + 1}.",
-            keepPage: pageIndex + 1);
+            keepPage: pageIndex + 1, onlyPage: pageIndex);
     }
 
     /// <summary>
@@ -3247,13 +3614,29 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                 return documento.SaveBytes();
             },
             $"{description} en la página {pageIndex + 1}. Guarda para conservarla.",
-            keepPage: pageIndex + 1);
+            keepPage: pageIndex + 1, onlyPage: pageIndex);
     }
+
+    /// <summary>
+    /// Decide qué impresora es para etiquetas y cuál para documentos. Lo elegido se guarda y
+    /// se usa al imprimir sin volver a preguntar.
+    /// </summary>
+    [RelayCommand]
+    private void OpenPrinters()
+    {
+        var ventana = new PrintersWindow(_settings) { Owner = Application.Current?.MainWindow };
+
+        StatusText = ventana.ShowDialog() == true
+            ? "Impresoras guardadas para este equipo."
+            : StatusText;
+    }
+
+    /// <summary>Impresora fijada para documentos; vacío usa la predeterminada de Windows.</summary>
+    public string? DocumentPrinter => _settings.DocumentPrinter;
 
     /// <summary>Guarda el texto de la página actual en un archivo de texto.</summary>
     [RelayCommand]
-    private Task ExportPageText()
-    {
+    private Task ExportPageText()    {
         var content = _content;
         if (content is null)
         {
@@ -3293,7 +3676,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         return Task.CompletedTask;
     }
 
-    private async Task ApplyEditAsync(Func<byte[], byte[]> transform, string status, int? keepPage = null)
+    private async Task ApplyEditAsync(Func<byte[], byte[]> transform, string status, int? keepPage = null, int? onlyPage = null)
     {
         var session = Session;
         var content = _content;
@@ -3305,13 +3688,43 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         IsBusy = true;
         try
         {
+            var reloj = System.Diagnostics.Stopwatch.StartNew();
             var updated = await Task.Run(() => transform(content)).ConfigureAwait(true);
-            var newSession = await PdfDocumentSession
-                .OpenAsync(FilePath, updated, _password, _dispatcher)
-                .ConfigureAwait(true);
+
+            // Si el cambio es de una sola página, la sesión nueva reutiliza el identificador y
+            // solo se descarta esa página: el resto sigue pintado, sin volver a cargar el
+            // documento entero ni repintar todas las miniaturas.
+            PdfDocumentSession nueva;
+            bool mismoNumero;
+
+            if (onlyPage is int pagina)
+            {
+                (nueva, mismoNumero) = await PdfDocumentSession
+                    .ReopenAsync(session, updated, pagina)
+                    .ConfigureAwait(true);
+
+                if (mismoNumero)
+                {
+                    PdfDocumentSession.InvalidatePage(nueva.Id, pagina);
+                }
+                else
+                {
+                    PdfDocumentSession.InvalidateAll(nueva.Id);
+                }
+            }
+            else
+            {
+                nueva = await PdfDocumentSession
+                    .OpenAsync(FilePath, updated, _password, _dispatcher)
+                    .ConfigureAwait(true);
+
+                mismoNumero = nueva.PageCount == session.PageCount;
+            }
+
+            Traza($"edicion: {reloj.ElapsedMilliseconds} ms, {nueva.PageCount} paginas, solo {(onlyPage is int p ? p.ToString(CultureInfo.CurrentCulture) : "todas")}");
 
             _content = updated;
-            ReplaceSession(newSession);
+            ReplaceSession(nueva, keepTiles: onlyPage is not null);
             IsModified = true;
 
             // Se recupera el punto exacto de lectura: página y desplazamiento dentro de ella.
@@ -4029,7 +4442,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         return ApplyEditAsync(
             content => PdfStamping.WriteText(content, area, lineas, tamano, rojo, verde, azul, _password),
             $"Texto escrito en la página {pending.PageIndex + 1}.",
-            keepPage: pending.PageIndex + 1);
+            keepPage: pending.PageIndex + 1, onlyPage: pending.PageIndex);
     }
 
     /// <summary>Muestra qué firmas lleva el documento y si siguen siendo válidas.</summary>
@@ -4078,7 +4491,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                 return indice < 0 ? content : resultado;
             },
             $"Imagen movida en la página {pageIndex + 1}.",
-            keepPage: pageIndex + 1);
+            keepPage: pageIndex + 1, onlyPage: pageIndex);
     }
 
     /// <summary>Tapa con blanco el recuadro marcado, sin borrar lo que hay debajo.</summary>
@@ -4160,7 +4573,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                         pending.Rect.Height),
                     new PdfSignatureDetails { Reason = motivo, Location = lugar, TimestampUrl = sello }),
                 $"Documento firmado con el certificado de «{nombre}». Cualquier cambio posterior anulará la firma.",
-                keepPage: pending.PageIndex + 1).ConfigureAwait(true);
+                keepPage: pending.PageIndex + 1, onlyPage: pending.PageIndex).ConfigureAwait(true);
         }
     }
 
@@ -4212,7 +4625,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             definiciones.Count == 1
                 ? $"Campo «{definiciones[0].Name}» creado en la página {pending.PageIndex + 1}."
                 : $"{definiciones.Count} campos creados en la página {pending.PageIndex + 1}.",
-            keepPage: pending.PageIndex + 1);
+            keepPage: pending.PageIndex + 1, onlyPage: pending.PageIndex);
     }
 
 
@@ -4254,7 +4667,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                 return result;
             },
             $"Contenido redactado en la página {pending.PageIndex + 1}.",
-            keepPage: pending.PageIndex + 1);
+            keepPage: pending.PageIndex + 1, onlyPage: pending.PageIndex);
     }
 
     public bool HasPendingCrop => PendingCrop is not null;
@@ -4333,24 +4746,32 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         }
 
         var pagina = pending.PageIndex;
-        var alto = GetPageHeightPoints(pagina);
-        if (alto <= 0)
-        {
-            return Task.CompletedTask;
-        }
-
-        var izquierda = pending.Rect.X;
-        var derecha = pending.Rect.X + pending.Rect.Width;
-        var arriba = alto - pending.Rect.Y;
-        var abajo = alto - pending.Rect.Y - pending.Rect.Height;
 
         ClearArea();
         ClearCrop();
 
         return ApplyEditAsync(
-            content => PdfPageOperations.CropPage(content, pagina, izquierda, abajo, derecha, arriba, _password),
-            $"Página {pagina + 1} recortada a {derecha - izquierda:0} × {arriba - abajo:0} pt. Guarda para conservarlo.",
-            keepPage: pagina + 1);
+            content =>
+            {
+                using var documento = PdfiumDocument.Load(content, _password);
+                using var hoja = documento.LoadPage(pagina);
+
+                // La zona viene en coordenadas de pantalla; el recorte trabaja en las del PDF.
+                var (x1, y1) = hoja.ViewToPdf(pending.Rect.X, pending.Rect.Y + pending.Rect.Height);
+                var (x2, y2) = hoja.ViewToPdf(pending.Rect.X + pending.Rect.Width, pending.Rect.Y);
+
+                return PdfPageOperations.CropPage(
+                    content,
+                    pagina,
+                    Math.Min(x1, x2),
+                    Math.Min(y1, y2),
+                    Math.Max(x1, x2),
+                    Math.Max(y1, y2),
+                    _password);
+            },
+            $"Página {pagina + 1} recortada a la zona marcada. Guarda para conservarlo.",
+            keepPage: pagina + 1,
+            onlyPage: pagina);
     }
 
     /// <summary>Copia la zona marcada al portapapeles como imagen, para pegarla aquí o fuera.</summary>
@@ -4410,7 +4831,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                 return movidos == 0 ? content : pdf;
             },
             $"Zona movida {offsetX:0} × {offsetY:0} pt en la página {pagina + 1}. Guarda para conservarlo.",
-            keepPage: pagina + 1).ConfigureAwait(true);
+            keepPage: pagina + 1,
+            onlyPage: pagina).ConfigureAwait(true);
 
         // La marca sigue al bloque para poder seguir arrastrando.
         PendingArea = new CropSelection(
@@ -4474,7 +4896,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                 return quitados == 0 ? content : pdf;
             },
             $"Zona borrada en la página {pagina + 1}. Guarda para conservarlo.",
-            keepPage: pagina + 1);
+            keepPage: pagina + 1,
+            onlyPage: pagina);
     }
 
     /// <summary>Pega en la página actual la imagen que haya en el portapapeles.</summary>
@@ -4602,11 +5025,37 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                 [candidate],
                 new LabelExportOptions { LabelSize = size });
 
+            // Se pregunta siempre: impresora, copias y detalles de la impresora. La de
+            // etiquetas guardada solo viene ya elegida para no buscarla cada vez.
+            var dialog = new System.Windows.Controls.PrintDialog();
+            if (!string.IsNullOrWhiteSpace(_settings.LabelPrinter))
+            {
+                try
+                {
+                    using var server = new System.Printing.LocalPrintServer();
+                    dialog.PrintQueue = server.GetPrintQueue(_settings.LabelPrinter);
+                }
+                catch (Exception exception) when (exception is System.Printing.PrintQueueException or InvalidOperationException)
+                {
+                    // La impresora guardada ya no existe: se ofrece la predeterminada.
+                }
+            }
+
+            if (dialog.ShowDialog() != true)
+            {
+                StatusText = "Impresión cancelada.";
+                return;
+            }
+
+            var cola = dialog.PrintQueue;
+            var ticket = dialog.PrintTicket is { } elegido ? PdfPrinter.TicketForLabel(elegido, size) : null;
+
             var result = await Task.Run(() => PdfPrinter.Print(
                 pdf,
                 new PrintOptions
                 {
-                    PrinterName = _settings.LabelPrinter,
+                    PrinterName = cola?.FullName,
+                    Ticket = ticket,
                     LabelSize = size,
                     DocumentName = $"{Path.GetFileNameWithoutExtension(DocumentName)} — zona",
                 })).ConfigureAwait(true);
@@ -4771,9 +5220,19 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 }
 
 /// <summary>Elemento de la lista de páginas.</summary>
-public sealed class PdfPageItem(PdfDocumentSession session, int index)
+public sealed class PdfPageItem(PdfDocumentSession session, int index) : ObservableObject
 {
-    public PdfDocumentSession Session { get; } = session;
+    private PdfDocumentSession _session = session;
+
+    /// <summary>
+    /// Sesión del documento. Al editar se cambia sin tocar la lista de páginas: si se quitara y
+    /// volviera a añadir, el visor reconstruiría todo y la pantalla parpadearía en cada cambio.
+    /// </summary>
+    public PdfDocumentSession Session
+    {
+        get => _session;
+        set => SetProperty(ref _session, value);
+    }
 
     public int Index { get; } = index;
 

@@ -286,6 +286,55 @@ public sealed class TextMarkTests
         return (mapa[i + 2], mapa[i + 1], mapa[i]);
     }
 
+    [Fact]
+    public void LasMarcasCaenSobreElTextoAunqueLaCajaDeRecorteEsteDesplazada()
+    {
+        var pdf = MinimalPdfFactory.OffsetCropBoxPage();
+
+        using var documento = PdfiumDocument.Load(pdf);
+        using var pagina = documento.LoadPage(0);
+        var layout = documento.GetTextLayout(0);
+
+        Assert.True(layout.Count > 3, "no se extrajo el texto de la página");
+
+        var caja = layout.BoxAt(0);
+        var (izquierda, abajo) = pagina.ViewToPdf(caja.Left, caja.Bottom);
+        var (_, arriba) = pagina.ViewToPdf(caja.Left, caja.Top);
+
+        // El texto se dibujó en (72, 700) en coordenadas PDF: la vuelta tiene que devolver
+        // ese mismo sitio. Restando la altura saldría unas 25 líneas más abajo.
+        Assert.InRange(izquierda, 70, 74);
+        Assert.InRange(abajo, 694, 703);
+        Assert.InRange(arriba, abajo + 5, abajo + 22);
+    }
+
+    [Fact]
+    public void LoPintadoEnUnaCajaDeRecorteDesplazadaQuedaDentroDeLaPagina()
+    {
+        var pdf = MinimalPdfFactory.OffsetCropBoxPage();
+
+        using var documento = PdfiumDocument.Load(pdf);
+        var layout = documento.GetTextLayout(0);
+        var caja = layout.BoxAt(0);
+
+        var marcado = PdfStamping.MarkMany(
+            pdf,
+            0,
+            [(caja.Left, caja.Top, caja.Right, caja.Bottom)],
+            PdfStamping.PageMark.Highlight,
+            255,
+            212,
+            0);
+
+        using var revisado = PdfiumDocument.Load(marcado);
+        using var pagina = revisado.LoadPage(0);
+
+        var marcas = PdfPageContent.FindMarksInArea(
+            pagina, caja.Left - 2, 690, caja.Right + 2, 715, 255, 212, 0, minimo: 0);
+
+        Assert.NotEmpty(marcas);
+    }
+
     private static int PixelesPintados(byte[] pdf)
         => ContarTinta(pdf);
 

@@ -19,6 +19,8 @@ public sealed class TesseractOcrEngine : IOcrEngine
     /// <summary>Carpeta donde viven los datos de idioma.</summary>
     public const string FolderName = "tessdata";
 
+    private const string TessdataBaseUrl = "https://github.com/tesseract-ocr/tessdata_fast/raw/main";
+
     private static readonly string[] PreferredLanguages = ["spa", "eng"];
 
     private readonly global::Tesseract.TesseractEngine _engine;
@@ -45,8 +47,101 @@ public sealed class TesseractOcrEngine : IOcrEngine
     /// <summary>Idioma con el que se reconoce.</summary>
     public string Language { get; }
 
-    /// <summary>Carpeta por defecto: <c>tessdata</c> junto al ejecutable.</summary>
-    public static string DefaultDataPath() => Path.Combine(AppContext.BaseDirectory, FolderName);
+    /// <summary>Carpeta por defecto: la primera que tenga datos de idioma.</summary>
+    /// <remarks>
+    /// En un ejecutable de un solo archivo <see cref="AppContext.BaseDirectory"/> apunta a la
+    /// carpeta temporal donde se descomprime, así que primero se mira junto al .exe de verdad.
+    /// Si no hay datos en ningún sitio se devuelve la carpeta del usuario, que es donde se
+    /// pueden descargar.
+    /// </remarks>
+    public static string DefaultDataPath()
+    {
+        foreach (var carpeta in CandidatePaths())
+        {
+            try
+            {
+                if (Directory.Exists(carpeta) && Directory.EnumerateFiles(carpeta, "*.traineddata").Any())
+                {
+                    return carpeta;
+                }
+            }
+            catch (IOException)
+            {
+                // Carpeta ilegible: se prueba la siguiente.
+            }
+            catch (UnauthorizedAccessException)
+            {
+                // Carpeta protegida: se prueba la siguiente.
+            }
+        }
+
+        return WritableDataPath();
+    }
+
+    /// <summary>Carpeta del usuario donde se pueden guardar los datos descargados.</summary>
+    public static string WritableDataPath()
+        => Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "PiDF",
+            FolderName);
+
+    private static IEnumerable<string> CandidatePaths()
+    {
+        if (Environment.ProcessPath is { Length: > 0 } proceso
+            && Path.GetDirectoryName(proceso) is { Length: > 0 } carpetaExe)
+        {
+            yield return Path.Combine(carpetaExe, FolderName);
+        }
+
+        var juntoAlProceso = Path.Combine(AppContext.BaseDirectory, FolderName);
+        yield return juntoAlProceso;
+
+        yield return WritableDataPath();
+    }
+
+    /// <summary>
+    /// Descarga los datos de idioma que falten. Se usan los de <c>tessdata_fast</c>
+    /// (Apache-2.0), que son unos pocos megas y van bien para texto escaneado.
+    /// </summary>
+    /// <returns><c>true</c> si al terminar están todos los datos.</returns>
+    public static async Task<bool> DownloadDataAsync(
+        string? destination = null,
+        IProgress<string>? progress = null,
+        CancellationToken cancellationToken = default)
+    {
+        var carpeta = string.IsNullOrWhiteSpace(destination) ? WritableDataPath() : destination;
+
+        try
+        {
+            _ = Directory.CreateDirectory(carpeta);
+
+            using var cliente = new HttpClient { Timeout = TimeSpan.FromMinutes(5) };
+
+            foreach (var idioma in PreferredLanguages)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+
+                var archivo = Path.Combine(carpeta, $"{idioma}.traineddata");
+                if (File.Exists(archivo) && new FileInfo(archivo).Length > 0)
+                {
+                    continue;
+                }
+
+                progress?.Report($"Descargando datos de OCR ({idioma})…");
+
+                var direccion = new Uri($"{TessdataBaseUrl}/{idioma}.traineddata");
+                var datos = await cliente.GetByteArrayAsync(direccion, cancellationToken).ConfigureAwait(false);
+                await File.WriteAllBytesAsync(archivo, datos, cancellationToken).ConfigureAwait(false);
+            }
+
+            return true;
+        }
+        catch (Exception exception) when (exception is HttpRequestException or IOException or UnauthorizedAccessException or TaskCanceledException)
+        {
+            progress?.Report($"No se pudieron descargar los datos de OCR: {exception.Message}");
+            return false;
+        }
+    }
 
     /// <summary>Indica si hay algún idioma instalado en la carpeta de datos.</summary>
     public static bool IsAvailable(string? dataPath = null) => Languages(dataPath).Count > 0;

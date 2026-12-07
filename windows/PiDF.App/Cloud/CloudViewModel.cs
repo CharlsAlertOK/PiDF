@@ -1,4 +1,4 @@
-using System.Collections.ObjectModel;
+﻿using System.Collections.ObjectModel;
 using System.Globalization;
 using System.IO;
 using System.Text.Json;
@@ -35,6 +35,15 @@ public sealed partial class CloudPrinterItem(CloudPrinter printer) : ObservableO
     public CloudPrinter Printer { get; } = printer;
 
     public string Name => Printer.Name;
+
+    /// <summary>Nombre con el que el usuario la conoce, si le puso uno.</summary>
+    [ObservableProperty]
+    private string? _alias;
+
+    /// <summary>Nombre que se muestra en la lista.</summary>
+    public string DisplayName => string.IsNullOrWhiteSpace(Alias) ? Name : Alias;
+
+    partial void OnAliasChanged(string? value) => OnPropertyChanged(nameof(DisplayName));
 
     public string Detail => Printer.IsLabelPrinter
         ? $"Etiquetas{(Printer.LabelSize is { Length: > 0 } size ? $" · {size}" : string.Empty)}"
@@ -133,6 +142,14 @@ public sealed partial class CloudViewModel : ObservableObject, IDisposable
 
     /// <summary>Cliente autenticado, para que la ventana de la cuenta consulte saldo y equipos.</summary>
     public SupabaseClient? Client => _client;
+
+    private AccountViewModel? _account;
+
+    /// <summary>
+    /// Plan, puntos, equipos y compra. Se crea la primera vez que la ventana lo necesita y
+    /// comparte este mismo modelo, así el estado de sesión siempre coincide.
+    /// </summary>
+    public AccountViewModel Account => _account ??= new AccountViewModel(this);
 
     /// <summary>Clave propia de este equipo, para saber cuál es en la lista.</summary>
     public string DeviceKey => _settings.CloudDeviceKey ?? string.Empty;
@@ -446,12 +463,51 @@ public sealed partial class CloudViewModel : ObservableObject, IDisposable
         }
     }
 
+    /// <summary>
+    /// Pone un nombre a una impresora para reconocerla de un vistazo en la nube. El nombre es
+    /// de este equipo: se usa en las listas y en los avisos.
+    /// </summary>
+    [RelayCommand]
+    private void RenamePrinter(CloudPrinterItem? item)
+    {
+        if (item is null)
+        {
+            return;
+        }
+
+        var dialogo = new Views.TextPromptDialog(
+            "Nombre de la impresora",
+            "¿Cómo quieres llamarla? Por ejemplo «Etiquetas del almacén».",
+            item.DisplayName)
+        {
+            Owner = System.Windows.Application.Current?.MainWindow,
+        };
+
+        if (dialogo.ShowDialog() != true)
+        {
+            return;
+        }
+
+        var elegido = dialogo.Text;
+        item.Alias = string.Equals(elegido, item.Name, StringComparison.OrdinalIgnoreCase) ? null : elegido;
+
+        _settings.StorePrinterName(item.Name, item.Alias);
+        Status = $"«{item.Name}» se llamará «{item.DisplayName}».";
+    }
+
     [RelayCommand]
     private void SignOut()
     {
         StopServer();
         ForgetSession();
         Status = "Sesión cerrada.";
+    }
+
+    /// <summary>Cierra la sesión en este equipo. Lo usa la ventana de la cuenta.</summary>
+    public Task SignOutAsync()
+    {
+        SignOut();
+        return Task.CompletedTask;
     }
 
     [RelayCommand]
@@ -554,7 +610,11 @@ public sealed partial class CloudViewModel : ObservableObject, IDisposable
 
             foreach (var printer in printers)
             {
-                var item = new CloudPrinterItem(printer) { CanShare = invitados.Count > 0 };
+                var item = new CloudPrinterItem(printer)
+                {
+                    CanShare = invitados.Count > 0,
+                    Alias = _settings.PrinterNames.TryGetValue(printer.Name, out var alias) ? alias : null,
+                };
 
                 var compartidas = invitados.Count > 0
                     ? await _service.GetPrinterSharesAsync(printer.Id, CancellationToken.None)

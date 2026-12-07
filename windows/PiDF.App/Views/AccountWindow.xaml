@@ -1,127 +1,458 @@
 <Window x:Class="PiDF.App.Views.AccountWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="πDF — Mi cuenta"
-        Width="640"
-        Height="620"
-        MinWidth="560"
-        MinHeight="480"
+        Title="πDF — Cuenta"
+        Width="780"
+        Height="720"
+        MinWidth="620"
+        MinHeight="520"
         Background="{DynamicResource ApplicationBackgroundBrush}"
         WindowStartupLocation="CenterOwner">
 
-  <Grid Margin="20">
+  <Window.Resources>
+    <!-- Botón principal: uno solo por tarjeta, para que se vea de un vistazo qué hacer. -->
+    <Style x:Key="PrimaryButton" TargetType="Button">
+      <Setter Property="Foreground" Value="White" />
+      <Setter Property="Padding" Value="18,8" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="Marco"
+                    Padding="{TemplateBinding Padding}"
+                    Background="#2F6BFF"
+                    CornerRadius="8">
+              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="Marco" Property="Background" Value="#4A7DFF" />
+              </Trigger>
+              <Trigger Property="IsPressed" Value="True">
+                <Setter TargetName="Marco" Property="Background" Value="#1F55E0" />
+              </Trigger>
+              <Trigger Property="IsEnabled" Value="False">
+                <Setter TargetName="Marco" Property="Background" Value="#3A3F4B" />
+                <Setter Property="Foreground" Value="#9AA0AC" />
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
+    <Style x:Key="QuietButton" TargetType="Button">
+      <Setter Property="Padding" Value="14,7" />
+      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="Marco"
+                    Padding="{TemplateBinding Padding}"
+                    Background="#22808080"
+                    BorderBrush="#33808080"
+                    BorderThickness="1"
+                    CornerRadius="8">
+              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="Marco" Property="Background" Value="#33808080" />
+              </Trigger>
+              <Trigger Property="IsEnabled" Value="False">
+                <Setter Property="Opacity" Value="0.5" />
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
+    <Style x:Key="Card" TargetType="Border">
+      <Setter Property="Margin" Value="0,0,0,14" />
+      <Setter Property="Padding" Value="20" />
+      <Setter Property="CornerRadius" Value="14" />
+      <Setter Property="Background" Value="{DynamicResource CardBackgroundFillColorDefaultBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource CardStrokeColorDefaultBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+    </Style>
+
+    <Style x:Key="SectionTitle" TargetType="TextBlock">
+      <Setter Property="FontSize" Value="15" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+
+    <Style x:Key="Hint" TargetType="TextBlock">
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="Opacity" Value="0.68" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+
+    <Style x:Key="Field" TargetType="TextBox">
+      <Setter Property="Height" Value="34" />
+      <Setter Property="Padding" Value="10,0" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+  </Window.Resources>
+
+  <Grid>
     <Grid.RowDefinitions>
-      <RowDefinition Height="Auto" />
       <RowDefinition Height="Auto" />
       <RowDefinition Height="*" />
       <RowDefinition Height="Auto" />
     </Grid.RowDefinitions>
 
-    <StackPanel Grid.Row="0">
-      <TextBlock FontSize="20" FontWeight="SemiBold" Text="Mi cuenta" />
-      <TextBlock Margin="0,4,0,0" Opacity="0.7" Text="{Binding Email}" />
-    </StackPanel>
+    <!-- Cabecera con el avatar de la cuenta -->
+    <Border Grid.Row="0" Padding="26,22,26,18">
+      <Border.Background>
+        <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+          <GradientStop Offset="0" Color="#1B2A4A" />
+          <GradientStop Offset="1" Color="#122033" />
+        </LinearGradientBrush>
+      </Border.Background>
 
-    <Border Grid.Row="1"
-            Margin="0,16,0,0"
-            Padding="16"
-            Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
-            CornerRadius="10">
-      <StackPanel>
-        <TextBlock FontSize="11" Opacity="0.65" Text="PLAN" />
-        <TextBlock Margin="0,2,0,0" FontSize="17" FontWeight="SemiBold" Text="{Binding PlanText}" />
-        <TextBlock Margin="0,10,0,0" FontSize="13" Text="{Binding CreditsText}" />
+      <Grid>
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="Auto" />
+          <ColumnDefinition Width="*" />
+          <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
 
-        <StackPanel Margin="0,14,0,0" Orientation="Horizontal">
-          <Button Padding="14,6"
-                  Command="{Binding BuyCommand}"
-                  Content="Comprar o renovar"
-                  IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBool}}" />
-          <Button Margin="8,0,0,0"
-                  Padding="14,6"
-                  Command="{Binding ManageCommand}"
-                  Content="Cambiar tarjeta o cancelar"
-                  IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBool}}" />
-          <Button Margin="8,0,0,0"
-                  Padding="14,6"
+        <Border Grid.Column="0"
+                Width="52"
+                Height="52"
+                CornerRadius="26"
+                VerticalAlignment="Center">
+          <Border.Background>
+            <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+              <GradientStop Offset="0" Color="#2F6BFF" />
+              <GradientStop Offset="1" Color="#7A5CFF" />
+            </LinearGradientBrush>
+          </Border.Background>
+          <TextBlock HorizontalAlignment="Center"
+                     VerticalAlignment="Center"
+                     FontSize="22"
+                     FontWeight="Bold"
+                     Foreground="White"
+                     Text="{Binding Initial}" />
+        </Border>
+
+        <StackPanel Grid.Column="1" Margin="14,0,0,0" VerticalAlignment="Center">
+          <TextBlock FontSize="18" FontWeight="SemiBold" Text="{Binding SessionTitle}" />
+          <TextBlock Margin="0,2,0,0"
+                     Opacity="0.7"
+                     FontSize="12"
+                     Text="Tu plan, tus puntos y tus equipos en un solo sitio." />
+        </StackPanel>
+
+        <StackPanel Grid.Column="2"
+                    VerticalAlignment="Center"
+                    Orientation="Horizontal"
+                    Visibility="{Binding HasSession, Converter={StaticResource BoolToVisibility}}">
+          <Button Margin="0,0,8,0"
+                  Style="{StaticResource QuietButton}"
                   Command="{Binding RefreshCommand}"
                   Content="Actualizar"
                   IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBool}}" />
+          <Button Style="{StaticResource QuietButton}"
+                  Command="{Binding SignOutCommand}"
+                  Content="Cerrar sesión" />
         </StackPanel>
-
-        <Button Margin="0,8,0,0"
-                Padding="14,6"
-                HorizontalAlignment="Left"
-                Command="{Binding ChangePasswordCommand}"
-                Content="Cambiar la contraseña"
-                IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBool}}" />
-      </StackPanel>
+      </Grid>
     </Border>
 
-    <Grid Grid.Row="2" Margin="0,18,0,0">
-      <Grid.RowDefinitions>
-        <RowDefinition Height="Auto" />
-        <RowDefinition Height="*" />
-        <RowDefinition Height="Auto" />
-      </Grid.RowDefinitions>
+    <ScrollViewer Grid.Row="1" Padding="26,18,26,8" VerticalScrollBarVisibility="Auto">
+      <StackPanel>
 
-      <StackPanel Grid.Row="0">
-        <TextBlock FontSize="16" FontWeight="SemiBold" Text="Equipos con tu cuenta" />
-        <TextBlock Margin="0,4,0,0"
-                   FontSize="11"
-                   Opacity="0.7"
-                   Text="Puedes tener la misma cuenta abierta en todos los equipos que quieras. Si ves alguno que no reconoces, ciérralo."
-                   TextWrapping="Wrap" />
-      </StackPanel>
+        <!-- ===== Sin sesión: entrar o crear la cuenta ===== -->
+        <StackPanel Visibility="{Binding HasSession, Converter={StaticResource InverseBoolToVisibility}}">
 
-      <ListView Grid.Row="1"
-                Margin="0,10,0,0"
-                ItemsSource="{Binding Devices}"
-                SelectionMode="None">
-        <ListView.ItemTemplate>
-          <DataTemplate>
-            <Grid Margin="0,6">
+          <Border Style="{StaticResource Card}">
+            <StackPanel>
+              <TextBlock Style="{StaticResource SectionTitle}" Text="Entrar" />
+              <TextBlock Margin="0,4,0,14"
+                         Style="{StaticResource Hint}"
+                         Text="Con tu cuenta puedes enviar documentos a las impresoras de tus otros equipos y compartirlas con quien quieras." />
+
+              <TextBlock Margin="0,0,0,5" Opacity="0.75" Text="Correo" />
+              <TextBox Style="{StaticResource Field}"
+                       Text="{Binding Cloud.Email, UpdateSourceTrigger=PropertyChanged}" />
+
+              <TextBlock Margin="0,12,0,5" Opacity="0.75" Text="Contraseña" />
+              <PasswordBox x:Name="PasswordEntry" Height="34" Padding="10,0" VerticalContentAlignment="Center" />
+
+              <StackPanel Margin="0,16,0,0" Orientation="Horizontal">
+                <Button MinWidth="120"
+                        Style="{StaticResource PrimaryButton}"
+                        Command="{Binding Cloud.SignInCommand}"
+                        Content="Entrar"
+                        IsDefault="True"
+                        IsEnabled="{Binding Cloud.IsBusy, Converter={StaticResource InverseBool}}" />
+                <Button Margin="8,0,0,0"
+                        Style="{StaticResource QuietButton}"
+                        Command="{Binding Cloud.SignUpCommand}"
+                        Content="Crear cuenta"
+                        IsEnabled="{Binding Cloud.IsBusy, Converter={StaticResource InverseBool}}" />
+              </StackPanel>
+            </StackPanel>
+          </Border>
+
+          <Border Style="{StaticResource Card}">
+            <StackPanel>
+              <TextBlock Style="{StaticResource SectionTitle}" Text="¿Olvidaste la contraseña?" />
+
+              <StackPanel Visibility="{Binding Cloud.IsResetMode, Converter={StaticResource InverseBoolToVisibility}}">
+                <TextBlock Margin="0,4,0,12"
+                           Style="{StaticResource Hint}"
+                           Text="Escribe tu correo arriba y te enviamos un código para poner una nueva." />
+                <Button HorizontalAlignment="Left"
+                        Style="{StaticResource QuietButton}"
+                        Command="{Binding Cloud.RequestResetCommand}"
+                        Content="Enviarme el código"
+                        IsEnabled="{Binding Cloud.IsBusy, Converter={StaticResource InverseBool}}" />
+              </StackPanel>
+
+              <StackPanel Visibility="{Binding Cloud.IsResetMode, Converter={StaticResource BoolToVisibility}}">
+                <TextBlock Margin="0,4,0,12"
+                           Style="{StaticResource Hint}"
+                           Text="Copia el código que llegó a tu correo y elige la contraseña nueva." />
+
+                <TextBlock Margin="0,0,0,5" Opacity="0.75" Text="Código del correo" />
+                <TextBox Style="{StaticResource Field}"
+                         Text="{Binding Cloud.ResetCode, UpdateSourceTrigger=PropertyChanged}" />
+
+                <TextBlock Margin="0,12,0,5" Opacity="0.75" Text="Contraseña nueva" />
+                <PasswordBox x:Name="NewPasswordEntry" Height="34" Padding="10,0" VerticalContentAlignment="Center" />
+
+                <Button Margin="0,16,0,0"
+                        HorizontalAlignment="Left"
+                        Style="{StaticResource PrimaryButton}"
+                        Command="{Binding Cloud.ConfirmResetCommand}"
+                        Content="Guardar la contraseña nueva"
+                        IsEnabled="{Binding Cloud.IsBusy, Converter={StaticResource InverseBool}}" />
+              </StackPanel>
+            </StackPanel>
+          </Border>
+
+          <TextBlock Margin="2,0,0,10"
+                     Style="{StaticResource Hint}"
+                     Text="{Binding ConfigurationProblem}" />
+        </StackPanel>
+
+        <!-- ===== Con sesión: plan, equipos e impresoras ===== -->
+        <StackPanel Visibility="{Binding HasSession, Converter={StaticResource BoolToVisibility}}">
+
+          <Border Style="{StaticResource Card}">
+            <Grid>
               <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
               </Grid.ColumnDefinitions>
 
               <StackPanel Grid.Column="0">
-                <TextBlock FontWeight="SemiBold" Text="{Binding Title}" />
-                <TextBlock FontSize="11" Opacity="0.7" Text="{Binding Detail}" />
+                <TextBlock Style="{StaticResource SectionTitle}" Text="Tu plan" />
+                <TextBlock Margin="0,6,0,0"
+                           FontSize="20"
+                           FontWeight="SemiBold"
+                           Text="{Binding PlanText}" />
+                <TextBlock Margin="0,4,0,0" Opacity="0.8" Text="{Binding CreditsText}" />
               </StackPanel>
 
-              <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                <TextBlock Margin="0,0,10,0"
-                           VerticalAlignment="Center"
-                           FontSize="11"
-                           Opacity="0.7"
-                           Text="{Binding StateText}" />
-                <Button Padding="10,4"
-                        Command="{Binding DataContext.RevokeCommand, RelativeSource={RelativeSource AncestorType=ListView}}"
-                        CommandParameter="{Binding}"
-                        Content="Cerrar sesión"
-                        Visibility="{Binding CanRevoke, Converter={StaticResource BoolToVisibility}}" />
+              <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                <Button MinWidth="170"
+                        Style="{StaticResource PrimaryButton}"
+                        Command="{Binding BuyCommand}"
+                        Content="Comprar o renovar"
+                        IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBool}}" />
+                <Button Margin="0,8,0,0"
+                        MinWidth="170"
+                        Style="{StaticResource QuietButton}"
+                        Command="{Binding ManageCommand}"
+                        Content="Tarjeta y suscripción"
+                        IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBool}}" />
               </StackPanel>
             </Grid>
-          </DataTemplate>
-        </ListView.ItemTemplate>
-      </ListView>
+          </Border>
 
-      <Button Grid.Row="2"
-              Margin="0,10,0,0"
-              Padding="14,6"
-              HorizontalAlignment="Left"
-              Command="{Binding RevokeOthersCommand}"
-              Content="Cerrar la sesión en los demás equipos"
-              IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBool}}" />
-    </Grid>
+          <Border Style="{StaticResource Card}">
+            <StackPanel>
+              <TextBlock Style="{StaticResource SectionTitle}" Text="Equipos con tu cuenta" />
+              <TextBlock Margin="0,4,0,12"
+                         Style="{StaticResource Hint}"
+                         Text="Puedes tener la misma cuenta abierta en todos los equipos que quieras. Si ves alguno que no reconoces, ciérralo." />
 
-    <TextBlock Grid.Row="3"
-               Margin="0,14,0,0"
-               FontSize="12"
-               Foreground="{DynamicResource SystemFillColorCautionBrush}"
-               Text="{Binding Status}"
-               TextWrapping="Wrap" />
+              <ItemsControl ItemsSource="{Binding Devices}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <Border Margin="0,0,0,8"
+                            Padding="12,10"
+                            Background="#14808080"
+                            CornerRadius="10">
+                      <Grid>
+                        <Grid.ColumnDefinitions>
+                          <ColumnDefinition Width="*" />
+                          <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+
+                        <StackPanel Grid.Column="0">
+                          <TextBlock FontWeight="SemiBold" Text="{Binding Title}" />
+                          <TextBlock FontSize="11" Opacity="0.7" Text="{Binding Detail}" />
+                        </StackPanel>
+
+                        <StackPanel Grid.Column="1"
+                                    VerticalAlignment="Center"
+                                    Orientation="Horizontal">
+                          <TextBlock Margin="0,0,10,0"
+                                     VerticalAlignment="Center"
+                                     FontSize="11"
+                                     Opacity="0.7"
+                                     Text="{Binding StateText}" />
+                          <Button Padding="10,4"
+                                  Style="{StaticResource QuietButton}"
+                                  Command="{Binding DataContext.RevokeCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                  CommandParameter="{Binding}"
+                                  Content="Cerrar"
+                                  Visibility="{Binding CanRevoke, Converter={StaticResource BoolToVisibility}}" />
+                        </StackPanel>
+                      </Grid>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+
+              <StackPanel Margin="0,4,0,0" Orientation="Horizontal">
+                <Button Style="{StaticResource QuietButton}"
+                        Command="{Binding RevokeOthersCommand}"
+                        Content="Cerrar sesión en los demás equipos"
+                        IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBool}}" />
+                <Button Margin="8,0,0,0"
+                        Style="{StaticResource QuietButton}"
+                        Command="{Binding ChangePasswordCommand}"
+                        Content="Cambiar la contraseña"
+                        IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBool}}" />
+              </StackPanel>
+            </StackPanel>
+          </Border>
+
+          <Border Style="{StaticResource Card}">
+            <StackPanel>
+              <TextBlock Style="{StaticResource SectionTitle}" Text="Personas de la cuenta" />
+              <TextBlock Margin="0,4,0,12"
+                         Style="{StaticResource Hint}"
+                         Text="Invita por correo a quien quieras dar acceso a tus impresoras. Cada persona entra con su propia cuenta." />
+
+              <ItemsControl ItemsSource="{Binding Cloud.Members}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <Border Margin="0,0,0,8"
+                            Padding="12,10"
+                            Background="#14808080"
+                            CornerRadius="10">
+                      <Grid>
+                        <Grid.ColumnDefinitions>
+                          <ColumnDefinition Width="*" />
+                          <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+
+                        <StackPanel Grid.Column="0">
+                          <TextBlock FontWeight="SemiBold" Text="{Binding Email}" />
+                          <TextBlock FontSize="11" Opacity="0.7" Text="{Binding RoleText}" />
+                        </StackPanel>
+
+                        <Button Grid.Column="1"
+                                Padding="10,4"
+                                VerticalAlignment="Center"
+                                Style="{StaticResource QuietButton}"
+                                Command="{Binding DataContext.Cloud.RemoveMemberCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                CommandParameter="{Binding}"
+                                Content="Quitar"
+                                Visibility="{Binding CanRemove, Converter={StaticResource BoolToVisibility}}" />
+                      </Grid>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+
+              <Grid Margin="0,4,0,0">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*" />
+                  <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <TextBox Grid.Column="0"
+                         Style="{StaticResource Field}"
+                         Text="{Binding Cloud.InviteEmail, UpdateSourceTrigger=PropertyChanged}" />
+
+                <Button Grid.Column="1"
+                        Margin="8,0,0,0"
+                        Style="{StaticResource QuietButton}"
+                        Command="{Binding Cloud.InviteCommand}"
+                        Content="Invitar"
+                        IsEnabled="{Binding Cloud.IsBusy, Converter={StaticResource InverseBool}}" />
+              </Grid>
+
+              <TextBlock Margin="0,6,0,0" Style="{StaticResource Hint}" Text="{Binding Cloud.MemberStatus}" />
+            </StackPanel>
+          </Border>
+
+          <Border Style="{StaticResource Card}">
+            <StackPanel>
+              <TextBlock Style="{StaticResource SectionTitle}" Text="Impresoras compartidas" />
+              <TextBlock Margin="0,4,0,12"
+                         Style="{StaticResource Hint}"
+                         Text="Marca quién puede imprimir en cada impresora publicada desde este equipo o los demás de la cuenta." />
+
+              <ItemsControl ItemsSource="{Binding Cloud.Printers}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <Border Margin="0,0,0,8"
+                            Padding="12,10"
+                            Background="#14808080"
+                            CornerRadius="10">
+                      <StackPanel>
+                        <TextBlock FontWeight="SemiBold" Text="{Binding Name}" />
+                        <TextBlock FontSize="11" Opacity="0.7" Text="{Binding Detail}" />
+
+                        <ItemsControl Margin="0,6,0,0"
+                                      ItemsSource="{Binding Shares}"
+                                      Visibility="{Binding CanShare, Converter={StaticResource BoolToVisibility}}">
+                          <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                              <WrapPanel />
+                            </ItemsPanelTemplate>
+                          </ItemsControl.ItemsPanel>
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                              <CheckBox Margin="0,0,16,4"
+                                        Content="{Binding Email}"
+                                        IsChecked="{Binding IsShared, Mode=TwoWay}" />
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                      </StackPanel>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </Border>
+        </StackPanel>
+      </StackPanel>
+    </ScrollViewer>
+
+    <Border Grid.Row="2" Padding="26,10,26,14">
+      <StackPanel>
+        <TextBlock FontSize="12"
+                   Foreground="{DynamicResource SystemFillColorCautionBrush}"
+                   Text="{Binding Status}"
+                   TextWrapping="Wrap" />
+        <TextBlock Margin="0,4,0,0"
+                   FontSize="11"
+                   Opacity="0.6"
+                   Text="{Binding Cloud.Status}"
+                   TextWrapping="Wrap" />
+      </StackPanel>
+    </Border>
   </Grid>
 </Window>

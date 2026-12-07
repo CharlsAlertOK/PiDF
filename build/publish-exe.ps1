@@ -10,6 +10,11 @@
 
     El resultado no necesita .NET instalado: lleva el runtime dentro.
 
+    Se extrae todo el contenido en la primera ejecucion porque algunas
+    bibliotecas (el OCR, por ejemplo) averiguan donde estan sus archivos con
+    Assembly.Location, que en un ejecutable de un solo archivo sin extraer
+    queda vacio.
+
 .PARAMETER Configuration
     Release (por defecto) o Debug.
 
@@ -49,6 +54,7 @@ Write-Host "Publicando un unico PiDF.exe ($Architecture, $Configuration)..." -Fo
     --self-contained true `
     -p:PublishSingleFile=true `
     -p:IncludeNativeLibrariesForSelfExtract=true `
+    -p:IncludeAllContentForSelfExtract=true `
     -o $Output
 
 if ($LASTEXITCODE -ne 0) {

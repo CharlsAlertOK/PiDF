@@ -1,0 +1,79 @@
+<Window x:Class="PiDF.App.Views.SplitDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Dividir el documento"
+        Width="500"
+        SizeToContent="Height"
+        ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource ApplicationBackgroundBrush}">
+  <StackPanel Margin="24">
+    <TextBlock x:Name="SummaryText"
+               Margin="0,0,0,14"
+               Opacity="0.7"
+               TextWrapping="Wrap" />
+
+    <RadioButton x:Name="EveryPageOption"
+                 Content="Una página por archivo"
+                 GroupName="SplitMode"
+                 IsChecked="True"
+                 Checked="OnModeChanged" />
+
+    <RadioButton x:Name="ChunksOption"
+                 Margin="0,10,0,0"
+                 Content="Varias páginas por archivo, en partes iguales"
+                 GroupName="SplitMode"
+                 Checked="OnModeChanged" />
+
+    <StackPanel x:Name="ChunksPanel"
+                Margin="26,6,0,0"
+                Orientation="Horizontal"
+                Visibility="Collapsed">
+      <TextBlock VerticalAlignment="Center" Text="Páginas por archivo:" />
+      <TextBox x:Name="ChunkSizeInput"
+               Width="70"
+               Margin="8,0,0,0"
+               HorizontalContentAlignment="Right"
+               Text="10" />
+    </StackPanel>
+
+    <RadioButton x:Name="RangesOption"
+                 Margin="0,10,0,0"
+                 Content="Yo digo de qué página a qué página"
+                 GroupName="SplitMode"
+                 Checked="OnModeChanged" />
+
+    <StackPanel x:Name="RangesPanel"
+                Margin="26,6,0,0"
+                Visibility="Collapsed">
+      <TextBox x:Name="RangesInput" />
+      <TextBlock Margin="0,4,0,0"
+                 Opacity="0.6"
+                 TextWrapping="Wrap"
+                 Text="Separa los tramos con comas. Por ejemplo: 1-5, 6-10, 11. Cada tramo es un archivo." />
+    </StackPanel>
+
+    <TextBlock x:Name="ErrorText"
+               Margin="0,10,0,0"
+               Foreground="#D13438"
+               TextWrapping="Wrap"
+               Visibility="Collapsed" />
+
+    <CheckBox x:Name="OpenFolderCheck"
+              Margin="0,16,0,0"
+              Content="Abrir la carpeta al terminar" />
+
+    <StackPanel Margin="0,20,0,0"
+                HorizontalAlignment="Right"
+                Orientation="Horizontal">
+      <Button MinWidth="96"
+              Margin="0,0,8,0"
+              Click="OnCancel"
+              Content="Cancelar" />
+      <Button MinWidth="96"
+              Click="OnAccept"
+              Content="Dividir"
+              IsDefault="True" />
+    </StackPanel>
+  </StackPanel>
+</Window>

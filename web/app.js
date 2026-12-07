@@ -120,6 +120,15 @@
   }
 
   // ----- enlaces de descarga según la versión publicada -----
+  // Una URL fija (`releases/download/v0.1.0/archivo`) se queda vieja en cuanto sale otra
+  // versión; se pasa siempre a `latest`, que GitHub resuelve solo.
+  var simplificar = function (url) {
+    return String(url).replace(
+      /\/releases\/(?:download\/[^/]+\/|latest\/download\/)/,
+      '/releases/latest/download/'
+    );
+  };
+
   if (window.supabase && window.PIDF_SUPABASE_URL) {
     var lectores = window.supabase.createClient(window.PIDF_SUPABASE_URL, window.PIDF_SUPABASE_KEY);
     lectores
@@ -134,7 +143,7 @@
         ['win_x64', 'win_arm64', 'android'].forEach(function (clave) {
           var enlace = document.querySelector('[data-descarga="' + clave + '"]');
           var url = ultima[clave + '_url'];
-          if (enlace && url) enlace.href = url;
+          if (enlace && url) enlace.href = simplificar(url);
         });
       });
   }

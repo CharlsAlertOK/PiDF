@@ -83,7 +83,7 @@
 
     <div class="plataformas">
       <article class="tarjeta-plataforma revelar">
-        <span class="version">v0.2.2</span>
+        <span class="version">v0.4.0</span>
         <div class="icono-grande">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/></svg>
         </div>
@@ -96,9 +96,9 @@
         <div class="descargas">
           <a class="boton principal" data-descarga="win_x64" href="https://github.com/CharlsAlertOK/PiDF/releases/latest/download/piDF-win-x64.zip">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 12 5 5 5-5"/><path d="M5 21h14"/></svg>
-            x64 · 87 MB
+            x64
           </a>
-          <a class="boton" data-descarga="win_arm64" href="https://github.com/CharlsAlertOK/PiDF/releases/latest/download/piDF-win-arm64.zip">ARM64 · 81 MB</a>
+          <a class="boton" data-descarga="win_arm64" href="https://github.com/CharlsAlertOK/PiDF/releases/latest/download/piDF-win-arm64.zip">ARM64</a>
         </div>
         <p class="estado-demo" style="margin-top:16px">
           Descomprime el <code>.zip</code> y ejecuta <code>PiDF.exe</code>. Si Smart App Control
@@ -107,7 +107,7 @@
       </article>
 
       <article class="tarjeta-plataforma revelar">
-        <span class="version">v0.2.2</span>
+        <span class="version">v0.4.0</span>
         <div class="icono-grande">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/></svg>
         </div>
@@ -120,7 +120,7 @@
         <div class="descargas">
           <a class="boton principal" data-descarga="android" href="https://github.com/CharlsAlertOK/PiDF/releases/latest/download/es.pidf.mobile-Signed.apk">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 12 5 5 5-5"/><path d="M5 21h14"/></svg>
-            Descargar APK · 35 MB
+            Descargar APK
           </a>
         </div>
         <p class="estado-demo" style="margin-top:16px">
@@ -129,6 +129,10 @@
         </p>
       </article>
     </div>
+    <p class="estado-demo" style="margin-top:22px;max-width:760px">
+      Los botones llevan siempre a la última versión publicada. Todo lo que cuenta esta página llega
+      al instalador con la <strong>v0.4.0</strong>, que se publica al terminar las pruebas de cada equipo.
+    </p>
   </section>
 
   <section class="seccion" id="funciones">
@@ -168,6 +172,21 @@
         <div class="icono"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16v16H4z"/><path d="m8 12 2.5 2.5L16 9"/></svg></div>
         <h3>Exportar y buscar</h3>
         <p>Busca texto dentro del documento y saca páginas a PNG o a texto plano cuando lo necesites.</p>
+      </article>
+      <article class="funcion revelar">
+        <div class="icono"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4"/><path d="M12 11v6"/><path d="M9 14h6"/></svg></div>
+        <h3>Empezar en blanco</h3>
+        <p>Crea un PDF desde cero, añade páginas en blanco, mete imágenes como páginas y pásalas por OCR para tener texto de verdad.</p>
+      </article>
+      <article class="funcion revelar">
+        <div class="icono"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6"/></svg></div>
+        <h3>Cuenta y equipos</h3>
+        <p>Entra o crea la cuenta desde el avatar de arriba, mira qué equipos tienen la sesión abierta, compra la licencia y ciérralas cuando quieras.</p>
+      </article>
+      <article class="funcion revelar">
+        <div class="icono"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17h18"/><path d="M6 17V9a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v8"/><path d="M12 7V3"/></svg></div>
+        <h3>Vive en la bandeja</h3>
+        <p>Al cerrar sigue en la bandeja del sistema y mantiene el servidor de impresión disponible para el móvil y los demás equipos.</p>
       </article>
     </div>
   </section>
@@ -351,18 +370,18 @@
     <div class="ruta">
       <article class="revelar">
         <header><span class="marca-estado curso">En curso</span></header>
-        <h3>Comprar desde la app y controlar dispositivos</h3>
-        <p>Plan de puntos e ilimitado, compra sin salir del programa y una lista para cerrar la sesión de cualquier equipo.</p>
-      </article>
-      <article class="revelar">
-        <header><span class="marca-estado curso">En curso</span></header>
         <h3>Instalador firmado para Windows</h3>
         <p>MSIX en la Microsoft Store, que firma Microsoft y quita los avisos de SmartScreen y Smart App Control.</p>
       </article>
       <article class="revelar">
         <header><span class="marca-estado">Planeado</span></header>
-        <h3>Reescribir el texto real del PDF</h3>
-        <p>Cambiar una palabra dentro del contenido del archivo, sin taparla. Hoy se corrige con <strong>Tapar</strong> y <strong>Texto</strong>, en la pestaña Editar.</p>
+        <h3>Lo mismo en Android</h3>
+        <p>El móvil ya organiza páginas, anota, firma, recorta etiquetas y crea hojas en blanco. Falta llevarle la edición de imágenes y texto, los formularios, el OCR, la seguridad y la redacción.</p>
+      </article>
+      <article class="revelar">
+        <header><span class="marca-estado">Planeado</span></header>
+        <h3>Reducir el peso del archivo</h3>
+        <p>Al limpiar un PDF se quitan datos y objetos de sobra. Lo siguiente es recortar también las fuentes incrustadas que ya nadie usa.</p>
       </article>
     </div>
   </section>

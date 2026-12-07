@@ -32,6 +32,7 @@ public sealed class TrayIcon : IDisposable
     private readonly ContextMenuStrip _menu;
     private readonly ToolStripMenuItem _servidor;
     private readonly ToolStripMenuItem _estado;
+    private readonly ToolStripMenuItem _cuenta;
     private readonly Icon? _normal;
     private readonly Icon? _activo;
     private readonly Icon? _problema;
@@ -47,6 +48,14 @@ public sealed class TrayIcon : IDisposable
             Font = new Font(SystemFonts.MenuFont ?? SystemFonts.DefaultFont, FontStyle.Bold),
         };
 
+        _cuenta = new ToolStripMenuItem("Cuenta: sin sesión.")
+        {
+            Enabled = false,
+        };
+
+        var cuenta = new ToolStripMenuItem("Mi cuenta y equipos", null, (_, _) => AccountRequested?.Invoke(this, EventArgs.Empty));
+        var impresoras = new ToolStripMenuItem("Compartir impresoras", null, (_, _) => SharePrintersRequested?.Invoke(this, EventArgs.Empty));
+
         _servidor = new ToolStripMenuItem("Servidor: activar");
         _servidor.Click += (_, _) => ToggleServerRequested?.Invoke(this, EventArgs.Empty);
 
@@ -58,6 +67,10 @@ public sealed class TrayIcon : IDisposable
         _menu.Items.AddRange(
         [
             abrir,
+            new ToolStripSeparator(),
+            _cuenta,
+            cuenta,
+            impresoras,
             new ToolStripSeparator(),
             _servidor,
             _estado,
@@ -79,11 +92,25 @@ public sealed class TrayIcon : IDisposable
     /// <summary>Se pide abrir la ventana principal.</summary>
     public event EventHandler? OpenRequested;
 
+    /// <summary>Se pide abrir la ventana de la cuenta.</summary>
+    public event EventHandler? AccountRequested;
+
+    /// <summary>Se pide abrir la ventana de la cuenta en las impresoras compartidas.</summary>
+    public event EventHandler? SharePrintersRequested;
+
     /// <summary>Se pide encender o apagar el servidor de impresión.</summary>
     public event EventHandler? ToggleServerRequested;
 
     /// <summary>Se pide cerrar πDF de verdad.</summary>
     public event EventHandler? ExitRequested;
+
+    /// <summary>Texto de la cuenta en el menú: el correo si hay sesión, o «sin sesión».</summary>
+    public void SetSession(bool signedIn, string email)
+    {
+        _cuenta.Text = signedIn && !string.IsNullOrWhiteSpace(email)
+            ? Recortar($"Cuenta: {email}", 70)
+            : "Cuenta: sin sesión.";
+    }
 
     public void SetState(TrayState state, string detalle)
     {

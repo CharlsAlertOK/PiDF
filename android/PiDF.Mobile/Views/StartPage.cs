@@ -1,6 +1,7 @@
 using System.Globalization;
 using Microsoft.Maui.Controls.Shapes;
 using PiDF.Pdf;
+using PiDF.Pdfium;
 
 namespace PiDF.Mobile.Views;
 
@@ -59,6 +60,18 @@ public sealed class StartPage : ContentPage
 
         crear.Clicked += async (_, _) => await CrearDesdeFotosAsync();
 
+        var enBlanco = new Button
+        {
+            Text = "Crear una hoja en blanco",
+            HeightRequest = 50,
+            FontSize = 14,
+            CornerRadius = 14,
+            BackgroundColor = Tarjeta,
+            TextColor = Colors.White,
+        };
+
+        enBlanco.Clicked += async (_, _) => await CrearEnBlancoAsync();
+
         var cabecera = new Grid
         {
             ColumnDefinitions = [new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Auto)],
@@ -101,6 +114,7 @@ public sealed class StartPage : ContentPage
                         },
                     },
                     crear,
+                    enBlanco,
                     Predeterminado(),
                     _estado,
                 },
@@ -332,6 +346,26 @@ public sealed class StartPage : ContentPage
         catch (Exception exception)
         {
             _estado.Text = $"No se pudo abrir: {exception.Message}";
+        }
+    }
+
+    /// <summary>Crea un documento nuevo con una página en blanco y lo abre.</summary>
+    private async Task CrearEnBlancoAsync()
+    {
+        try
+        {
+            var pdf = PdfPageOperations.CreateBlankDocument();
+            const string nombre = "Hoja en blanco.pdf";
+
+            await Navigation.PushAsync(new ViewerPage(nombre, pdf));
+            await Recientes.GuardarAsync(nombre, pdf);
+            RefrescarRecientes();
+
+            _estado.Text = "Hoja en blanco creada.";
+        }
+        catch (Exception exception)
+        {
+            _estado.Text = $"No se pudo crear el documento: {exception.Message}";
         }
     }
 

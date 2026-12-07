@@ -8,14 +8,15 @@
 
 ## En qué punto está
 
-El desarrollo va por **E9 de E10**. Hoy el catálogo marca **74 funciones hechas en Windows** y **27 en Android**; el detalle función a función está en el [catálogo por plataforma](docs/funciones.md).
+El desarrollo va por **E10 de E11**. Hoy el catálogo marca **82 funciones hechas en Windows** (y una en curso) y **36 en Android**; el detalle función a función está en el [catálogo por plataforma](docs/funciones.md).
 
 | | Windows | Android |
 |---|---|---|
-| Hechas | **74** | **27** |
+| Hechas | **82** | **36** |
 | En curso | 1 | 3 |
-| Pendientes | 3 | 36 |
-| Pruebas automáticas | **171**, en verde en cada push | — |
+| Pendientes | 0 | 33 |
+| No aplican todavía | 0 | 11 |
+| Pruebas automáticas | **202**, en verde en cada push | — |
 
 ### Hoja de ruta por módulos
 
@@ -25,31 +26,34 @@ El desarrollo va por **E9 de E10**. Hoy el catálogo marca **74 funciones hechas
 |---|---|---|
 | Visor y lectura (8) | 8 ✅ | 3 ✅ · 1 🚧 · 3 ⬜ · 1 ➖ |
 | Anotar y comentar (5) | 5 ✅ | 3 ✅ · 1 🚧 · 1 ⬜ |
-| Firmar (6) | 5 ✅ · 1 ⬜ | 1 ✅ · 1 🚧 · 4 ⬜ |
-| Editar texto e imágenes (5) | 5 ✅ | 2 ✅ · 3 ⬜ |
+| Firmar (6) | 6 ✅ | 1 ✅ · 1 🚧 · 3 ⬜ · 1 ➖ |
+| Editar texto e imágenes (6) | 6 ✅ | 2 ✅ · 4 ⬜ |
 | Formularios (4) | 4 ✅ | 3 ⬜ · 1 ➖ |
-| Organizar páginas (5) | 5 ✅ | 5 ✅ |
-| OCR (3) | 3 ✅ | 3 ⬜ |
+| Organizar páginas (8) | 8 ✅ | 6 ✅ · 2 ⬜ |
+| OCR (4) | 4 ✅ | 4 ⬜ |
 | Seguridad (3) | 3 ✅ | 3 ⬜ |
 | Redacción real (2) | 2 ✅ | 2 ⬜ |
-| Comprimir y optimizar (2) | 1 ✅ · 1 ⬜ | 2 ⬜ |
+| Comprimir y optimizar (2) | 1 ✅ · 1 🚧 | 2 ⬜ |
 | Comparar (1) | 1 ✅ | 1 ➖ |
 | Convertir (3) | 3 ✅ | 3 ✅ |
-| Etiquetas 4×6 (8) | 8 ✅ | 6 ✅ · 2 ➖ |
-| Nube e impresión remota (13) | 13 ✅ | 5 ✅ · 3 ⬜ · 5 ➖ |
-| Cuenta, planes y dispositivos (8) | 8 ✅ | 1 ✅ · 7 ⬜ |
+| Etiquetas 4×6 (10) | 10 ✅ | 8 ✅ · 2 ➖ |
+| Nube, cuenta y dispositivos (21) | 21 ✅ | 10 ✅ · 6 ⬜ · 5 ➖ |
 
 El detalle función a función, con la columna de iOS para cuando toque, está en el
-[catálogo completo](docs/funciones.md).
+[catálogo completo](docs/funciones.md). En Android, el certificado del almacén del sistema se
+resuelve con el **Keystore** propio de la plataforma, así que esa función no aparece como pendiente.
 
 **Lo que ya funciona en Windows:**
 
 - **Visor** con teselas, zoom, miniaturas, ajuste de ancho, PDFs con contraseña, selección de texto, copiar, buscar en todo el documento y un **panel de propiedades** con metadatos y medidas.
+- **Documento nuevo**: hoja en blanco, **añadir páginas en blanco** y meter **imágenes como páginas completas**.
 - **Anotar**: resaltar, subrayar, tachar, recuadro, nota con autor y fecha, flecha, lápiz, sello de firma y **firma dibujada** con el ratón (se puede recordar para reutilizarla). Se guardan como anotaciones reales del PDF y se pueden **exportar e importar en XFDF**.
-- **Organizar**: girar, mover, eliminar, extraer, unir, dividir, **insertar** un PDF en medio de otro, **insertar imágenes**, **marcas de agua** y **numeración** de páginas.
+- **Organizar**: girar, mover, eliminar, extraer, unir, **dividir** (una página por archivo, partes iguales o los **tramos** que escribas), **insertar** un PDF en medio de otro, **insertar imágenes**, **marcas de agua** y **numeración** de páginas.
 - **Etiquetas 4×6**: detección automática en la hoja, recorte vectorial, recorte manual y **lote**; impresión a tamaño exacto o envío a la nube.
-- **Impresión** con selección de impresora, papel exacto y rotación automática.
-- **OCR propio**: Tesseract 5 viaja con la aplicación (no depende de los paquetes de idioma de Windows), reconoce un escaneo, guarda el texto y **añade una capa de texto invisible** para que el PDF se pueda buscar y seleccionar.
+- **Impresoras**: ventana para decir **cuál es la de etiquetas y cuál la de documentos**, con el tamaño de etiqueta. «Imprimir etiqueta» abre siempre el **diálogo de Windows** (impresora, copias y detalles) con la de etiquetas ya elegida.
+- **Cuenta** con avatar redondo arriba a la derecha: entrar o crear la cuenta, plan y puntos, **comprar o renovar** desde la app, equipos con la sesión abierta, personas e impresoras compartidas con nombre propio.
+- **Bandeja del sistema**: al cerrar la ventana, πDF se queda en la bandeja y el servidor de impresión sigue funcionando; el menú del icono abre la cuenta, los equipos, las impresoras y el servidor.
+- **OCR propio**: Tesseract 5 viaja con la aplicación (no depende de los paquetes de idioma de Windows) y, si faltan los datos, **los descarga sola**. Reconoce un escaneo, guarda el texto y **añade una capa de texto invisible**; además convierte **varias imágenes** en un PDF de texto (o con la imagen y el texto buscable).
 - **Redactar**: borra el contenido de una zona de verdad y tapa el hueco con un recuadro negro; el texto deja de poder extraerse.
 - **Seguridad**: contraseña de apertura, permisos y cifrado **AES-256**.
 - **Comprimir** recomprimiendo las páginas a JPEG sin cambiar el tamaño de página.
@@ -58,9 +62,9 @@ El detalle función a función, con la columna de iOS para cuando toque, está e
 - **Imágenes a PDF** con una página por imagen.
 - **Nube**: sesión, impresión remota, historial de 30 días, licencias y dispositivos.
 
-**Lo que ya funciona en Android:** entrar con correo, continuar la sesión, enviar un PDF (con detección y recorte de etiquetas 4×6), historial con descarga y borrado, visor, buscar, girar, extraer, dividir, borrar, mover e insertar páginas, unir, guardar PNG y texto, anotar (resaltar, recuadro, flecha, lápiz, nota), sello de firma, **firma dibujada con el dedo** (y recordada para reutilizarla), escribir texto, tapar zonas, **recortar una zona de la hoja** y **convertir fotos en un PDF tamaño carta**.
+**Lo que ya funciona en Android:** entrar con correo, continuar la sesión, enviar un PDF (con detección y recorte de etiquetas 4×6), historial con descarga y borrado, visor, buscar, girar, extraer, **dividir (una página por archivo o por tramos)**, borrar, mover e insertar páginas, **añadir una página en blanco**, unir, guardar PNG y texto, anotar (resaltar, recuadro, flecha, lápiz, nota), sello de firma, **firma dibujada con el dedo** (y recordada para reutilizarla), escribir texto, tapar zonas, **recortar una zona de la hoja**, **crear una hoja en blanco** y **convertir fotos en un PDF tamaño carta**.
 
-**Lo que falta** está en la [hoja de ruta](#hoja-de-ruta). Las dos piezas grandes —editar texto e insertar imágenes— y el **cifrado AES-256** necesitan escribir objetos nuevos dentro del PDF: PDFium genera el *content stream* y aplica bien el texto y las anotaciones, pero no añade XObjects nuevos ([comprobado y documentado](docs/funciones.md)).
+**Lo que falta** está en la [hoja de ruta](#hoja-de-ruta). En **Windows** solo queda una cosa **en curso** —reducir los subconjuntos de fuentes al limpiar el documento— y ninguna pendiente. En **Android** falta llevar la edición de contenido (texto e imágenes), los formularios, el OCR, la seguridad y la redacción, más la nube desde el móvil.
 
 ## Descargas
 
@@ -112,7 +116,7 @@ pwsh build/fetch-pdfium.ps1
 # 2. Compila, firma y ejecuta con un documento
 pwsh build/build.ps1 -Run -Document "C:\ruta\a\tu.pdf"
 
-# 3. Pruebas (132)
+# 3. Pruebas (202)
 pwsh build/test.ps1
 ```
 
@@ -201,14 +205,14 @@ pidf printers
 | **E1** | Visor: búsqueda, miniaturas, selección de texto, propiedades | Hecho |
 | **E2** | Anotar y comentar, XFDF | Hecho |
 | **E3** | Organizar páginas, unir, dividir, insertar, marcas de agua y numeración | Hecho |
-| **E4** | Editar texto, imágenes y enlaces | Pendiente: necesita el reescritor de contenido |
+| **E4** | Editar texto, imágenes y enlaces | Hecho |
 | **E5** | Firmas dibujada y con certificado (PAdES) | **Hecho**: dibujada, certificado del `.pfx` o del almacén de Windows, sello de tiempo y comprobación de firmas |
 | **E6** | Formularios AcroForm | Hecho |
 | **E7** | Seguridad y redacción real | Hecho (redacción y cifrado AES-256) |
-| **E8** | OCR y compresión | Hecho en Windows (falta detectar el idioma) |
+| **E8** | OCR y compresión | Hecho, salvo recortar los subconjuntos de fuentes al limpiar (en curso) |
 | **E9** | Conversión y comparación | Hecho |
 | **E10** | Lanzamiento 1.0: instalador MSIX, winget, accesibilidad, i18n | En curso (cuenta de la Store en verificación) |
-| **E11** | Cuenta, planes de puntos e ilimitado, compra desde la app y control de dispositivos | Pendiente (diseño y precios en [licencias.md](docs/licencias.md)) |
+| **E11** | Cuenta, planes de puntos e ilimitado, compra desde la app y control de dispositivos | **Hecho** (precios en [licencias.md](docs/licencias.md)) |
 
 ## Licencia
 

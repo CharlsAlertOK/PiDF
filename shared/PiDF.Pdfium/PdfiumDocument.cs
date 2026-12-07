@@ -81,11 +81,26 @@ public sealed unsafe class PdfiumDocument : IDisposable
     }
 
     /// <summary>
+    /// Añade una página en blanco al final del documento y la devuelve abierta.
+    /// </summary>
+    public PdfiumPage AppendBlankPage(double width, double height)
+    {
+        ObjectDisposedException.ThrowIf(_disposed != 0, this);
+        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(width, 0);
+        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(height, 0);
+
+        var handle = PdfiumNative.FPDFPage_New(_document, PageCount, width, height);
+
+        return handle == 0
+            ? throw new PdfiumException(PdfiumError.Page, "No se pudo crear la página en blanco.")
+            : new PdfiumPage(handle, PageCount - 1, _document);
+    }
+
+    /// <summary>
     /// Copia páginas de otro documento al final de este, en el orden indicado.
     /// Devuelve el índice de la primera página insertada.
     /// </summary>
-    public int ImportPages(PdfiumDocument source, IReadOnlyList<int> pageIndices, int insertAt = -1)
-    {
+    public int ImportPages(PdfiumDocument source, IReadOnlyList<int> pageIndices, int insertAt = -1)    {
         ArgumentNullException.ThrowIfNull(source);
         ObjectDisposedException.ThrowIf(_disposed != 0, this);
 

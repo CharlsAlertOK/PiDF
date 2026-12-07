@@ -24,6 +24,12 @@ public sealed class RenderRequest
 
     public required double DpiScale { get; init; }
 
+    /// <summary>
+    /// La página que se está mirando va por delante de las miniaturas y de las páginas que
+    /// solo se ven de refilón: si no, con un documento largo no llega nunca a pintarse.
+    /// </summary>
+    public bool Visible { get; init; }
+
     public PdfRenderOptions Options { get; init; } = PdfRenderOptions.Default;
 
     public int Stride => TileWidth * 4;

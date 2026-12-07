@@ -180,6 +180,66 @@ public static unsafe class PdfPageContent
         return PdfiumNative.FPDFPage_GenerateContent(page.Handle);
     }
 
+    /// <summary>
+    /// Escribe una línea de texto alineada a la izquierda. La Y es la base de la letra, en
+    /// coordenadas PDF. Es lo que necesita un documento hecho con texto reconocido.
+    /// </summary>
+    public static bool AddLeftAlignedText(
+        PdfiumPage page,
+        string text,
+        double left,
+        double baselineY,
+        double fontSize,
+        byte red = 0,
+        byte green = 0,
+        byte blue = 0,
+        string font = "Helvetica")
+    {
+        ArgumentNullException.ThrowIfNull(page);
+        ArgumentException.ThrowIfNullOrWhiteSpace(text);
+        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(fontSize, 0);
+
+        var textObject = PdfiumNative.FPDFPageObj_NewTextObj(page.DocumentHandle, font, (float)fontSize);
+        if (textObject == 0)
+        {
+            return false;
+        }
+
+        if (!SetWideString(textObject, text))
+        {
+            PdfiumNative.FPDFPageObj_Destroy(textObject);
+            return false;
+        }
+
+        PdfiumNative.FPDFPageObj_SetFillColor(textObject, red, green, blue, 255);
+
+        if (!PdfiumNative.FPDFPage_InsertObject(page.Handle, textObject))
+        {
+            PdfiumNative.FPDFPageObj_Destroy(textObject);
+            return false;
+        }
+
+        if (!PdfiumNative.FPDFPage_GenerateContent(page.Handle))
+        {
+            return false;
+        }
+
+        unsafe
+        {
+            float measuredLeft, measuredBottom, measuredRight, measuredTop;
+            if (PdfiumNative.FPDFPageObj_GetBounds(textObject, &measuredLeft, &measuredBottom, &measuredRight, &measuredTop))
+            {
+                var offsetX = left - measuredLeft;
+                var offsetY = baselineY - measuredBottom;
+
+                PdfiumNative.FPDFPageObj_Transform(textObject, 1, 0, 0, 1, offsetX, offsetY);
+                _ = PdfiumNative.FPDFPage_GenerateContent(page.Handle);
+            }
+        }
+
+        return true;
+    }
+
     /// <summary>Número de objetos de contenido de la página.</summary>
     public static int CountObjects(PdfiumPage page)
     {
@@ -514,18 +574,40 @@ public static unsafe class PdfPageContent
     {
         ArgumentNullException.ThrowIfNull(page);
 
+        if (!RemoveObjectQuietly(page, index))
+        {
+            return false;
+        }
+
+        return PdfiumNative.FPDFPage_GenerateContent(page.Handle);
+    }
+
+    /// <summary>
+    /// Quita un objeto sin rehacer el contenido de la página. Se usa en lotes: se quitan y se
+    /// insertan todos y al final se llama a <see cref="SaveContent"/> una sola vez, que es lo
+    /// que de verdad cuesta en una página grande.
+    /// </summary>
+    public static bool RemoveObjectQuietly(PdfiumPage page, int index)
+    {
+        ArgumentNullException.ThrowIfNull(page);
+
         if (index < 0 || index >= CountObjects(page))
         {
             return false;
         }
 
         var pageObject = PdfiumNative.FPDFPage_GetObject(page.Handle, index);
-        if (pageObject == 0 || !PdfiumNative.FPDFPage_RemoveObject(page.Handle, pageObject))
-        {
-            return false;
-        }
 
-        PdfiumNative.FPDFPageObj_Destroy(pageObject);
+        // No se destruye a mano: en las versiones nuevas de PDFium los objetos son del
+        // documento y liberarlos aquí dejaba la página corrupta (y el programa se caía al
+        // guardar o al cerrar). El documento los libera al soltarse.
+        return pageObject != 0 && PdfiumNative.FPDFPage_RemoveObject(page.Handle, pageObject);
+    }
+
+    /// <summary>Rehace el flujo de contenido de la página después de varios cambios seguidos.</summary>
+    public static bool SaveContent(PdfiumPage page)
+    {
+        ArgumentNullException.ThrowIfNull(page);
         return PdfiumNative.FPDFPage_GenerateContent(page.Handle);
     }
 
@@ -589,7 +671,8 @@ public static unsafe class PdfPageContent
         byte red = 255,
         byte green = 212,
         byte blue = 0,
-        byte alpha = 110)
+        byte alpha = 110,
+        bool generateContent = true)
     {
         ArgumentNullException.ThrowIfNull(page);
 
@@ -619,7 +702,7 @@ public static unsafe class PdfPageContent
             return false;
         }
 
-        return PdfiumNative.FPDFPage_GenerateContent(page.Handle);
+        return !generateContent || PdfiumNative.FPDFPage_GenerateContent(page.Handle);
     }
 
     /// <summary>Dibuja el borde de un rectángulo con el color y el grosor indicados.</summary>
@@ -632,7 +715,8 @@ public static unsafe class PdfPageContent
         byte red,
         byte green,
         byte blue,
-        double strokeWidth = 1.5)
+        double strokeWidth = 1.5,
+        bool generateContent = true)
     {
         ArgumentNullException.ThrowIfNull(page);
 
@@ -662,10 +746,10 @@ public static unsafe class PdfPageContent
             return false;
         }
 
-        return PdfiumNative.FPDFPage_GenerateContent(page.Handle);
+        return !generateContent || PdfiumNative.FPDFPage_GenerateContent(page.Handle);
     }
 
-    /// <summary>Dibuja una línea (subrayado o tachado) con el color y el grosor indicados.</summary>
+    /// <summary>Dibuja una línea (subrayado, tachado o flecha) con el color y el grosor indicados.</summary>
     public static bool StrokeLine(
         PdfiumPage page,
         double startX,
@@ -675,18 +759,23 @@ public static unsafe class PdfPageContent
         byte red,
         byte green,
         byte blue,
-        double strokeWidth = 1.5)
+        double strokeWidth = 1.5,
+        bool generateContent = true)
     {
         ArgumentNullException.ThrowIfNull(page);
 
-        var pathObject = PdfiumNative.FPDFPageObj_CreateNewRect(
-            (float)Math.Min(startX, endX),
-            (float)Math.Min(startY, endY),
-            (float)Math.Max(1e-3, Math.Abs(endX - startX)),
-            (float)Math.Max(1e-3, Math.Abs(endY - startY)));
+        // Un trazado de verdad, de un punto al otro. Antes se creaba un rectángulo con el
+        // ancho y el alto del segmento: en diagonal eso no era una línea sino un cuadrado.
+        var pathObject = PdfiumNative.FPDFPageObj_CreateNewPath((float)startX, (float)startY);
 
         if (pathObject == 0)
         {
+            return false;
+        }
+
+        if (!PdfiumNative.FPDFPath_LineTo(pathObject, (float)endX, (float)endY))
+        {
+            PdfiumNative.FPDFPageObj_Destroy(pathObject);
             return false;
         }
 
@@ -701,7 +790,7 @@ public static unsafe class PdfPageContent
             return false;
         }
 
-        return PdfiumNative.FPDFPage_GenerateContent(page.Handle);
+        return !generateContent || PdfiumNative.FPDFPage_GenerateContent(page.Handle);
     }
 
     /// <summary>
@@ -810,6 +899,41 @@ public static unsafe class PdfPageContent
 
         PdfiumNative.FPDFPageObj_Transform(pageObject, 1, 0, 0, 1, (float)offsetX, (float)offsetY);
         return PdfiumNative.FPDFPage_GenerateContent(page.Handle);
+    }
+
+    /// <summary>
+    /// Desplaza todos los objetos de la página con una sola regeneración del contenido.
+    /// </summary>
+    /// <remarks>
+    /// Regenerar el contenido es lo caro: hacerlo una vez por objeto, como se hacía al
+    /// recortar, tardaba segundos en páginas con muchos objetos.
+    /// </remarks>
+    /// <returns>Cuántos objetos se movieron.</returns>
+    public static int MoveAllObjects(PdfiumPage page, double offsetX, double offsetY, bool generateContent = true)
+    {
+        ArgumentNullException.ThrowIfNull(page);
+
+        var movidos = 0;
+        var total = CountObjects(page);
+
+        for (var index = 0; index < total; index++)
+        {
+            var pageObject = PdfiumNative.FPDFPage_GetObject(page.Handle, index);
+            if (pageObject == 0)
+            {
+                continue;
+            }
+
+            PdfiumNative.FPDFPageObj_Transform(pageObject, 1, 0, 0, 1, (float)offsetX, (float)offsetY);
+            movidos++;
+        }
+
+        if (movidos > 0 && generateContent)
+        {
+            _ = PdfiumNative.FPDFPage_GenerateContent(page.Handle);
+        }
+
+        return movidos;
     }
 
     /// <summary>
