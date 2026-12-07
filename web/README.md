@@ -62,13 +62,19 @@ Dynadot  ->  nameservers  ->  Cloudflare (DNS + CDN + SSL)
 ## Como actualizar el sitio
 
 1. Edita los archivos de esta carpeta.
-2. Cloudflare -> **Workers & Pages** -> `pidf-web` -> **Nueva implementación**.
-3. Arrastra **todos los archivos** de esta carpeta menos `README.md`: `index.html`,
-   `panel.html`, `admin.html`, `estilos.css`, `app.js`, `panel.js`, `admin.js` y
-   `config.js` → **Implementar**.
-4. Comprueba con `curl -s https://pidf.app/` que aparece el cambio.
+2. Cloudflare -> **Workers & Pages** -> `pidf-web` -> **Nueva implementación**. Se abre una
+   pantalla que dice «Carga archivos estáticos para actualizar tu Worker».
+3. Carga **todos los archivos** de esta carpeta menos `README.md`: `index.html`, `panel.html`,
+   `admin.html`, `estilos.css`, `app.js`, `panel.js`, `admin.js`, `config.js` y `.assetsignore`.
+   Vale soltar la carpeta entera, o elegir los archivos uno a uno con el selector.
+4. Pulsa **Implementar** y espera a que vuelva a la pantalla del Worker.
+5. Comprueba con `curl -s https://pidf.app/` que aparece el cambio.
 
 > Si olvidas subir un archivo, el Worker lo pierde: la carga reemplaza el contenido entero.
+
+El flujo `.github/workflows/web.yml` haria esto solo en cada push a `main`, pero **solo si el
+repositorio tiene el secreto `CLOUDFLARE_API_TOKEN`**. Hoy no lo tiene, asi que el paso
+«Desplegar» se salta y el sitio hay que subirlo a mano.
 
 ## Notas
 
