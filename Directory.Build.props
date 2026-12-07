@@ -14,9 +14,9 @@
 
   <PropertyGroup>
     <Product>πDF</Product>
-    <Company>πDF contributors</Company>
-    <Authors>πDF contributors</Authors>
-    <Copyright>Copyright (C) 2026 πDF contributors</Copyright>
+    <Company>Tech Solutions LLC</Company>
+    <Authors>Tech Solutions LLC</Authors>
+    <Copyright>Copyright (C) 2026 Tech Solutions LLC</Copyright>
     <Version>0.4.0</Version>
     <PackageLicenseExpression>GPL-3.0-or-later</PackageLicenseExpression>
     <NeutralLanguage>es</NeutralLanguage>

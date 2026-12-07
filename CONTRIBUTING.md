@@ -61,4 +61,5 @@ Control puedes usar `-SkipSign`.
 
 ## Licencia de las contribuciones
 
-Al enviar una contribución aceptas que se distribuya bajo **GPL-3.0-or-later**.
+Al enviar una contribución aceptas que se distribuya bajo **GPL-3.0-or-later**. El proyecto y
+su marca pertenecen a **Tech Solutions LLC**, que es su autora y titular.

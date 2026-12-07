@@ -2,6 +2,8 @@
 
 **Editor de PDF libre para Windows y Android.** Gratis, sin marca de agua, sin límite de páginas y sin cuenta para lo esencial.
 
+Un proyecto de **Tech Solutions LLC**, autor y titular de la aplicación, de la web `pidf.app` y de la nube.
+
 ![La ventana de πDF con un PDF abierto](docs/img/ventana.jpg)
 
 πDF se pronuncia *PiDF*. Está construido sobre [PDFium](https://pdfium.googlesource.com/pdfium/) (el motor de PDF de Chrome y Edge) y una capa documental propia para lo que el motor no hace: unir, dividir, insertar, comparar, generar PDF desde imágenes y escribir anotaciones reales.
@@ -213,6 +215,13 @@ pidf printers
 | **E9** | Conversión y comparación | Hecho |
 | **E10** | Lanzamiento 1.0: instalador MSIX, winget, accesibilidad, i18n | En curso (cuenta de la Store en verificación) |
 | **E11** | Cuenta, planes de puntos e ilimitado, compra desde la app y control de dispositivos | **Hecho** (precios en [licencias.md](docs/licencias.md)) |
+
+## Autoría
+
+πDF lo crea y lo mantiene **Tech Solutions LLC**, que es su autor, creador y titular: el
+programa, la web `pidf.app` y el servicio de nube. La licencia GPL-3.0 garantiza que
+cualquiera pueda usar, estudiar, modificar y redistribuir el código; la titularidad del
+proyecto y de la marca sigue siendo de Tech Solutions LLC.
 
 ## Licencia
 

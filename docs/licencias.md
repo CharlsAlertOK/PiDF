@@ -1,5 +1,8 @@
 # Gratis para editar, de pago para imprimir a distancia
 
+πDF es un proyecto de **Tech Solutions LLC**, que es su autora y titular: el programa, la web
+`pidf.app` y el servicio de nube. La licencia GPL-3.0 mantiene el código libre para cualquiera.
+
 ## Qué es gratis y qué no
 
 πDF es **software libre con licencia GPL-3.0**: el programa completo se puede usar,
