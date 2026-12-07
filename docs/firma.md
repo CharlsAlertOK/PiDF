@@ -39,10 +39,19 @@ certificado en `LocalMachine\Root` y `LocalMachine\TrustedPublisher` (lo que hac
 
 Consecuencias prácticas:
 
-- **Para desarrollar** en un equipo con SAC activo, compila y espera: Windows va
-  dando permiso a los binarios que va viendo. Si necesitas iterar rápido, la vía
-  es compilar y probar en una máquina virtual, o desactivar SAC (decisión del
-  usuario: desactivarlo **no se puede volver a activar** sin reinstalar Windows).
+- **Para desarrollar** en un equipo con SAC activo no basta con compilar y
+  esperar: Windows solo dio permiso a los binarios que vio mientras la política
+  estaba en *evaluación*, y ese permiso se pierde con cada recompilación. Ni
+  `PiDF.exe` ni el host de .NET (`dotnet PiDF.dll`) se libran, porque el bloqueo
+  salta al cargar `PiDF.dll` con `0x800711C7` («Una directiva de Control de
+  aplicaciones bloqueó este archivo»).
+- **La salida práctica** es `build/run-sandbox.ps1`, que ejecuta la aplicación en
+  Windows Sandbox (un Windows limpio donde SAC no está soportado) y deja el
+  resultado y una captura en `%TEMP%\pidf-sandbox\compartido`. `build/run.ps1`
+  lo usa solo cuando detecta la política activada.
+- **Desactivar SAC** no suele ser una opción: con la política en *Activado* el
+  interruptor de Configuración está deshabilitado y solo reinstalar Windows la
+  quita. Se puede apagar cuando está en *Evaluación*.
 - **Medido el 5 de diciembre de 2026, con la app ya instalada y usada**: tras
   recompilar, el binario **firmado** con el certificado de desarrollo fue
   bloqueado (`PiDF.Cloud.dll`, `0x800711C7`), mientras que el mismo código
@@ -295,10 +304,11 @@ Get-AuthenticodeSignature windows/PiDF.App/bin/Release/net10.0-windows/PiDF.exe 
 | Coste | 0 $ | 150–300 $/año | 0 $ |
 
 **Sobre este equipo de desarrollo:** el certificado de desarrollo no sirve para Smart App
-Control, y se comprobó: firmar con él y con sello de tiempo no evita el bloqueo. Para iterar
-con pruebas automáticas hay dos salidas: una máquina virtual sin SAC, o desactivar SAC en
-Windows (Configuración → Seguridad de Windows → Control de aplicaciones y navegador). Desactivarlo
-**no se puede revertir** sin reinstalar Windows.
+Control, y se comprobó: firmar con él y con sello de tiempo no evita el bloqueo. La política
+pasó de *evaluación* a *activado* (`PreviousEnablementState = 2`) y desde entonces el
+interruptor de Configuración → Seguridad de Windows → Control de aplicaciones y navegador está
+deshabilitado: solo reinstalar Windows la quita. Para iterar con pruebas automáticas la salida
+es Windows Sandbox (`build/run-sandbox.ps1`) o una máquina virtual sin SAC.
 
 > **Estado de la solicitud:** enviada el 4 de diciembre de 2026 y **rechazada** el 5 de
 > diciembre por falta de visibilidad pública (estrellas, colaboradores, menciones externas).

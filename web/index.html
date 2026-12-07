@@ -406,8 +406,16 @@
         <p>Todo lo relacionado con el documento: abrir, organizar páginas, anotar, firmar, detectar etiquetas e imprimir en tus impresoras. La cuenta solo sirve para la nube: enviar desde el móvil e imprimir a distancia.</p>
       </details>
       <details>
-        <summary>¿Por qué Windows avisa al abrir el programa?</summary>
-        <p>Porque el ejecutable todavía no tiene un certificado de firma con reputación. La aplicación está esperando la aprobación de un programa de firma gratuita. Mientras tanto, Windows puede pedirte confirmación la primera vez.</p>
+        <summary>¿Por qué Windows bloquea el programa?</summary>
+        <p>Porque el ejecutable todavía no está firmado por una autoridad de confianza. Con
+        <strong>SmartScreen</strong> sale el aviso de «editor desconocido» y se puede seguir con
+        «Más información → Ejecutar de todas formas». Con <strong>Smart App Control</strong>, que
+        viene activado en muchos Windows 11 nuevos, el bloqueo es total: error
+        <code>0x800711C7</code> y ningún botón para continuar. Se consulta en Configuración →
+        Seguridad de Windows → Control de aplicaciones y navegador; si aparece como
+        <em>Activado</em>, el interruptor está deshabilitado y solo se quita reinstalando Windows.
+        La solución definitiva es el instalador firmado: la versión de la Microsoft Store lo
+        lleva.</p>
       </details>
       <details>
         <summary>¿Cómo instalo el APK en Android?</summary>
