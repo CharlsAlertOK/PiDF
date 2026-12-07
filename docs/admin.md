@@ -49,12 +49,33 @@ Mientras no haya ninguna versión publicada, la portada usa los enlaces de
 - `no-reply@pidf.app`: es el remitente de los correos de Supabase (confirmación y
   restablecer contraseña). Sale por el SMTP de Brevo.
 - `support@pidf.app`: dirección de soporte que se muestra en la web y en el panel. La bandeja
-  se monta con **Zoho Mail** sobre el dominio (registros MX del proveedor y DKIM); hasta que
-  esté lista, las consultas entran por el formulario del panel del usuario y se atienden en la
-  pestaña **Soporte** de la consola.
+  se está montando con **Zoho Mail** sobre el dominio; hasta que esté lista, las consultas
+  entran por el formulario del panel del usuario y se atienden en la pestaña **Soporte** de la
+  consola.
 
 Brevo sigue haciendo falta aunque el correo entrante esté en Zoho: se usa como relay SMTP de
 Supabase para los correos que **envía** la aplicación.
+
+### Estado del cambio a `pidf.app` (7 de diciembre de 2026)
+
+En la cuenta de Zoho hay un solo dominio, `buysupply365.com`, que ocupa la plaza del plan
+gratuito (*Mail Free*: un dominio). Para poner `pidf.app` hay que quitar antes el viejo:
+
+1. Entrar en <https://mailadmin.zoho.com> con la cuenta de superadministrador
+   (`main.techsolutions.llc@gmail.com`).
+2. **Dominios → ⋯ → Eliminar dominio** sobre `buysupply365.com`. Zoho pedirá **confirmar la
+   contraseña** (y un código si hay verificación en dos pasos): es una reautenticación
+   obligatoria, sin ella la operación devuelve `400 / Z223 Invalid Access`.
+   Si la ventana de confirmación se cierra, hay que volver a iniciar sesión en Zoho.
+3. **Dominios → Añadir** y escribir `pidf.app`. Zoho muestra un TXT de verificación.
+4. En Cloudflare → `pidf.app` → DNS: añadir ese TXT, esperar a que verifique.
+5. Añadir los MX que indique Zoho (`mx.zoho.com` 10, `mx2.zoho.com` 20, `mx3.zoho.com` 50) y
+   el CNAME de DKIM que genere el panel (`zmail._domainkey`).
+6. **Usuarios → Añadir**: `support@pidf.app`, con la contraseña que se quiera.
+
+Ya hecho: el **SPF** de `pidf.app` incluye a los dos proveedores
+(`v=spf1 include:spf.brevo.com include:zoho.com ~all`), así que los correos que envíe Zoho y
+los que envía Brevo pasan la autenticación. El DKIM de Brevo sigue en sus dos CNAME.
 
 ## Lo que un usuario ve en su panel
 
