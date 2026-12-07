@@ -46,9 +46,12 @@ Consecuencias prácticas:
   salta al cargar `PiDF.dll` con `0x800711C7` («Una directiva de Control de
   aplicaciones bloqueó este archivo»).
 - **La salida práctica** es `build/run-sandbox.ps1`, que ejecuta la aplicación en
-  Windows Sandbox (un Windows limpio donde SAC no está soportado) y deja el
-  resultado y una captura en `%TEMP%\pidf-sandbox\compartido`. `build/run.ps1`
-  lo usa solo cuando detecta la política activada.
+  Windows Sandbox (una máquina virtual aparte) y deja el resultado y una captura
+  en `%TEMP%\pidf-sandbox\compartido`. Ojo: la política se hereda del equipo, y el
+  sandbox de este equipo informa de `Smart App Control: 1` en su interior, así que
+  no está confirmado que libre del bloqueo en todos los casos. Windows Sandbox
+  solo admite una sesión a la vez: si se cierra a mano, la máquina puede quedar
+  viva y entonces el `.wsb` nuevo se ignora hasta reiniciar.
 - **Desactivar SAC** no suele ser una opción: con la política en *Activado* el
   interruptor de Configuración está deshabilitado y solo reinstalar Windows la
   quita. Se puede apagar cuando está en *Evaluación*.
@@ -113,6 +116,22 @@ Mientras tanto, dos cosas que sí ayudan y son gratis:
   visibilidad, aunque el aviso de SmartScreen siga saliendo.
 - **Publicar el SHA-256** de cada versión en la página de descargas, para que se pueda
   comprobar que el archivo no se ha tocado.
+
+### Pedir reputación a Microsoft (gratis)
+
+Smart App Control no tiene lista de excepciones, pero sí se puede pedir que Microsoft
+reconozca el binario. El formulario oficial de envío de archivos
+(<https://www.microsoft.com/en-us/wdsi/filesubmission>) permite elegir **Smart App
+Control** como producto y describir el caso como «software legítimo bloqueado por falta
+de reputación»; el binario sale sin detecciones de Defender (`DefenderThreatName` vacío
+en el evento 3118), así que la revisión debería ser rápida.
+
+- Se envía **un binario concreto**, identificado por su hash: hay que repetirlo con cada
+  versión que se publique.
+- No cuesta nada y no hace falta cuenta de desarrollador.
+- Si el formulario rechaza el archivo por tamaño, sirve el `PiDF.exe` del build sin
+  empaquetar en un solo archivo (el de la carpeta `win-x64`), que pesa unos pocos KB y
+  arrastra las mismas DLLs que el bloqueado.
 
 ---
 

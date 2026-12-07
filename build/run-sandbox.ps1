@@ -65,10 +65,17 @@ $exeName = Split-Path $Exe -Leaf
 $work = Join-Path $env:TEMP 'pidf-sandbox'
 $shared = Join-Path $work 'compartido'
 if (Test-Path $shared) {
-    Remove-Item $shared -Recurse -Force
+    try {
+        Remove-Item $shared -Recurse -Force -ErrorAction Stop
+    }
+    catch {
+        # Un sandbox anterior todavia abierto mantiene la carpeta mapeada.
+        $shared = Join-Path $work ('compartido-' + (Get-Date -Format 'HHmmss'))
+        Write-Warning "La carpeta anterior sigue en uso (sandbox abierto); se usa $shared"
+    }
 }
-New-Item -ItemType Directory -Path $shared -Force | Out-Null
 
+New-Item -ItemType Directory -Path $shared -Force | Out-Null
 $result = Join-Path $shared 'resultado.txt'
 if (Test-Path $result) {
     Remove-Item $result -Force
@@ -109,7 +116,12 @@ $exe = "C:\app\__EXE__"
 $argumentos = @()
 __DOCUMENTO__
 try {
-    $proceso = Start-Process -FilePath $exe -ArgumentList $argumentos -PassThru -ErrorAction Stop
+    if ($argumentos.Count -gt 0) {
+        $proceso = Start-Process -FilePath $exe -ArgumentList $argumentos -PassThru -ErrorAction Stop
+    }
+    else {
+        $proceso = Start-Process -FilePath $exe -PassThru -ErrorAction Stop
+    }
 }
 catch {
     "ARRANQUE FALLIDO: " + $_.Exception.Message | Out-File $log -Append -Encoding utf8

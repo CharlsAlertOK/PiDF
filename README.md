@@ -105,9 +105,9 @@ Windows pone dos filtros distintos a los ejecutables sin reputación:
 
 Las salidas, mientras no haya una firma de confianza:
 
-- **Usar la app en un equipo con Smart App Control activo:** `build/run-sandbox.ps1` la abre en **Windows Sandbox**, un Windows limpio donde Smart App Control no está soportado. `build/run.ps1` lo hace solo cuando detecta la política activada.
+- **Usar la app en un equipo con Smart App Control activo:** `build/run-sandbox.ps1` la abre en **Windows Sandbox**, una máquina virtual aparte. La política se hereda del equipo, así que en algunos casos sigue activa dentro; el script informa de lo que encuentra (`%TEMP%\pidf-sandbox\compartido\resultado.txt`). `build/run.ps1` lo usa solo cuando detecta la política activada.
 - **Comprobar el estado:** Configuración → Seguridad de Windows → Control de aplicaciones y navegador. Si aparece **Activado**, el interruptor está deshabilitado: no se puede apagar sin reinstalar Windows.
-- **Publicar:** la Microsoft Store (firma Microsoft) o un certificado de CA pública.
+- **Publicar:** la Microsoft Store (firma Microsoft) o un certificado de CA pública. Es la única salida que funciona en cualquier equipo.
 
 El procedimiento técnico (qué opciones hay, qué cuesta cada una y cómo comprobar una firma) está en [docs/firma.md](docs/firma.md).
 
