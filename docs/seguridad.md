@@ -72,7 +72,12 @@ Aplicado por API sobre la zona `pidf.app`:
 
 ## Limitaciones conocidas
 
-- `support@pidf.app` **no recibe correo**: es solo una dirección de contacto. Las
-  consultas entran por el formulario del panel y se atienden en la consola.
+- La dirección de contacto que se muestra en la web y en el panel es
+  **`Main.techsolutions.llc@gmail.com`**, un buzón real que sí recibe correo. Las consultas
+  también entran por el formulario del panel y se atienden en la consola.
+- El dominio `pidf.app` **no tiene buzón entrante**: con los planes gratuitos de Brevo no hay
+  bandeja, así que una dirección `@pidf.app` solo serviría para enviar. Si algún día se
+  contrata correo (Zoho, Gmail Workspace o el plan de pago de Brevo), hay que cambiar el
+  correo en `web/index.html` y `web/panel.html`.
 - La cuenta de administración se da de alta en `public.admins` con el correo del operador. Ese correo no se publica en el repositorio.
   Para dar acceso a otra persona, inserta su `user_id` en `public.admins`.

@@ -48,13 +48,14 @@ Mientras no haya ninguna versión publicada, la portada usa los enlaces de
 
 - `no-reply@pidf.app`: es el remitente de los correos de Supabase (confirmación y
   restablecer contraseña). Sale por el SMTP de Brevo.
-- `support@pidf.app`: dirección de soporte que se muestra en la web y en el panel. **No es
-  un buzón**: no recibe correo entrante. Las consultas entran por el formulario del panel
-  del usuario y se atienden en la pestaña **Soporte** de la consola.
+- `Main.techsolutions.llc@gmail.com`: dirección de soporte que se muestra en la web y en el
+  panel, y **buzón real** que recibe el correo. Las consultas también entran por el
+  formulario del panel del usuario y se atienden en la pestaña **Soporte** de la consola.
 
-Si algún día quieres un buzón real para `support@`, hay que contratar correo (Brevo,
-Zoho, Gmail Workspace) o reenviar el dominio. Con los planes gratuitos actuales no hay
-buzón entrante en `pidf.app`.
+Antes se mostraba `support@pidf.app`, pero el dominio no tiene buzón entrante: con los
+planes gratuitos de Brevo solo se puede enviar, no recibir. Si algún día se contrata correo
+(Zoho, Gmail Workspace o el plan de pago de Brevo), basta con cambiar la dirección en
+`web/index.html`, `web/panel.html` y este documento.
 
 ## Lo que un usuario ve en su panel
 
