@@ -69,13 +69,26 @@ Supabase para los correos que **envía** la aplicación.
 - **DKIM** de Zoho en `zmail._domainkey` (TXT) y el de Brevo en sus dos CNAME.
 - El panel de Zoho muestra **MX 1/1, SPF 1/1 y DKIM 1/1**.
 
-**Pendiente:** crear el buzón `support@pidf.app` en **Usuarios → Añadir**. A la consola le
-cuesta completar altas y bajas de usuarios: las operaciones destructivas piden reautenticar la
-contraseña (`400 / Z223`) y el alta devuelve «Invalid Input», así que conviene hacerlo con la
-sesión recién confirmada y con la ventana de verificación sin cerrar.
+**Pendiente:** nada en Zoho. El buzón ya está creado.
 
-Si se prefiere algo inmediato sin contraseña, un **grupo** (`support@pidf.app` → reenvío al
-correo personal) recibe igual y no necesita buzón propio.
+### Buzón `support@pidf.app`
+
+- Usuario creado el 7/12/2026, nombre visible **Support πDF**, estado **Activo** y servicio de
+  correo **Habilitado**.
+- Se creó con contraseña temporal y **cambio obligatorio en el primer inicio de sesión**.
+- Para leerlo: <https://mail.zoho.com> → cerrar la sesión anterior → entrar con
+  `support@pidf.app`. La sesión vieja de `techsolutionsllc@buysupply365.com` sigue apareciendo
+  hasta que se cierra, porque el navegador guarda esa cuenta.
+- Como superadministrador también se puede abrir su bandeja desde la consola:
+  **Usuarios → support@pidf.app → ⋯ → Abrir en pestaña nueva**.
+- **El reenvío a otra dirección es de pago** en Zoho Mail Free («This feature is available only
+  for paid plans»), así que no se puede mandar a un Gmail sin contratar plan. La alternativa
+  gratuita sería un grupo, pero también requiere plan para miembros externos.
+
+Si algún día se quiere `support@` reenviando a una bandeja personal sin pagar, la vía gratis es
+**Cloudflare Email Routing**: se cambian los MX a los de Cloudflare y se crea la regla
+`support@pidf.app → correo personal`. Eso sustituiría a Zoho para recibir (Zoho seguiría
+sirviendo para enviar por su SMTP).
 
 ## Lo que un usuario ve en su panel
 
