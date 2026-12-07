@@ -244,6 +244,119 @@ internal static class Nube
         return resultado;
     }
 
+    public const string ClaveDispositivo = "pidf.dispositivo";
+
+    /// <summary>Un equipo con la sesión abierta, tal como lo cuenta la nube.</summary>
+    public sealed record Dispositivo(
+        Guid Id,
+        string Nombre,
+        string Plataforma,
+        DateTimeOffset? Visto,
+        bool Revocado,
+        bool EsEste);
+
+    /// <summary>Clave estable del teléfono: identifica la sesión y permite cerrarla desde otro equipo.</summary>
+    public static string ClaveDeEsteEquipo()
+    {
+        var clave = Preferences.Default.Get(ClaveDispositivo, string.Empty);
+
+        if (!string.IsNullOrWhiteSpace(clave))
+        {
+            return clave;
+        }
+
+        clave = Guid.NewGuid().ToString("n");
+        Preferences.Default.Set(ClaveDispositivo, clave);
+        return clave;
+    }
+
+    /// <summary>
+    /// Da de alta el teléfono en la cuenta. Devuelve false si le cerraron la sesión
+    /// desde otro equipo, para no dejar entrar a un dispositivo expulsado.
+    /// </summary>
+    public static async Task<bool> RegistrarDispositivoAsync(SupabaseClient cliente, CancellationToken cancellationToken)
+    {
+        var resultado = await cliente.RpcAsync(
+            "register_device",
+            new
+            {
+                p_key = ClaveDeEsteEquipo(),
+                p_name = DeviceInfo.Current.Name ?? "Android",
+                p_platform = "android",
+                p_version = AppInfo.Current.VersionString,
+            },
+            cancellationToken);
+
+        var fila = resultado.ValueKind switch
+        {
+            JsonValueKind.Array when resultado.GetArrayLength() > 0 => resultado[0],
+            JsonValueKind.Object when resultado.TryGetProperty("register_device", out var dentro) => dentro,
+            _ => default,
+        };
+
+        return fila.ValueKind != JsonValueKind.Object
+            || !fila.TryGetProperty("revoked", out var revocado)
+            || revocado.ValueKind != JsonValueKind.True;
+    }
+
+    /// <summary>Equipos que tienen la sesión abierta en esta cuenta.</summary>
+    public static async Task<IReadOnlyList<Dispositivo>> DispositivosAsync(
+        SupabaseClient cliente,
+        CancellationToken cancellationToken)
+    {
+        var filas = await cliente.RpcAsync("my_devices", new { p_key = ClaveDeEsteEquipo() }, cancellationToken);
+
+        if (filas.ValueKind != JsonValueKind.Array)
+        {
+            return [];
+        }
+
+        var lista = new List<Dispositivo>(filas.GetArrayLength());
+        foreach (var fila in filas.EnumerateArray())
+        {
+            if (fila.ValueKind != JsonValueKind.Object)
+            {
+                continue;
+            }
+
+            lista.Add(new Dispositivo(
+                fila.TryGetProperty("id", out var id) && Guid.TryParse(id.GetString(), out var guid) ? guid : Guid.Empty,
+                fila.TryGetProperty("name", out var nombre) ? nombre.GetString() ?? "Equipo" : "Equipo",
+                fila.TryGetProperty("platform", out var plataforma) ? plataforma.GetString() ?? "desconocido" : "desconocido",
+                fila.TryGetProperty("last_seen_at", out var visto)
+                    && visto.ValueKind == JsonValueKind.String
+                    && DateTimeOffset.TryParse(visto.GetString(), out var fecha)
+                        ? fecha
+                        : null,
+                fila.TryGetProperty("revoked", out var revocado) && revocado.ValueKind == JsonValueKind.True,
+                fila.TryGetProperty("is_current", out var actual) && actual.ValueKind == JsonValueKind.True));
+        }
+
+        return lista;
+    }
+
+    /// <summary>Cierra la sesión de un equipo concreto o la de todos menos la de este.</summary>
+    public static async Task RevocarSesionesAsync(SupabaseClient cliente, object cuerpo, CancellationToken cancellationToken)
+    {
+        await cliente.EnsureFreshSessionAsync(cancellationToken);
+
+        using var peticion = new HttpRequestMessage(HttpMethod.Post, $"{UrlProyecto}/functions/v1/session-revoke")
+        {
+            Content = JsonContent.Create(cuerpo),
+        };
+
+        peticion.Headers.Authorization = new AuthenticationHeaderValue("Bearer", cliente.Session!.AccessToken);
+        peticion.Headers.Add("apikey", ClavePublica);
+
+        using var respuesta = await Http.SendAsync(peticion, cancellationToken);
+        var texto = await respuesta.Content.ReadAsStringAsync(cancellationToken);
+
+        if (!respuesta.IsSuccessStatusCode)
+        {
+            throw new InvalidOperationException(DescribeError(texto));
+        }
+    }
+
     private static string DescribeError(string texto)
     {
         try

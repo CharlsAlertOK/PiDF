@@ -213,7 +213,7 @@ ser idénticos en todas las plataformas.
 | Función | Dónde | Windows | Android | iOS |
 |---|---|---|---|---|
 | Entrar con correo y contraseña | `SupabaseClient` | Hecho | Hecho | Planificado |
-| Crear cuenta | igual | Hecho | Planificado | Planificado |
+| Crear cuenta | igual | Hecho | Hecho | Planificado |
 | Crear cuenta y entrar desde la web | `web/` | Hecho (pidf.app) | Hecho (crear la cuenta o entrar, desde «Cuenta») | — |
 | Restablecer contraseña con código | igual | Hecho | Hecho (código por correo, en «Cuenta») | Planificado |
 | Restaurar la sesión sin escribir la contraseña | `ResumeAsync` | Hecho | Hecho | Planificado |
@@ -228,11 +228,11 @@ ser idénticos en todas las plataformas.
 | Auditoría de cada cambio de estado | `job_events` | **Hecho** (la base de datos la registra y la ventana la muestra) | — | — |
 | Plan gratuito y plan con licencia | `my_license` | Hecho | Hecho | Planificado |
 | Comprar o renovar la licencia desde la web | Stripe Checkout | **Hecho** (pidf.app/panel, en dólares) | — | — |
-| Comprar o renovar desde la app, sin salir a buscar la web | Deeplink `pidf://` + sondeo | **Hecho** (ventana Mi cuenta → Comprar abre el pago) | Hecho (el pago se abre en el navegador) | Planificado |
+| Comprar o renovar desde la app, sin salir a buscar la web | Deeplink `pidf://` + sondeo | **Hecho** (ventana Mi cuenta → Comprar abre el pago) | Hecho (el pago se abre en el navegador, eligiendo puntos o ilimitado) | Planificado |
 | Saldo de puntos y su histórico de movimientos | `credit_ledger` | **Hecho** (ventana Mi cuenta) | Hecho (plan y puntos en «Cuenta») | Planificado |
 | Plan ilimitado con uso razonable | `licenses.plan` | **Hecho** | Planificado | Planificado |
-| Ver los dispositivos con la cuenta abierta | `my_devices` | **Hecho** (ventana Mi cuenta y panel web) | Planificado | Planificado |
-| Cerrar la sesión de otros dispositivos | `revoke_device` | **Hecho** (ventana Mi cuenta y panel web) | Planificado | Planificado |
+| Ver los dispositivos con la cuenta abierta | `my_devices` | **Hecho** (ventana Mi cuenta y panel web) | Hecho | Planificado |
+| Cerrar la sesión de otros dispositivos | `revoke_device` | **Hecho** (ventana Mi cuenta y panel web) | Hecho | Planificado |
 
 ### Contrato para cualquier cliente nuevo
 

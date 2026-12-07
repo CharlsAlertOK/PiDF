@@ -45,9 +45,13 @@ public sealed class AccountPage : ContentPage
     private readonly Label _resumenHistorial = new() { FontSize = 12, TextColor = Color.FromArgb("#A7B0BC") };
     private readonly Button _actualizar = new() { Text = "Actualizar", FontSize = 12, Padding = new Thickness(10, 4), BackgroundColor = Color.FromArgb("#232B36"), TextColor = Colors.White };
 
+    private readonly VerticalStackLayout _listaDispositivos = new() { Spacing = 8 };
+    private readonly Button _cerrarOtros = new() { Text = "Cerrar la sesión en los demás equipos", FontSize = 12, BackgroundColor = Color.FromArgb("#2A1F22"), TextColor = Colors.White };
+
     private readonly List<Nube.ImpresoraDisponible> _disponibles = [];
     private readonly Border _tarjetaImpresoras;
     private readonly Border _tarjetaEnviar;
+    private readonly Border _tarjetaDispositivos;
     private SupabaseClient? _cliente;
     private CloudPrintService? _servicio;
 
@@ -66,6 +70,7 @@ public sealed class AccountPage : ContentPage
         _refrescar.Clicked += async (_, _) => await CargarImpresorasAsync();
         _enviar.Clicked += async (_, _) => await EnviarAsync();
         _actualizar.Clicked += async (_, _) => await RefrescarHistorialAsync();
+        _cerrarOtros.Clicked += async (_, _) => await CerrarOtrasSesionesAsync();
 
 #if DEBUG
         // Relleno de pruebas: así se entra pulsando «Entrar» casi sin teclear nada.
@@ -106,6 +111,12 @@ public sealed class AccountPage : ContentPage
             });
         _tarjetaEnviar.IsVisible = false;
 
+        _tarjetaDispositivos = Tarjeta(
+            "DISPOSITIVOS CON LA SESIÓN ABIERTA",
+            _listaDispositivos,
+            _cerrarOtros);
+        _tarjetaDispositivos.IsVisible = false;
+
         var cabeceraHistorial = new Grid
         {
             ColumnDefinitions = [new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Auto)],
@@ -132,6 +143,7 @@ public sealed class AccountPage : ContentPage
                     _estado,
                     _tarjetaImpresoras,
                     _tarjetaEnviar,
+                    _tarjetaDispositivos,
                     new BoxView { HeightRequest = 1, Color = Color.FromArgb("#1B2128") },
                     cabeceraHistorial,
                     _resumenHistorial,
@@ -341,7 +353,7 @@ public sealed class AccountPage : ContentPage
         }
     }
 
-    /// <summary>Abre Stripe para pagar o renovar la licencia.</summary>
+    /// <summary>Abre Stripe para pagar o renovar la licencia, con el plan que se elija.</summary>
     private async Task PagarAsync()
     {
         if (_cliente is null)
@@ -349,10 +361,28 @@ public sealed class AccountPage : ContentPage
             return;
         }
 
+        var opcion = await DisplayActionSheetAsync(
+            "¿Qué plan quieres?",
+            "Cancelar",
+            null,
+            "Puntos · 1,99 $ al mes",
+            "Ilimitado · 3,99 $ al mes");
+
+        var plan = opcion switch
+        {
+            "Puntos · 1,99 $ al mes" => "puntos_100_mes",
+            "Ilimitado · 3,99 $ al mes" => "ilimitado_mes",
+            _ => null,
+        };
+
+        if (plan is null)
+        {
+            return;
+        }
+
         try
         {
             _estado.Text = "Abriendo la página de pago…";
-            var plan = _plan.Text == "Plan ilimitado" ? "ilimitado_mes" : "puntos_100_mes";
             await Nube.AbrirStripeAsync(_cliente, "checkout", new { plan, origin = "https://pidf.app" });
             _estado.Text = "Termina el pago en el navegador y vuelve: el plan se actualiza al entrar.";
         }
@@ -409,8 +439,17 @@ public sealed class AccountPage : ContentPage
         _bloqueSesion.IsVisible = true;
         _tarjetaImpresoras.IsVisible = true;
         _tarjetaEnviar.IsVisible = true;
+        _tarjetaDispositivos.IsVisible = true;
+
+        if (!await Nube.RegistrarDispositivoAsync(_cliente, CancellationToken.None))
+        {
+            await SalirAsync();
+            _estado.Text = "La sesión de este teléfono se cerró desde otro equipo. Entra de nuevo para continuar.";
+            return;
+        }
 
         await CargarPlanAsync();
+        await CargarDispositivosAsync();
         await CargarImpresorasAsync();
         await RefrescarHistorialAsync();
     }
@@ -727,6 +766,133 @@ public sealed class AccountPage : ContentPage
         }
     }
 
+    /// <summary>Equipos con la sesión abierta y cierre de los demás.</summary>
+    private async Task CargarDispositivosAsync()
+    {
+        if (_cliente is null)
+        {
+            return;
+        }
+
+        try
+        {
+            var dispositivos = await Nube.DispositivosAsync(_cliente, CancellationToken.None);
+
+            _listaDispositivos.Clear();
+
+            foreach (var dispositivo in dispositivos)
+            {
+                var nombre = dispositivo.EsEste
+                    ? $"{dispositivo.Nombre} (este teléfono)"
+                    : dispositivo.Nombre;
+
+                var detalle = dispositivo.Revocado
+                    ? "sesión cerrada"
+                    : dispositivo.Visto is { } visto
+                        ? $"última conexión {visto.ToLocalTime():g}"
+                        : "sin conexión registrada";
+
+                var fila = new VerticalStackLayout { Spacing = 2 };
+                fila.Add(new Label { Text = nombre, TextColor = Colors.White, FontSize = 14 });
+                fila.Add(new Label
+                {
+                    Text = $"{dispositivo.Plataforma} · {detalle}",
+                    TextColor = Color.FromArgb("#A7B0BC"),
+                    FontSize = 11,
+                });
+
+                if (!dispositivo.Revocado && !dispositivo.EsEste && dispositivo.Id != Guid.Empty)
+                {
+                    var boton = new Button
+                    {
+                        Text = "Cerrar la sesión",
+                        FontSize = 11,
+                        Padding = new Thickness(10, 2),
+                        BackgroundColor = Color.FromArgb("#2A1F22"),
+                        TextColor = Colors.White,
+                        HorizontalOptions = LayoutOptions.Start,
+                    };
+
+                    var id = dispositivo.Id.ToString();
+                    boton.Clicked += async (_, _) => await CerrarSesionAsync(id);
+
+                    fila.Add(boton);
+                }
+
+                _listaDispositivos.Add(fila);
+            }
+
+            if (dispositivos.Count == 0)
+            {
+                _listaDispositivos.Add(new Label
+                {
+                    Text = "Todavía no hay equipos registrados en esta cuenta.",
+                    FontSize = 12,
+                    TextColor = Color.FromArgb("#A7B0BC"),
+                });
+            }
+
+            _cerrarOtros.IsVisible = dispositivos.Count > 1;
+        }
+        catch (Exception exception)
+        {
+            _estado.Text = $"No se pudo leer la lista de equipos: {exception.Message}";
+        }
+    }
+
+    private async Task CerrarSesionAsync(string id)
+    {
+        if (_cliente is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await Nube.RevocarSesionesAsync(_cliente, new { action = "device", id }, CancellationToken.None);
+            _estado.Text = "Sesión cerrada en ese equipo.";
+            await CargarDispositivosAsync();
+        }
+        catch (Exception exception)
+        {
+            _estado.Text = $"No se pudo cerrar esa sesión: {exception.Message}";
+        }
+    }
+
+    private async Task CerrarOtrasSesionesAsync()
+    {
+        if (_cliente is null)
+        {
+            return;
+        }
+
+        var confirmar = await DisplayAlertAsync(
+            "Cerrar las demás sesiones",
+            "Se cerrará la sesión en todos los equipos menos en este teléfono. ¿Seguir?",
+            "Cerrar las demás",
+            "Cancelar");
+
+        if (!confirmar)
+        {
+            return;
+        }
+
+        try
+        {
+            await Nube.RevocarSesionesAsync(
+                _cliente,
+                new { action = "others", key = Nube.ClaveDeEsteEquipo() },
+                CancellationToken.None);
+
+            _estado.Text = "Se cerró la sesión en los demás equipos.";
+            await CargarDispositivosAsync();
+        }
+        catch (Exception exception)
+        {
+            _estado.Text = $"No se pudieron cerrar: {exception.Message}";
+        }
+    }
+
     private async Task SalirAsync()
     {
         SecureStorage.Default.Remove(Nube.ClaveToken);
@@ -740,10 +906,12 @@ public sealed class AccountPage : ContentPage
         _impresoras.SelectedIndex = -1;
         _listaImpresoras.Clear();
         _historial.Clear();
+        _listaDispositivos.Clear();
         _resumenHistorial.Text = string.Empty;
         _email.Text = string.Empty;
         _tarjetaImpresoras.IsVisible = false;
         _tarjetaEnviar.IsVisible = false;
+        _tarjetaDispositivos.IsVisible = false;
 
         _estado.Text = "Sesión cerrada.";
 

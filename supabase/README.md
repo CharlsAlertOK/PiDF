@@ -18,6 +18,7 @@ dispositivos. Las migraciones ya están aplicadas en el proyecto `pidf-cloud`
 | `008_devices.sql` | `devices`, `register_device`, `device_heartbeat`, cierres de sesión |
 | `009_grants.sql` | Permisos de las tablas nuevas para `service_role` y `authenticated` |
 | `010_ledger_admin.sql` | El libro de puntos no bloquea el borrado de una cuenta |
+| `011_devices_key_unique.sql` | El índice de `device_key` pasa a único a secas: con el parcial, `register_device` fallaba con `42P10` y ningún equipo podía entrar |
 
 ## Funciones (Edge Functions)
 
