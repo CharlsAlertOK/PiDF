@@ -106,7 +106,10 @@ public static class LabelDetector
 
         var gutter = Math.Max(2, (int)Math.Round(options.GutterInches * options.AnalysisDpi));
         var gridCandidates = DetectGrid(map, pageIndex, options, scaleX, scaleY, gutter);
-        if (gridCandidates.Count >= 2)
+
+        // Ninguna hoja real lleva quince etiquetas: cuando la rejilla saca muchísimas
+        // celdas es que ha partido una página de texto por sus espacios en blanco.
+        if (gridCandidates.Count is >= 2 and <= 8)
         {
             return Order(gridCandidates);
         }
