@@ -131,33 +131,10 @@ public sealed class ViewerPage : ContentPage
         return contenido;
     }
 
-    /// <summary>Menú con las acciones que no caben en la barra.</summary>
+    /// <summary>Panel con las acciones que no caben en la barra.</summary>
     private async Task ShowMoreAsync()
     {
-        var opcion = await DisplayActionSheetAsync(
-            "Más acciones",
-            "Cancelar",
-            null,
-            "Imprimir en el PC",
-            "Escanear las etiquetas 4×6",
-            "Dividir en páginas",
-            "Añadir una página en blanco",
-            "Borrar esta página",
-            "Mover esta página",
-            "Unir con otro PDF",
-            "Insertar otro PDF",
-            "Guardar como PNG",
-            "Guardar texto",
-            "Compartir el PDF",
-            "Anotar",
-            "Escribir texto",
-            "Tapar una zona",
-            "Redactar una zona",
-            "Recortar zona",
-            "Documento y seguridad",
-            "Firmar",
-            "Firmar dibujando",
-            "Mi firma guardada");
+        var opcion = await HerramientasSheet.MostrarAsync(this);
 
         switch (opcion)
         {
