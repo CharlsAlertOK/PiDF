@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json;
 using PiDF.Annotations;
 using PiDF.Cloud;
 using PiDF.Core.Imaging;
@@ -18,6 +19,7 @@ public sealed class ViewerPage : ContentPage
     private const int MaximoPaginas = 40;
     private const int AnchoMaximo = 1600;
     private const string ClaveFirma = "pidf.firma";
+    private const string ClaveFirmas = "pidf.firmas";
 
     private string _nombre;
     private byte[] _contenido;
@@ -29,6 +31,7 @@ public sealed class ViewerPage : ContentPage
     private ScrollView? _lienzo;
     private string? _clave;
     private AnnotationKind? _pendiente;
+    private IReadOnlyList<IReadOnlyList<PointF>>? _firmaPendiente;
     private string? _modoEdicion;
     private string _textoPendiente = string.Empty;
     private double _tamanoPendiente = 12;
@@ -222,7 +225,7 @@ public sealed class ViewerPage : ContentPage
         }, 0, 0);
         barra.Add(ActionButton("✎", "Anotar", async (_, _) => await ChooseAnnotationAsync()), 1, 0);
         barra.Add(ActionButton("T", "Texto", async (_, _) => await PrepareTextAsync()), 2, 0);
-        barra.Add(ActionButton("✍", "Firmar", async (_, _) => await StampSignatureAsync()), 3, 0);
+        barra.Add(ActionButton("✍", "Firmar", async (_, _) => await FirmarAsync()), 3, 0);
         barra.Add(ActionButton("⊞", "Herramientas", async (_, _) => await AbrirEdicionAsync()), 4, 0);
 
         return barra;
@@ -237,6 +240,7 @@ public sealed class ViewerPage : ContentPage
             "tapar" => ("▮", "Tapar"),
             "recortar" => ("⌗", "Recortar"),
             "redactar" => ("█", "Redactar"),
+            "firma" => ("✍", "Firma"),
             _ => _pendiente switch
             {
                 AnnotationKind.Highlight => ("🖍", "Resaltar"),
@@ -324,6 +328,7 @@ public sealed class ViewerPage : ContentPage
         _barraInferior.IsVisible = false;
         _modoEdicion = null;
         _pendiente = null;
+        _firmaPendiente = null;
         _iconoMenu.Text = "⋮";
         _iconoMenu.FontSize = 20;
         _iconoMenu.FontAttributes = FontAttributes.None;
@@ -462,13 +467,9 @@ public sealed class ViewerPage : ContentPage
                 await DocumentoSeguridadAsync();
                 break;
             case "Firmar":
-                await StampSignatureAsync();
-                break;
             case "Firmar dibujando":
-                await DrawSignatureAsync();
-                break;
             case "Mi firma guardada":
-                await StampSavedSignatureAsync();
+                await FirmarAsync();
                 break;
         }
     }
@@ -1186,6 +1187,10 @@ public sealed class ViewerPage : ContentPage
 
     private bool HayHerramientaActiva => _modoEdicion is not null || _pendiente is not null;
 
+    /// <summary>Herramientas que se colocan con un toque, no arrastrando.</summary>
+    private bool HerramientaDeToque
+        => _modoEdicion is "texto" or "firma" || _pendiente == AnnotationKind.Note;
+
     /// <summary>
     /// Toque y arrastre sobre la página. Se engancha al evento nativo porque MAUI no
     /// da la posición del dedo al arrastrar. Con herramienta se queda el gesto, para
@@ -1237,26 +1242,26 @@ public sealed class ViewerPage : ContentPage
                     break;
 
                 case Android.Views.MotionEventActions.Up:
-                    if (!HayHerramientaActiva)
-                    {
-                        args.Handled = true;
-
-                        // Un toque corto: barra o nota. Si ha habido desplazamiento,
-                        // el ScrollView se ha quedado el gesto y llega un Cancel.
-                        if (Math.Abs(x - inicio.X) < 18 && Math.Abs(y - inicio.Y) < 18)
-                        {
-                            var punto = new Point(x, y);
-                            MainThread.BeginInvokeOnMainThread(async () =>
-                                await OnToqueAsync(pageIndex, punto, anchoPintado, altoPintado));
-                        }
-
-                        break;
-                    }
-
                     var fin = new Point(x, y);
                     var puntos = _arrastrePuntos.ToList();
                     _arrastrePuntos.Clear();
                     args.Handled = true;
+
+                    var corto = Math.Abs(x - inicio.X) < 18 && Math.Abs(y - inicio.Y) < 18;
+
+                    // Un toque corto coloca las herramientas que van a un punto
+                    // (texto, nota, firma) y, sin herramienta, saca la barra o abre
+                    // la nota que haya debajo.
+                    if (!HayHerramientaActiva || (corto && HerramientaDeToque))
+                    {
+                        if (corto)
+                        {
+                            MainThread.BeginInvokeOnMainThread(async () =>
+                                await OnToqueAsync(pageIndex, fin, anchoPintado, altoPintado));
+                        }
+
+                        break;
+                    }
 
                     MainThread.BeginInvokeOnMainThread(async () =>
                         await OnArrastreAsync(pageIndex, inicio, fin, puntos, anchoPintado, altoPintado));
@@ -1346,6 +1351,9 @@ public sealed class ViewerPage : ContentPage
             case "texto":
                 // El texto se coloca con un toque, no arrastrando.
                 return;
+            case "firma":
+                // La firma también se coloca con un toque.
+                return;
         }
 
         if (_pendiente is { } tipo && tipo != AnnotationKind.Note)
@@ -1418,6 +1426,13 @@ public sealed class ViewerPage : ContentPage
                 return;
             case "redactar":
                 await PlaceRedactionAsync(pageIndex, posicion, anchoPintado, altoPintado);
+                return;
+            case "firma":
+                if (_firmaPendiente is { } trazos)
+                {
+                    await StampStrokesAsync(trazos, pageIndex, posicion, anchoPintado, altoPintado);
+                }
+
                 return;
             default:
                 await PlaceAnnotationAsync(pageIndex, posicion, anchoPintado, altoPintado);
@@ -2382,6 +2397,102 @@ public sealed class ViewerPage : ContentPage
         }
     }
 
+    /// <summary>Una firma con su nombre, tal como se guarda en el teléfono.</summary>
+    private sealed record FirmaGuardada(string Nombre, string Trazos);
+
+    private static List<FirmaGuardada> LeerFirmas()
+    {
+        var texto = Preferences.Default.Get(ClaveFirmas, string.Empty);
+
+        if (string.IsNullOrWhiteSpace(texto))
+        {
+            var antigua = Preferences.Default.Get(ClaveFirma, string.Empty);
+            return string.IsNullOrWhiteSpace(antigua)
+                ? []
+                : [new FirmaGuardada("Mi firma", antigua)];
+        }
+
+        try
+        {
+            return JsonSerializer.Deserialize<List<FirmaGuardada>>(texto) ?? [];
+        }
+        catch (JsonException)
+        {
+            return [];
+        }
+    }
+
+    private static void GuardarFirmas(List<FirmaGuardada> firmas)
+        => Preferences.Default.Set(ClaveFirmas, JsonSerializer.Serialize(firmas));
+
+    /// <summary>
+    /// Firmar: elige una firma guardada o dibuja una nueva (y le pone nombre) y
+    /// después basta con tocar la página donde va.
+    /// </summary>
+    private async Task FirmarAsync()
+    {
+        var firmas = LeerFirmas();
+        const string nueva = "Dibujar una nueva…";
+
+        var opciones = firmas.Select(firma => firma.Nombre).Append(nueva).ToArray();
+        var elegida = await DisplayActionSheetAsync("Firmar el documento", "Cancelar", null, opciones);
+
+        if (string.IsNullOrWhiteSpace(elegida) || elegida == "Cancelar")
+        {
+            return;
+        }
+
+        IReadOnlyList<IReadOnlyList<PointF>> trazos;
+
+        if (elegida == nueva)
+        {
+            var pad = new SignaturePadPage();
+            await Navigation.PushModalAsync(pad, false);
+
+            if (!await pad.EsperarAsync())
+            {
+                return;
+            }
+
+            trazos = pad.Trazos.Where(trazo => trazo.Count > 1).ToList();
+            if (trazos.Count == 0)
+            {
+                return;
+            }
+
+            var nombre = await DisplayPromptAsync(
+                "Guardar la firma",
+                "Ponle un nombre para reconocerla la próxima vez:",
+                "Guardar",
+                "Ahora no",
+                "por ejemplo: mi firma",
+                40);
+
+            if (!string.IsNullOrWhiteSpace(nombre))
+            {
+                firmas.Add(new FirmaGuardada(nombre.Trim(), SerializarFirma(trazos)));
+                GuardarFirmas(firmas);
+            }
+        }
+        else
+        {
+            var firma = firmas.FirstOrDefault(candidata => candidata.Nombre == elegida);
+            trazos = firma is null ? [] : DeserializarFirma(firma.Trazos);
+
+            if (trazos.Count == 0)
+            {
+                _estado.Text = "Esa firma está vacía.";
+                return;
+            }
+        }
+
+        _firmaPendiente = trazos;
+        _modoEdicion = "firma";
+        _pendiente = null;
+        ActualizarIndicador();
+        _estado.Text = "Toca la página donde quieras poner la firma.";
+    }
+
     /// <summary>Estampa una firma visible con el usuario y la fecha en el centro de la página.</summary>
     private async Task StampSignatureAsync()
     {
@@ -2473,15 +2584,23 @@ public sealed class ViewerPage : ContentPage
         await StampStrokesAsync(trazos);
     }
 
-    /// <summary>Coloca los trazos en el centro de la página actual. Devuelve si se pudo.</summary>
-    private async Task<bool> StampStrokesAsync(IReadOnlyList<IReadOnlyList<PointF>> trazos)
+    /// <summary>Coloca los trazos donde se indique (o en el centro). Devuelve si se pudo.</summary>
+    private async Task<bool> StampStrokesAsync(
+        IReadOnlyList<IReadOnlyList<PointF>> trazos,
+        int? pageIndex = null,
+        Point? posicion = null,
+        int anchoPintado = 0,
+        int altoPintado = 0)
     {
         try
         {
             _estado.Text = "Firmando…";
             await Task.Yield();
 
-            var paginaActual = _paginaActual;
+            var paginaActual = pageIndex ?? _paginaActual;
+            _modoEdicion = null;
+            _firmaPendiente = null;
+            ActualizarIndicador();
             var puntos = trazos.SelectMany(trazo => trazo).ToList();
             var minX = puntos.Min(p => p.X);
             var maxX = puntos.Max(p => p.X);
@@ -2499,8 +2618,23 @@ public sealed class ViewerPage : ContentPage
 
                 var ancho = Math.Min(pagina.Width * 0.45, 260);
                 var alto = Math.Max(12, ancho * (altoTrazos / anchoTrazos));
-                var izquierda = (pagina.Width - ancho) / 2;
-                var abajo = (pagina.Height - alto) / 2;
+
+                double izquierda;
+                double abajo;
+
+                if (posicion is { } punto && anchoPintado > 0 && altoPintado > 0)
+                {
+                    var x = (double)punto.X / anchoPintado * pagina.Width;
+                    var y = (1 - ((double)punto.Y / altoPintado)) * pagina.Height;
+
+                    izquierda = Math.Clamp(x - (ancho / 2), 0, Math.Max(0, pagina.Width - ancho));
+                    abajo = Math.Clamp(y - (alto / 2), 0, Math.Max(0, pagina.Height - alto));
+                }
+                else
+                {
+                    izquierda = (pagina.Width - ancho) / 2;
+                    abajo = (pagina.Height - alto) / 2;
+                }
 
                 var trazosPdf = trazos
                     .Select(trazo => (IReadOnlyList<InkPoint>)trazo.Select(p => new InkPoint(p.X, p.Y)).ToList())
