@@ -51,6 +51,16 @@ public sealed class ViewerPage : ContentPage
     private bool _barraVisible;
     private bool _modoEditor;
 
+    /// <summary>Qué herramienta está activa ahora mismo, a la izquierda de la barra de abajo.</summary>
+    private readonly Label _indicador = new()
+    {
+        Text = "Sin herramienta",
+        FontSize = 11,
+        TextColor = Color.FromArgb("#6C7784"),
+        VerticalTextAlignment = TextAlignment.Center,
+        LineBreakMode = LineBreakMode.TailTruncation,
+    };
+
     public ViewerPage(string nombre, byte[] contenido)
     {
         _nombre = nombre;
@@ -177,31 +187,57 @@ public sealed class ViewerPage : ContentPage
         return boton;
     }
 
-    /// <summary>Barra de abajo del modo edición: accesos rápidos y todas las herramientas.</summary>
+    /// <summary>Barra de abajo del modo edición: herramienta activa a la izquierda y las acciones a la derecha.</summary>
     private Grid BuildEditBar()
     {
         var barra = new Grid
         {
-            Padding = new Thickness(4, 6),
+            Padding = new Thickness(12, 6),
             ColumnSpacing = 2,
             BackgroundColor = Color.FromArgb("#161B22"),
             ColumnDefinitions =
             {
                 new ColumnDefinition(GridLength.Star),
-                new ColumnDefinition(GridLength.Star),
-                new ColumnDefinition(GridLength.Star),
-                new ColumnDefinition(GridLength.Star),
-                new ColumnDefinition(GridLength.Star),
+                new ColumnDefinition(GridLength.Auto),
+                new ColumnDefinition(GridLength.Auto),
+                new ColumnDefinition(GridLength.Auto),
+                new ColumnDefinition(GridLength.Auto),
             },
         };
 
-        barra.Add(ActionButton("✎", "Anotar", async (_, _) => await ChooseAnnotationAsync()), 0, 0);
-        barra.Add(ActionButton("T", "Texto", async (_, _) => await PrepareTextAsync()), 1, 0);
-        barra.Add(ActionButton("▮", "Tapar", (_, _) => PrepareCover()), 2, 0);
+        barra.Add(_indicador, 0, 0);
+        barra.Add(ActionButton("✎", "Anotar", async (_, _) => await ChooseAnnotationAsync()), 1, 0);
+        barra.Add(ActionButton("T", "Texto", async (_, _) => await PrepareTextAsync()), 2, 0);
         barra.Add(ActionButton("✍", "Firmar", async (_, _) => await StampSignatureAsync()), 3, 0);
         barra.Add(ActionButton("⊞", "Herramientas", async (_, _) => await AbrirEdicionAsync()), 4, 0);
 
         return barra;
+    }
+
+    /// <summary>Escribe en la barra de abajo qué herramienta está activa.</summary>
+    private void ActualizarIndicador()
+    {
+        var nombre = _modoEdicion switch
+        {
+            "texto" => "Texto",
+            "tapar" => "Tapar",
+            "recortar" => "Recortar",
+            "redactar" => "Redactar",
+            _ => _pendiente switch
+            {
+                AnnotationKind.Highlight => "Resaltar",
+                AnnotationKind.Underline => "Subrayar",
+                AnnotationKind.StrikeOut => "Tachar",
+                AnnotationKind.Square => "Recuadro",
+                AnnotationKind.Arrow => "Flecha",
+                AnnotationKind.Ink => "Lápiz",
+                AnnotationKind.Note => "Nota",
+                _ => null,
+            },
+        };
+
+        _indicador.Text = nombre ?? "Sin herramienta";
+        _indicador.TextColor = nombre is null ? Color.FromArgb("#6C7784") : Color.FromArgb("#4CD137");
     }
 
     private static VerticalStackLayout ActionButton(string icono, string texto, EventHandler clicked)
@@ -259,6 +295,7 @@ public sealed class ViewerPage : ContentPage
         _iconoMenu.Text = "Listo";
         _iconoMenu.FontSize = 13;
         _iconoMenu.FontAttributes = FontAttributes.Bold;
+        ActualizarIndicador();
         _estado.Text = "Modo edición: elige una herramienta abajo.";
     }
 
@@ -271,6 +308,7 @@ public sealed class ViewerPage : ContentPage
         _iconoMenu.Text = "⋮";
         _iconoMenu.FontSize = 20;
         _iconoMenu.FontAttributes = FontAttributes.None;
+        ActualizarIndicador();
         _estado.Text = string.Empty;
     }
 
@@ -1191,6 +1229,7 @@ public sealed class ViewerPage : ContentPage
         _textoPendiente = texto;
         _modoEdicion = "texto";
         _pendiente = null;
+        ActualizarIndicador();
         _estado.Text = "Toca la página donde quieres escribir el texto.";
     }
 
@@ -1198,6 +1237,7 @@ public sealed class ViewerPage : ContentPage
     {
         _modoEdicion = "tapar";
         _pendiente = null;
+        ActualizarIndicador();
         _estado.Text = "Toca lo que quieras tapar: se cubrirá con un rectángulo blanco.";
     }
 
@@ -1206,6 +1246,7 @@ public sealed class ViewerPage : ContentPage
     {
         _modoEdicion = "recortar";
         _pendiente = null;
+        ActualizarIndicador();
         _esquinaRecorte = null;
         _estado.Text = "Toca una esquina de la zona que quieres conservar; después, la esquina opuesta.";
     }
@@ -1242,6 +1283,7 @@ public sealed class ViewerPage : ContentPage
 
         _esquinaRecorte = null;
         _modoEdicion = null;
+        ActualizarIndicador();
 
         if (_totalPaginas > 1)
         {
@@ -1332,6 +1374,7 @@ public sealed class ViewerPage : ContentPage
             _contenido = PdfStamping.WriteText(_contenido, area, lineas, _tamanoPendiente, password: _clave);
             _modoEdicion = null;
             _textoPendiente = string.Empty;
+            ActualizarIndicador();
 
             await RenderAsync();
             _estado.Text = $"Texto escrito en la página {pageIndex + 1}. Usa «Más → Compartir el PDF» para guardarlo.";
@@ -1370,10 +1413,9 @@ public sealed class ViewerPage : ContentPage
             var area = new EditArea(pageIndex, izquierda, arriba, izquierda + ancho, arriba + alto);
 
             _contenido = PdfStamping.Cover(_contenido, area, password: _clave);
-            _modoEdicion = null;
 
             await RenderAsync();
-            _estado.Text = $"Zona tapada en la página {pageIndex + 1}. Puedes escribir encima con «Más → Escribir texto».";
+            _estado.Text = $"Zona tapada en la página {pageIndex + 1}. Puedes tapar otra o escribir encima.";
         }
         catch (Exception exception)
         {
@@ -1390,6 +1432,7 @@ public sealed class ViewerPage : ContentPage
         _modoEdicion = "redactar";
         _pendiente = null;
         _esquinaRecorte = null;
+        ActualizarIndicador();
         _estado.Text = "Toca una esquina de lo que quieres eliminar; después, la esquina opuesta.";
     }
 
@@ -1424,7 +1467,6 @@ public sealed class ViewerPage : ContentPage
         }
 
         _esquinaRecorte = null;
-        _modoEdicion = null;
 
         var seguir = await DisplayAlertAsync(
             "Redactar la zona",
@@ -2003,10 +2045,19 @@ public sealed class ViewerPage : ContentPage
             }
 
             _contenido = actualizado;
-            _pendiente = null;
 
+            // La nota es de un solo uso; el resto de anotaciones siguen activas
+            // para poder marcar varias seguidas sin volver a elegirlas.
+            if (tipo.Value == AnnotationKind.Note)
+            {
+                _pendiente = null;
+            }
+
+            ActualizarIndicador();
             await RenderAsync();
-            _estado.Text = $"Anotación añadida en la página {pageIndex + 1}. Usa «Más → Compartir el PDF» para guardarla.";
+            _estado.Text = tipo.Value == AnnotationKind.Note
+                ? $"Nota añadida en la página {pageIndex + 1}."
+                : $"Anotación añadida en la página {pageIndex + 1}. Puedes seguir marcando.";
         }
         catch (Exception exception)
         {
@@ -2211,7 +2262,8 @@ public sealed class ViewerPage : ContentPage
 
         _estado.Text = _pendiente is null
             ? _estado.Text
-            : $"Toca la página para poner «{opcion}».";
+            : $"Toca la página para poner «{opcion}». Sigue activa hasta que elijas otra.";
+        ActualizarIndicador();
     }
 
     /// <summary>Comparte la página actual como imagen PNG a 150 ppp.</summary>
