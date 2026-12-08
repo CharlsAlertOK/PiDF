@@ -57,10 +57,22 @@ public sealed class ViewerPage : ContentPage
     /// <summary>Icono y nombre de la herramienta activa, a la izquierda de la barra de abajo.</summary>
     private readonly Label _indicadorIcono = new()
     {
-        Text = "☝",
         FontSize = 17,
         TextColor = Color.FromArgb("#6C7784"),
         VerticalTextAlignment = TextAlignment.Center,
+        IsVisible = false,
+    };
+
+    /// <summary>Puntero normal: lo que hace el dedo cuando no hay herramienta.</summary>
+    private readonly Microsoft.Maui.Controls.Shapes.Path _indicadorPuntero = new()
+    {
+        Data = (Microsoft.Maui.Controls.Shapes.Geometry)new Microsoft.Maui.Controls.Shapes.PathGeometryConverter()
+            .ConvertFromInvariantString("M4 2v16l4-4 3 6 3-1.5-3-6h5z"),
+        Fill = Colors.White,
+        Aspect = Stretch.Uniform,
+        WidthRequest = 18,
+        HeightRequest = 18,
+        VerticalOptions = LayoutOptions.Center,
     };
 
     private readonly Label _indicadorNombre = new()
@@ -221,7 +233,7 @@ public sealed class ViewerPage : ContentPage
         {
             Spacing = 6,
             VerticalOptions = LayoutOptions.Center,
-            Children = { _indicadorIcono, _indicadorNombre },
+            Children = { _indicadorPuntero, _indicadorIcono, _indicadorNombre },
         }, 0, 0);
         barra.Add(ActionButton("✎", "Anotar", async (_, _) => await ChooseAnnotationAsync()), 1, 0);
         barra.Add(ActionButton("T", "Texto", async (_, _) => await PrepareTextAsync()), 2, 0);
@@ -250,15 +262,18 @@ public sealed class ViewerPage : ContentPage
                 AnnotationKind.Arrow => ("→", "Flecha"),
                 AnnotationKind.Ink => ("✎", "Lápiz"),
                 AnnotationKind.Note => ("📝", "Nota"),
-                _ => ("☝", "Sin herramienta"),
+                _ => (string.Empty, "Sin herramienta"),
             },
         };
 
+        var activa = _modoEdicion is not null || _pendiente is not null;
+
         _indicadorIcono.Text = icono;
+        _indicadorIcono.IsVisible = activa;
+        _indicadorPuntero.IsVisible = !activa;
         _indicadorNombre.Text = nombre;
 
-        var activa = _modoEdicion is not null || _pendiente is not null;
-        var color = activa ? Color.FromArgb("#4CD137") : Color.FromArgb("#6C7784");
+        var color = activa ? Color.FromArgb("#4CD137") : Color.FromArgb("#A7B0BC");
         _indicadorIcono.TextColor = color;
         _indicadorNombre.TextColor = color;
     }
