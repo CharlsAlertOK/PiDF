@@ -38,7 +38,18 @@ public sealed class ViewerPage : ContentPage
     private readonly Label _estado = new() { TextColor = Color.FromArgb("#A7B0BC") };
     private readonly Label _posicion = new() { TextColor = Colors.White, VerticalTextAlignment = TextAlignment.Center, FontSize = 13 };
     private readonly Grid _barraSuperior;
+    private readonly Grid _barraInferior;
+    private readonly Label _iconoMenu = new()
+    {
+        Text = "⋮",
+        FontSize = 20,
+        TextColor = Colors.White,
+        HorizontalTextAlignment = TextAlignment.Center,
+        VerticalTextAlignment = TextAlignment.Center,
+    };
+
     private bool _barraVisible;
+    private bool _modoEditor;
 
     public ViewerPage(string nombre, byte[] contenido)
     {
@@ -65,19 +76,24 @@ public sealed class ViewerPage : ContentPage
         _barraSuperior = BuildTopBar();
         _barraSuperior.IsVisible = false;
 
+        _barraInferior = BuildEditBar();
+        _barraInferior.IsVisible = false;
+
         var raiz = new Grid
         {
-            // La barra ocupa su propia fila: al ocultarse no deja hueco y al
-            // mostrarse empuja el documento en vez de taparlo.
+            // Cada barra ocupa su propia fila: al ocultarse no dejan hueco y al
+            // mostrarse empujan el documento en vez de taparlo.
             RowDefinitions =
             {
                 new RowDefinition(GridLength.Auto),
                 new RowDefinition(GridLength.Star),
+                new RowDefinition(GridLength.Auto),
             },
         };
 
         raiz.Add(_barraSuperior, 0, 0);
         raiz.Add(_lienzo, 0, 1);
+        raiz.Add(_barraInferior, 0, 2);
 
         Content = raiz;
     }
@@ -106,7 +122,7 @@ public sealed class ViewerPage : ContentPage
             },
         };
 
-        barra.Add(TopButton("←", () => Navigation.PopAsync()), 0, 0);
+        barra.Add(TopButton(NuevoIcono("←"), () => Navigation.PopAsync()), 0, 0);
         barra.Add(
             new Label
             {
@@ -119,7 +135,7 @@ public sealed class ViewerPage : ContentPage
             },
             1,
             0);
-        barra.Add(TopButton("⋮", AbrirMenuAsync), 2, 0);
+        barra.Add(TopButton(_iconoMenu, AlPulsarMenuAsync), 2, 0);
 
         var paginador = BuildPager();
         paginador.HorizontalOptions = LayoutOptions.Center;
@@ -135,21 +151,23 @@ public sealed class ViewerPage : ContentPage
         return barra;
     }
 
-    private static Border TopButton(string icono, Func<Task> accion)
+    private static Label NuevoIcono(string icono) => new()
+    {
+        Text = icono,
+        FontSize = 20,
+        TextColor = Colors.White,
+        HorizontalTextAlignment = TextAlignment.Center,
+        VerticalTextAlignment = TextAlignment.Center,
+    };
+
+    private static Border TopButton(Label contenido, Func<Task> accion)
     {
         var boton = new Border
         {
             BackgroundColor = Colors.Transparent,
             StrokeThickness = 0,
             Padding = new Thickness(12, 8),
-            Content = new Label
-            {
-                Text = icono,
-                FontSize = 20,
-                TextColor = Colors.White,
-                HorizontalTextAlignment = TextAlignment.Center,
-                VerticalTextAlignment = TextAlignment.Center,
-            },
+            Content = contenido,
         };
 
         var toque = new TapGestureRecognizer();
@@ -159,11 +177,124 @@ public sealed class ViewerPage : ContentPage
         return boton;
     }
 
+    /// <summary>Barra de abajo del modo edición: accesos rápidos y todas las herramientas.</summary>
+    private Grid BuildEditBar()
+    {
+        var barra = new Grid
+        {
+            Padding = new Thickness(4, 6),
+            ColumnSpacing = 2,
+            BackgroundColor = Color.FromArgb("#161B22"),
+            ColumnDefinitions =
+            {
+                new ColumnDefinition(GridLength.Star),
+                new ColumnDefinition(GridLength.Star),
+                new ColumnDefinition(GridLength.Star),
+                new ColumnDefinition(GridLength.Star),
+                new ColumnDefinition(GridLength.Star),
+            },
+        };
+
+        barra.Add(ActionButton("✎", "Anotar", async (_, _) => await ChooseAnnotationAsync()), 0, 0);
+        barra.Add(ActionButton("T", "Texto", async (_, _) => await PrepareTextAsync()), 1, 0);
+        barra.Add(ActionButton("▮", "Tapar", (_, _) => PrepareCover()), 2, 0);
+        barra.Add(ActionButton("✍", "Firmar", async (_, _) => await StampSignatureAsync()), 3, 0);
+        barra.Add(ActionButton("⊞", "Herramientas", async (_, _) => await AbrirEdicionAsync()), 4, 0);
+
+        return barra;
+    }
+
+    private static VerticalStackLayout ActionButton(string icono, string texto, EventHandler clicked)
+    {
+        var contenido = new VerticalStackLayout
+        {
+            Spacing = 0,
+            Padding = new Thickness(0, 6),
+            HorizontalOptions = LayoutOptions.Center,
+            Children =
+            {
+                new Label
+                {
+                    Text = icono,
+                    FontSize = 20,
+                    TextColor = Colors.White,
+                    HorizontalTextAlignment = TextAlignment.Center,
+                },
+                new Label
+                {
+                    Text = texto,
+                    FontSize = 10,
+                    TextColor = Color.FromArgb("#A7B0BC"),
+                    HorizontalTextAlignment = TextAlignment.Center,
+                },
+            },
+        };
+
+        var toque = new TapGestureRecognizer();
+        toque.Tapped += (sender, args) => clicked(sender, EventArgs.Empty);
+        contenido.GestureRecognizers.Add(toque);
+
+        return contenido;
+    }
+
+    /// <summary>El botón de arriba a la derecha: abre el menú o cierra el modo edición.</summary>
+    private async Task AlPulsarMenuAsync()
+    {
+        if (_modoEditor)
+        {
+            SalirDeEdicion();
+            return;
+        }
+
+        await AbrirMenuAsync();
+    }
+
+    /// <summary>Modo edición: sale la barra de abajo con las herramientas.</summary>
+    private void ActivarEdicion()
+    {
+        _modoEditor = true;
+        _barraVisible = true;
+        _barraSuperior.IsVisible = true;
+        _barraInferior.IsVisible = true;
+        _iconoMenu.Text = "Listo";
+        _iconoMenu.FontSize = 13;
+        _iconoMenu.FontAttributes = FontAttributes.Bold;
+        _estado.Text = "Modo edición: elige una herramienta abajo.";
+    }
+
+    private void SalirDeEdicion()
+    {
+        _modoEditor = false;
+        _barraInferior.IsVisible = false;
+        _modoEdicion = null;
+        _pendiente = null;
+        _iconoMenu.Text = "⋮";
+        _iconoMenu.FontSize = 20;
+        _iconoMenu.FontAttributes = FontAttributes.None;
+        _estado.Text = string.Empty;
+    }
+
+    /// <summary>Panel con todas las herramientas de edición.</summary>
+    private async Task AbrirEdicionAsync()
+    {
+        var opcion = await PanelHerramientas.MostrarAsync(this, "Editar", Menus.Edicion);
+
+        if (opcion is not null)
+        {
+            await EjecutarAccionAsync(opcion);
+        }
+    }
+
     /// <summary>Muestra u oculta la barra: el visor se ve limpio y el toque la saca.</summary>
     private void AlternarBarra()
     {
         _barraVisible = !_barraVisible;
         _barraSuperior.IsVisible = _barraVisible;
+
+        if (_modoEditor)
+        {
+            _barraInferior.IsVisible = _barraVisible;
+        }
     }
 
     protected override void OnDisappearing()
@@ -207,7 +338,8 @@ public sealed class ViewerPage : ContentPage
 
         if (opcion == "Editar el documento")
         {
-            opcion = await PanelHerramientas.MostrarAsync(this, "Editar", Menus.Edicion);
+            ActivarEdicion();
+            return;
         }
 
         if (opcion is not null)
