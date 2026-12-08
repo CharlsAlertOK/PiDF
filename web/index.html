@@ -231,8 +231,18 @@
         0% { stroke-dashoffset: 220; }
         60%, 100% { stroke-dashoffset: 0; }
       }
+      .anim .invitado { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); width: 40px; height: 62px; border: 2px solid #2F3B49; border-radius: 8px; }
+      .anim .anfitrion { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); width: 54px; height: 44px; border: 2px solid #2F3B49; border-radius: 6px; }
+      .anim .impresora-izq { position: absolute; left: 8px; bottom: 6px; width: 34px; height: 16px; border: 2px solid #2F3B49; border-radius: 3px; }
+      .anim .punto-inv { position: absolute; top: 50%; right: 58px; width: 9px; height: 9px; margin-top: -4px; border-radius: 50%; background: #4CD137; box-shadow: 0 0 12px #4CD137; animation: viajaInv 2.8s ease-in-out infinite; }
+      @keyframes viajaInv {
+        0% { right: 58px; opacity: 0; }
+        15% { opacity: 1; }
+        75% { right: calc(100% - 96px); opacity: 1; }
+        100% { right: calc(100% - 96px); opacity: 0; }
+      }
       @media (prefers-reduced-motion: reduce) {
-        .anim .punto, .anim .recorte, .anim .firma path { animation: none; }
+        .anim .punto, .anim .punto-inv, .anim .recorte, .anim .firma path { animation: none; }
         .anim .firma path { stroke-dashoffset: 0; }
       }
     </style>
@@ -265,6 +275,16 @@
           <svg class="firma" viewBox="0 0 150 60" aria-hidden="true">
             <path d="M6 44c14 0 12-28 24-28s10 28 22 28 10-30 22-30 10 26 22 26 12-14 24-14" />
           </svg>
+        </div>
+      </article>
+      <article>
+        <h3>Tu impresora, para otra cuenta</h3>
+        <p>Invitas a alguien y esa persona imprime en tu impresora sin tenerla instalada.</p>
+        <div class="lienzo">
+          <div class="invitado"></div>
+          <div class="punto-inv"></div>
+          <div class="anfitrion"></div>
+          <div class="impresora-izq"></div>
         </div>
       </article>
     </div>
