@@ -65,9 +65,19 @@ public sealed class ViewerPage : ContentPage
         _barraSuperior = BuildTopBar();
         _barraSuperior.IsVisible = false;
 
-        var raiz = new Grid();
-        raiz.Add(_lienzo);
-        raiz.Add(_barraSuperior);
+        var raiz = new Grid
+        {
+            // La barra ocupa su propia fila: al ocultarse no deja hueco y al
+            // mostrarse empuja el documento en vez de taparlo.
+            RowDefinitions =
+            {
+                new RowDefinition(GridLength.Auto),
+                new RowDefinition(GridLength.Star),
+            },
+        };
+
+        raiz.Add(_barraSuperior, 0, 0);
+        raiz.Add(_lienzo, 0, 1);
 
         Content = raiz;
     }
@@ -516,7 +526,7 @@ public sealed class ViewerPage : ContentPage
         return fila;
     }
 
-    /// <summary>Elige la página sobre la que actúan las herramientas.</summary>
+    /// <summary>Salta a una página: actualiza el número y desplaza el documento.</summary>
     private void GoTo(int index)
     {
         if (_totalPaginas == 0)
@@ -526,6 +536,11 @@ public sealed class ViewerPage : ContentPage
 
         _paginaActual = Math.Clamp(index, 0, _totalPaginas - 1);
         UpdatePosition();
+
+        if (_lienzo is not null && _paginaActual < _imagenes.Count)
+        {
+            _ = _lienzo.ScrollToAsync(_imagenes[_paginaActual], ScrollToPosition.Start, true);
+        }
     }
 
     private void UpdatePosition()
