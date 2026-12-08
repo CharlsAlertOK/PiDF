@@ -35,42 +35,32 @@ public sealed class StartPage : ContentPage
         cuenta.Clicked += async (_, _) => await Navigation.PushAsync(new AccountPage());
         ToolbarItems.Add(cuenta);
 
-        var abrir = new Button
-        {
-            Text = "Abrir un PDF",
-            HeightRequest = 58,
-            FontSize = 17,
-            FontAttributes = FontAttributes.Bold,
-            CornerRadius = 18,
-            BackgroundColor = Acento,
-            TextColor = Colors.Black,
-        };
+        var abrir = Controles.Boton(
+            "M5 3h9l5 5v13H5zM14 3v5h5",
+            "Abrir un PDF",
+            Acento,
+            Colors.Black,
+            AbrirAsync,
+            alto: 58,
+            tamano: 17);
 
-        abrir.Clicked += async (_, _) => await AbrirAsync();
+        var crear = Controles.Boton(
+            "M3 5h18v14H3zM3 15l5-5 4 4 3-3 6 6M15.5 9.5a1 1 0 1 1-2 0 1 1 0 0 1 2 0",
+            "Crear un PDF con fotos",
+            Tarjeta,
+            Colors.White,
+            CrearDesdeFotosAsync,
+            alto: 50,
+            tamano: 14);
 
-        var crear = new Button
-        {
-            Text = "Crear un PDF con fotos",
-            HeightRequest = 50,
-            FontSize = 14,
-            CornerRadius = 14,
-            BackgroundColor = Tarjeta,
-            TextColor = Colors.White,
-        };
-
-        crear.Clicked += async (_, _) => await CrearDesdeFotosAsync();
-
-        var enBlanco = new Button
-        {
-            Text = "Crear una hoja en blanco",
-            HeightRequest = 50,
-            FontSize = 14,
-            CornerRadius = 14,
-            BackgroundColor = Tarjeta,
-            TextColor = Colors.White,
-        };
-
-        enBlanco.Clicked += async (_, _) => await CrearEnBlancoAsync();
+        var enBlanco = Controles.Boton(
+            "M7 3h7l4 4v14H7zM14 3v4h4M12 11v6M9 14h6",
+            "Crear una hoja en blanco",
+            Tarjeta,
+            Colors.White,
+            CrearEnBlancoAsync,
+            alto: 50,
+            tamano: 14);
 
         var cabecera = new Grid
         {
