@@ -36,7 +36,9 @@ public sealed class ViewerPage : ContentPage
     private int _paginaRecorte;
     private readonly List<Pintada> _pintadas = [];
     private readonly Label _estado = new() { TextColor = Color.FromArgb("#A7B0BC") };
-    private readonly Label _posicion = new() { TextColor = Colors.White, VerticalTextAlignment = TextAlignment.Center };
+    private readonly Label _posicion = new() { TextColor = Colors.White, VerticalTextAlignment = TextAlignment.Center, FontSize = 13 };
+    private readonly Grid _barraSuperior;
+    private bool _barraVisible;
 
     public ViewerPage(string nombre, byte[] contenido)
     {
@@ -46,96 +48,167 @@ public sealed class ViewerPage : ContentPage
         Title = nombre;
         BackgroundColor = Color.FromArgb("#0D1117");
 
+        // El visor va a pantalla completa: la barra de MAUI estorba y la propia
+        // barra se oculta hasta que se toca la página.
+        NavigationPage.SetHasNavigationBar(this, false);
+
         _lienzo = new ScrollView
         {
             Content = new VerticalStackLayout
             {
                 Padding = 12,
                 Spacing = 12,
-                Children = { BuildPager(), _estado, _paginas },
+                Children = { _paginas },
             },
         };
 
-        var raiz = new Grid
-        {
-            RowDefinitions =
-            {
-                new RowDefinition(GridLength.Star),
-                new RowDefinition(GridLength.Auto),
-            },
-        };
+        _barraSuperior = BuildTopBar();
+        _barraSuperior.IsVisible = false;
 
-        raiz.Add(_lienzo, 0, 0);
-        raiz.Add(BuildBottomBar(), 0, 1);
+        var raiz = new Grid();
+        raiz.Add(_lienzo);
+        raiz.Add(_barraSuperior);
 
         Content = raiz;
     }
 
-    /// <summary>Barra inferior con las acciones de cada día y un menú para el resto.</summary>
-    private Grid BuildBottomBar()
+    /// <summary>Barra de arriba: atrás, nombre del documento y el menú de los tres puntos.</summary>
+    private Grid BuildTopBar()
     {
         var barra = new Grid
         {
-            Padding = new Thickness(4, 6),
+            Padding = new Thickness(4, 6, 4, 8),
             ColumnSpacing = 2,
-            BackgroundColor = Color.FromArgb("#161B22"),
+            RowSpacing = 4,
+            BackgroundColor = Color.FromArgb("#F2161B22"),
+            VerticalOptions = LayoutOptions.Start,
+            RowDefinitions =
+            {
+                new RowDefinition(GridLength.Auto),
+                new RowDefinition(GridLength.Auto),
+                new RowDefinition(GridLength.Auto),
+            },
             ColumnDefinitions =
             {
+                new ColumnDefinition(GridLength.Auto),
                 new ColumnDefinition(GridLength.Star),
-                new ColumnDefinition(GridLength.Star),
-                new ColumnDefinition(GridLength.Star),
-                new ColumnDefinition(GridLength.Star),
-                new ColumnDefinition(GridLength.Star),
+                new ColumnDefinition(GridLength.Auto),
             },
         };
 
-        barra.Add(ActionButton("⟳", "Girar", (_, _) => Apply("Girando…", () => PdfPageOperations.Rotate(_contenido, _paginaActual, 1))), 0, 0);
-        barra.Add(ActionButton("⧉", "Extraer", async (_, _) => await ExtractAsync()), 1, 0);
-        barra.Add(ActionButton("🔍", "Buscar", async (_, _) => await SearchAsync()), 2, 0);
-        barra.Add(ActionButton("↗", "Enviar", async (_, _) => await ShareAsync(_contenido, _nombre)), 3, 0);
-        barra.Add(ActionButton("⋯", "Más", async (_, _) => await ShowMoreAsync()), 4, 0);
+        barra.Add(TopButton("←", () => Navigation.PopAsync()), 0, 0);
+        barra.Add(
+            new Label
+            {
+                Text = _nombre,
+                TextColor = Colors.White,
+                FontSize = 14,
+                LineBreakMode = LineBreakMode.TailTruncation,
+                VerticalTextAlignment = TextAlignment.Center,
+                Margin = new Thickness(8, 0),
+            },
+            1,
+            0);
+        barra.Add(TopButton("⋮", AbrirMenuAsync), 2, 0);
+
+        var paginador = BuildPager();
+        paginador.HorizontalOptions = LayoutOptions.Center;
+        barra.Add(paginador, 0, 1);
+        Grid.SetColumnSpan(paginador, 3);
+
+        _estado.FontSize = 11;
+        _estado.HorizontalTextAlignment = TextAlignment.Center;
+        _estado.Margin = new Thickness(8, 2, 8, 0);
+        barra.Add(_estado, 0, 2);
+        Grid.SetColumnSpan(_estado, 3);
 
         return barra;
     }
 
-    private static VerticalStackLayout ActionButton(string icono, string texto, EventHandler clicked)
+    private static Border TopButton(string icono, Func<Task> accion)
     {
-        var contenido = new VerticalStackLayout
+        var boton = new Border
         {
-            Spacing = 0,
-            Padding = new Thickness(0, 6),
-            HorizontalOptions = LayoutOptions.Center,
-            Children =
+            BackgroundColor = Colors.Transparent,
+            StrokeThickness = 0,
+            Padding = new Thickness(12, 8),
+            Content = new Label
             {
-                new Label
-                {
-                    Text = icono,
-                    FontSize = 20,
-                    TextColor = Colors.White,
-                    HorizontalTextAlignment = TextAlignment.Center,
-                },
-                new Label
-                {
-                    Text = texto,
-                    FontSize = 10,
-                    TextColor = Color.FromArgb("#A7B0BC"),
-                    HorizontalTextAlignment = TextAlignment.Center,
-                },
+                Text = icono,
+                FontSize = 20,
+                TextColor = Colors.White,
+                HorizontalTextAlignment = TextAlignment.Center,
+                VerticalTextAlignment = TextAlignment.Center,
             },
         };
 
         var toque = new TapGestureRecognizer();
-        toque.Tapped += (sender, args) => clicked(sender, EventArgs.Empty);
-        contenido.GestureRecognizers.Add(toque);
+        toque.Tapped += async (_, _) => await accion();
+        boton.GestureRecognizers.Add(toque);
 
-        return contenido;
+        return boton;
     }
 
-    /// <summary>Panel con las acciones que no caben en la barra.</summary>
-    private async Task ShowMoreAsync()
+    /// <summary>Muestra u oculta la barra: el visor se ve limpio y el toque la saca.</summary>
+    private void AlternarBarra()
     {
-        var opcion = await HerramientasSheet.MostrarAsync(this);
+        _barraVisible = !_barraVisible;
+        _barraSuperior.IsVisible = _barraVisible;
+    }
 
+    protected override void OnDisappearing()
+    {
+        base.OnDisappearing();
+        PantallaCompleta(false);
+    }
+
+    /// <summary>Esconde las barras del sistema para leer el PDF a pantalla completa.</summary>
+    private static void PantallaCompleta(bool activa)
+    {
+#if ANDROID
+        var ventana = Microsoft.Maui.ApplicationModel.Platform.CurrentActivity?.Window;
+        if (ventana is null)
+        {
+            return;
+        }
+
+        var control = AndroidX.Core.View.WindowCompat.GetInsetsController(ventana, ventana.DecorView);
+        if (control is null)
+        {
+            return;
+        }
+
+        if (activa)
+        {
+            control.Hide(AndroidX.Core.View.WindowInsetsCompat.Type.SystemBars());
+            control.SystemBarsBehavior = AndroidX.Core.View.WindowInsetsControllerCompat.BehaviorShowTransientBarsBySwipe;
+        }
+        else
+        {
+            control.Show(AndroidX.Core.View.WindowInsetsCompat.Type.SystemBars());
+        }
+#endif
+    }
+
+    /// <summary>Menú de los tres puntos: lo básico del visor y la puerta a la edición.</summary>
+    private async Task AbrirMenuAsync()
+    {
+        var opcion = await PanelHerramientas.MostrarAsync(this, "Documento", Menus.Visor);
+
+        if (opcion == "Editar el documento")
+        {
+            opcion = await PanelHerramientas.MostrarAsync(this, "Editar", Menus.Edicion);
+        }
+
+        if (opcion is not null)
+        {
+            await EjecutarAccionAsync(opcion);
+        }
+    }
+
+    /// <summary>Ejecuta la herramienta elegida en el panel.</summary>
+    private async Task EjecutarAccionAsync(string opcion)
+    {
         switch (opcion)
         {
             case "Imprimir en el PC":
@@ -429,8 +502,8 @@ public sealed class ViewerPage : ContentPage
 
     private HorizontalStackLayout BuildPager()
     {
-        var anterior = new Button { Text = "‹", WidthRequest = 44, BackgroundColor = Color.FromArgb("#1B2128"), TextColor = Colors.White };
-        var siguiente = new Button { Text = "›", WidthRequest = 44, BackgroundColor = Color.FromArgb("#1B2128"), TextColor = Colors.White };
+        var anterior = new Button { Text = "‹", WidthRequest = 40, HeightRequest = 32, FontSize = 16, Padding = 0, BackgroundColor = Color.FromArgb("#1B2128"), TextColor = Colors.White };
+        var siguiente = new Button { Text = "›", WidthRequest = 40, HeightRequest = 32, FontSize = 16, Padding = 0, BackgroundColor = Color.FromArgb("#1B2128"), TextColor = Colors.White };
 
         anterior.Clicked += (_, _) => GoTo(_paginaActual - 1);
         siguiente.Clicked += (_, _) => GoTo(_paginaActual + 1);
@@ -911,6 +984,14 @@ public sealed class ViewerPage : ContentPage
     private async Task OnPageTappedAsync(int pageIndex, TappedEventArgs args, Image imagen, int anchoPintado, int altoPintado)
     {
         var posicion = args.GetPosition(imagen);
+
+        // Sin herramienta elegida el documento está en modo lectura: el toque
+        // solo muestra u oculta la barra.
+        if (_modoEdicion is null && _pendiente is null)
+        {
+            AlternarBarra();
+            return;
+        }
 
         switch (_modoEdicion)
         {
@@ -2079,6 +2160,7 @@ public sealed class ViewerPage : ContentPage
     protected override async void OnAppearing()
     {
         base.OnAppearing();
+        PantallaCompleta(true);
 
         try
         {
@@ -2175,7 +2257,7 @@ public sealed class ViewerPage : ContentPage
         }
 
         _estado.Text = _totalPaginas > MaximoPaginas
-            ? string.Create(CultureInfo.CurrentCulture, $"{_nombre} · {_totalPaginas} páginas (se muestran las {MaximoPaginas} primeras)")
-            : string.Create(CultureInfo.CurrentCulture, $"{_nombre} · {_totalPaginas} página(s)");
+            ? string.Create(CultureInfo.CurrentCulture, $"{_totalPaginas} páginas en el documento (se muestran las {MaximoPaginas} primeras)")
+            : string.Empty;
     }
 }
