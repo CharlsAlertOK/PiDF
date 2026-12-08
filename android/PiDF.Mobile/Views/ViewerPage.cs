@@ -2432,19 +2432,21 @@ public sealed class ViewerPage : ContentPage
     private async Task FirmarAsync()
     {
         var firmas = LeerFirmas();
-        const string nueva = "Dibujar una nueva…";
+        var opciones = firmas
+            .Select(firma => (firma.Nombre, Trazos: (IReadOnlyList<IReadOnlyList<PointF>>)DeserializarFirma(firma.Trazos)))
+            .Where(opcion => opcion.Trazos.Count > 0)
+            .ToList();
 
-        var opciones = firmas.Select(firma => firma.Nombre).Append(nueva).ToArray();
-        var elegida = await DisplayActionSheetAsync("Firmar el documento", "Cancelar", null, opciones);
+        var elegida = await FirmasSheet.MostrarAsync(this, opciones);
 
-        if (string.IsNullOrWhiteSpace(elegida) || elegida == "Cancelar")
+        if (elegida is not { } indice)
         {
             return;
         }
 
         IReadOnlyList<IReadOnlyList<PointF>> trazos;
 
-        if (elegida == nueva)
+        if (indice < 0)
         {
             var pad = new SignaturePadPage();
             await Navigation.PushModalAsync(pad, false);
@@ -2476,14 +2478,7 @@ public sealed class ViewerPage : ContentPage
         }
         else
         {
-            var firma = firmas.FirstOrDefault(candidata => candidata.Nombre == elegida);
-            trazos = firma is null ? [] : DeserializarFirma(firma.Trazos);
-
-            if (trazos.Count == 0)
-            {
-                _estado.Text = "Esa firma está vacía.";
-                return;
-            }
+            trazos = opciones[indice].Trazos;
         }
 
         _firmaPendiente = trazos;
@@ -2691,15 +2686,7 @@ public sealed class ViewerPage : ContentPage
     /// <summary>Pregunta qué anotación colocar y espera al siguiente toque.</summary>
     private async Task ChooseAnnotationAsync()
     {
-        var opcion = await DisplayActionSheetAsync(
-            "¿Qué quieres añadir? Después toca la página.",
-            "Cancelar",
-            null,
-            "Resaltar",
-            "Recuadro",
-            "Flecha",
-            "Lápiz",
-            "Nota");
+        var opcion = await PanelHerramientas.MostrarAsync(this, "Anotar", Menus.Anotar);
 
         _pendiente = opcion switch
         {

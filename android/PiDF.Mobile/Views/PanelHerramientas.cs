@@ -50,7 +50,12 @@ internal sealed class PanelHerramientas : ContentPage
             MaximumHeightRequest = 620,
             VerticalOptions = LayoutOptions.Center,
             HorizontalOptions = LayoutOptions.Fill,
-            Content = new ScrollView { Content = contenido },
+            Content = new ScrollView
+            {
+                Content = contenido,
+                VerticalOptions = LayoutOptions.Start,
+                MaximumHeightRequest = 560,
+            },
         };
 
         var fondo = new Grid
@@ -239,6 +244,17 @@ internal static class Menus
         new GrupoPanel("EDITAR",
             new AccionPanel("Editar el documento", "M4 20h4L20 8l-4-4L4 16zM15 5l4 4")),
     };
+
+    /// <summary>Tipos de anotación, con su icono.</summary>
+    public static readonly GrupoPanel[] Anotar =
+    [
+        new GrupoPanel("ANOTAR",
+            new AccionPanel("Resaltar", "M4 20h4L20 8l-4-4L4 16zM15 5l4 4"),
+            new AccionPanel("Recuadro", "M4 5h16v14H4z"),
+            new AccionPanel("Flecha", "M4 12h16M14 6l6 6-6 6"),
+            new AccionPanel("Lápiz", "M4 20l1-5 11-11 4 4-11 11z"),
+            new AccionPanel("Nota", "M5 3h9l5 5v13H5zM14 3v5h5M8 12h8M8 16h5")),
+    ];
 
     /// <summary>Herramientas que cambian el documento, tras pulsar «Editar».</summary>
     public static readonly GrupoPanel[] Edicion = new[]
