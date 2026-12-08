@@ -51,15 +51,24 @@ public sealed class ViewerPage : ContentPage
     private bool _barraVisible;
     private bool _modoEditor;
 
-    /// <summary>Qué herramienta está activa ahora mismo, a la izquierda de la barra de abajo.</summary>
-    private readonly Label _indicador = new()
+    /// <summary>Icono y nombre de la herramienta activa, a la izquierda de la barra de abajo.</summary>
+    private readonly Label _indicadorIcono = new()
+    {
+        Text = "☝",
+        FontSize = 17,
+        TextColor = Color.FromArgb("#6C7784"),
+        VerticalTextAlignment = TextAlignment.Center,
+    };
+
+    private readonly Label _indicadorNombre = new()
     {
         Text = "Sin herramienta",
         FontSize = 11,
         TextColor = Color.FromArgb("#6C7784"),
         VerticalTextAlignment = TextAlignment.Center,
-        LineBreakMode = LineBreakMode.TailTruncation,
     };
+
+    private readonly List<Point> _arrastrePuntos = [];
 
     public ViewerPage(string nombre, byte[] contenido)
     {
@@ -205,7 +214,12 @@ public sealed class ViewerPage : ContentPage
             },
         };
 
-        barra.Add(_indicador, 0, 0);
+        barra.Add(new HorizontalStackLayout
+        {
+            Spacing = 6,
+            VerticalOptions = LayoutOptions.Center,
+            Children = { _indicadorIcono, _indicadorNombre },
+        }, 0, 0);
         barra.Add(ActionButton("✎", "Anotar", async (_, _) => await ChooseAnnotationAsync()), 1, 0);
         barra.Add(ActionButton("T", "Texto", async (_, _) => await PrepareTextAsync()), 2, 0);
         barra.Add(ActionButton("✍", "Firmar", async (_, _) => await StampSignatureAsync()), 3, 0);
@@ -214,30 +228,35 @@ public sealed class ViewerPage : ContentPage
         return barra;
     }
 
-    /// <summary>Escribe en la barra de abajo qué herramienta está activa.</summary>
+    /// <summary>Escribe en la barra de abajo el icono y el nombre de la herramienta activa.</summary>
     private void ActualizarIndicador()
     {
-        var nombre = _modoEdicion switch
+        var (icono, nombre) = _modoEdicion switch
         {
-            "texto" => "Texto",
-            "tapar" => "Tapar",
-            "recortar" => "Recortar",
-            "redactar" => "Redactar",
+            "texto" => ("T", "Texto"),
+            "tapar" => ("▮", "Tapar"),
+            "recortar" => ("⌗", "Recortar"),
+            "redactar" => ("█", "Redactar"),
             _ => _pendiente switch
             {
-                AnnotationKind.Highlight => "Resaltar",
-                AnnotationKind.Underline => "Subrayar",
-                AnnotationKind.StrikeOut => "Tachar",
-                AnnotationKind.Square => "Recuadro",
-                AnnotationKind.Arrow => "Flecha",
-                AnnotationKind.Ink => "Lápiz",
-                AnnotationKind.Note => "Nota",
-                _ => null,
+                AnnotationKind.Highlight => ("🖍", "Resaltar"),
+                AnnotationKind.Underline => ("_", "Subrayar"),
+                AnnotationKind.StrikeOut => ("S", "Tachar"),
+                AnnotationKind.Square => ("▭", "Recuadro"),
+                AnnotationKind.Arrow => ("→", "Flecha"),
+                AnnotationKind.Ink => ("✎", "Lápiz"),
+                AnnotationKind.Note => ("📝", "Nota"),
+                _ => ("☝", "Sin herramienta"),
             },
         };
 
-        _indicador.Text = nombre ?? "Sin herramienta";
-        _indicador.TextColor = nombre is null ? Color.FromArgb("#6C7784") : Color.FromArgb("#4CD137");
+        _indicadorIcono.Text = icono;
+        _indicadorNombre.Text = nombre;
+
+        var activa = _modoEdicion is not null || _pendiente is not null;
+        var color = activa ? Color.FromArgb("#4CD137") : Color.FromArgb("#6C7784");
+        _indicadorIcono.TextColor = color;
+        _indicadorNombre.TextColor = color;
     }
 
     private static VerticalStackLayout ActionButton(string icono, string texto, EventHandler clicked)
@@ -1165,16 +1184,224 @@ public sealed class ViewerPage : ContentPage
         return (255, 212, 0);
     }
 
-    /// <summary>Coloca la anotación elegida donde se ha tocado la página.</summary>
-    private async Task OnPageTappedAsync(int pageIndex, TappedEventArgs args, Image imagen, int anchoPintado, int altoPintado)
-    {
-        var posicion = args.GetPosition(imagen);
+    private bool HayHerramientaActiva => _modoEdicion is not null || _pendiente is not null;
 
-        // Sin herramienta elegida el documento está en modo lectura: el toque
-        // solo muestra u oculta la barra.
+    /// <summary>
+    /// Toque y arrastre sobre la página. Se engancha al evento nativo porque MAUI no
+    /// da la posición del dedo al arrastrar. Con herramienta se queda el gesto, para
+    /// que la página no se mueva y se pueda marcar; sin herramienta se deja pasar,
+    /// así que el dedo desplaza el documento y un toque corto abre la barra o la nota.
+    /// </summary>
+    private void EngancharArrastre(Image imagen, int pageIndex, int anchoPintado, int altoPintado)
+    {
+#if ANDROID
+        Android.Views.View? vista = null;
+        var inicio = default(Point);
+
+        void AlTocar(object? sender, Android.Views.View.TouchEventArgs args)
+        {
+            var evento = args.Event;
+            if (evento is null)
+            {
+                return;
+            }
+
+            var x = evento.GetX();
+            var y = evento.GetY();
+
+            switch (evento.ActionMasked)
+            {
+                case Android.Views.MotionEventActions.Down:
+                    inicio = new Point(x, y);
+                    _arrastrePuntos.Clear();
+                    _arrastrePuntos.Add(inicio);
+
+                    if (HayHerramientaActiva)
+                    {
+                        // Con herramienta nadie intercepta: la página no se mueve.
+                        vista?.Parent?.RequestDisallowInterceptTouchEvent(true);
+                    }
+
+                    // Se consume siempre para recibir también el Up; si no hay
+                    // herramienta, el ScrollView intercepta en cuanto se desplaza.
+                    args.Handled = true;
+                    break;
+
+                case Android.Views.MotionEventActions.Move:
+                    if (HayHerramientaActiva)
+                    {
+                        _arrastrePuntos.Add(new Point(x, y));
+                    }
+
+                    args.Handled = true;
+                    break;
+
+                case Android.Views.MotionEventActions.Up:
+                    if (!HayHerramientaActiva)
+                    {
+                        args.Handled = true;
+
+                        // Un toque corto: barra o nota. Si ha habido desplazamiento,
+                        // el ScrollView se ha quedado el gesto y llega un Cancel.
+                        if (Math.Abs(x - inicio.X) < 18 && Math.Abs(y - inicio.Y) < 18)
+                        {
+                            var punto = new Point(x, y);
+                            MainThread.BeginInvokeOnMainThread(async () =>
+                                await OnToqueAsync(pageIndex, punto, anchoPintado, altoPintado));
+                        }
+
+                        break;
+                    }
+
+                    var fin = new Point(x, y);
+                    var puntos = _arrastrePuntos.ToList();
+                    _arrastrePuntos.Clear();
+                    args.Handled = true;
+
+                    MainThread.BeginInvokeOnMainThread(async () =>
+                        await OnArrastreAsync(pageIndex, inicio, fin, puntos, anchoPintado, altoPintado));
+                    break;
+
+                case Android.Views.MotionEventActions.Cancel:
+                    _arrastrePuntos.Clear();
+                    args.Handled = true;
+                    break;
+            }
+        }
+
+        imagen.HandlerChanged += (_, _) =>
+        {
+            if (vista is not null)
+            {
+                vista.Touch -= AlTocar;
+            }
+
+            vista = imagen.Handler?.PlatformView as Android.Views.View;
+            if (vista is not null)
+            {
+                vista.Touch += AlTocar;
+            }
+        };
+#endif
+    }
+
+    /// <summary>Zona arrastrada, en fracciones de la página (0 a 1, con el cero abajo).</summary>
+    private static (float Izquierda, float Abajo, float Derecha, float Arriba) ZonaArrastrada(
+        Point inicio,
+        Point fin,
+        int anchoPintado,
+        int altoPintado)
+    {
+        var x1 = (float)(inicio.X / anchoPintado);
+        var x2 = (float)(fin.X / anchoPintado);
+        var y1 = (float)(1 - (inicio.Y / altoPintado));
+        var y2 = (float)(1 - (fin.Y / altoPintado));
+
+        return (
+            Math.Clamp(Math.Min(x1, x2), 0f, 1f),
+            Math.Clamp(Math.Min(y1, y2), 0f, 1f),
+            Math.Clamp(Math.Max(x1, x2), 0f, 1f),
+            Math.Clamp(Math.Max(y1, y2), 0f, 1f));
+    }
+
+    /// <summary>Aplica la herramienta activa a la zona que se acaba de arrastrar.</summary>
+    private async Task OnArrastreAsync(
+        int pageIndex,
+        Point inicio,
+        Point fin,
+        IReadOnlyList<Point> puntos,
+        int anchoPintado,
+        int altoPintado)
+    {
+        if (!HayHerramientaActiva || anchoPintado <= 0 || altoPintado <= 0)
+        {
+            return;
+        }
+
+        // Un roce sin recorrido se trata como un toque: se da un tamaño mínimo.
+        if (Math.Abs(fin.X - inicio.X) < 10 && Math.Abs(fin.Y - inicio.Y) < 10)
+        {
+            var ancho = Math.Max(60, anchoPintado * 0.35);
+            fin = new Point(inicio.X + ancho, inicio.Y + (ancho * 0.35));
+        }
+
+        var zona = ZonaArrastrada(inicio, fin, anchoPintado, altoPintado);
+
+        if (zona.Derecha - zona.Izquierda <= 0.005f || zona.Arriba - zona.Abajo <= 0.005f)
+        {
+            return;
+        }
+
+        switch (_modoEdicion)
+        {
+            case "tapar":
+                await PlaceCoverAsync(pageIndex, null, anchoPintado, altoPintado, zona);
+                return;
+            case "recortar":
+                await PlaceCropAsync(pageIndex, null, anchoPintado, altoPintado, zona);
+                return;
+            case "redactar":
+                await PlaceRedactionAsync(pageIndex, null, anchoPintado, altoPintado, zona);
+                return;
+            case "texto":
+                // El texto se coloca con un toque, no arrastrando.
+                return;
+        }
+
+        if (_pendiente is { } tipo && tipo != AnnotationKind.Note)
+        {
+            await PlaceAnnotationAsync(pageIndex, null, anchoPintado, altoPintado, zona);
+        }
+    }
+
+    /// <summary>Abre la nota que haya más cerca del punto tocado. Devuelve si encontró alguna.</summary>
+    private async Task<bool> MostrarNotaAsync(int pageIndex, Point posicion, int anchoPintado, int altoPintado)
+    {
+        if (anchoPintado <= 0 || altoPintado <= 0)
+        {
+            return false;
+        }
+
+        var x = (float)(posicion.X / anchoPintado);
+        var y = (float)(1 - (posicion.Y / altoPintado));
+
+        try
+        {
+            using var documento = PdfiumDocument.Load(_contenido, _clave);
+            var nota = AnnotationBridge
+                .Read(documento)
+                .Where(anotacion => anotacion.Page == pageIndex && anotacion.Kind == AnnotationKind.Note)
+                .Where(anotacion => Math.Abs(anotacion.Rect.Left - x) < 0.08f && Math.Abs(anotacion.Rect.Bottom - y) < 0.08f)
+                .FirstOrDefault();
+
+            if (nota is null)
+            {
+                return false;
+            }
+
+            await DisplayAlertAsync("Nota", string.IsNullOrWhiteSpace(nota.Contents) ? "(sin texto)" : nota.Contents, "Cerrar");
+            return true;
+        }
+        catch (Exception exception)
+        {
+            _estado.Text = $"No se pudo leer la nota: {exception.Message}";
+            return false;
+        }
+    }
+
+    /// <summary>Coloca la anotación elegida donde se ha tocado la página.</summary>
+    /// <summary>Un toque sobre la página: abre su nota, alterna la barra o coloca la herramienta.</summary>
+    private async Task OnToqueAsync(int pageIndex, Point posicion, int anchoPintado, int altoPintado)
+    {
+        // Sin herramienta el documento está en modo lectura: el toque abre la nota
+        // que haya debajo y, si no hay ninguna, muestra u oculta la barra.
         if (_modoEdicion is null && _pendiente is null)
         {
-            AlternarBarra();
+            if (!await MostrarNotaAsync(pageIndex, posicion, anchoPintado, altoPintado))
+            {
+                AlternarBarra();
+            }
+
             return;
         }
 
@@ -1251,33 +1478,55 @@ public sealed class ViewerPage : ContentPage
         _estado.Text = "Toca una esquina de la zona que quieres conservar; después, la esquina opuesta.";
     }
 
-    private async Task PlaceCropAsync(int pageIndex, Point? posicion, int anchoPintado, int altoPintado)
+    private async Task PlaceCropAsync(
+        int pageIndex,
+        Point? posicion,
+        int anchoPintado,
+        int altoPintado,
+        (float Izquierda, float Abajo, float Derecha, float Arriba)? zonaArrastrada = null)
     {
-        if (posicion is null || anchoPintado <= 0 || altoPintado <= 0)
+        if (posicion is null && zonaArrastrada is null)
         {
             return;
         }
 
-        var x = posicion.Value.X / anchoPintado * 100;
-        var y = posicion.Value.Y / altoPintado * 100;
-
-        if (_esquinaRecorte is null || _paginaRecorte != pageIndex)
+        if (zonaArrastrada is null && (anchoPintado <= 0 || altoPintado <= 0))
         {
-            _paginaRecorte = pageIndex;
-            _esquinaRecorte = new Point(x, y);
-            _estado.Text = "Primera esquina marcada. Toca la esquina opuesta para cerrar el recorte.";
             return;
         }
 
-        var primera = _esquinaRecorte.Value;
-        var izquierda = Math.Min(primera.X, x);
-        var derecha = Math.Max(primera.X, x);
-        var arriba = Math.Min(primera.Y, y);
-        var abajo = Math.Max(primera.Y, y);
+        double izquierda, derecha, arriba, abajo;
+
+        if (zonaArrastrada is { } z)
+        {
+            izquierda = z.Izquierda * 100;
+            derecha = z.Derecha * 100;
+            arriba = (1 - z.Arriba) * 100;
+            abajo = (1 - z.Abajo) * 100;
+        }
+        else
+        {
+            var x = posicion!.Value.X / anchoPintado * 100;
+            var y = posicion.Value.Y / altoPintado * 100;
+
+            if (_esquinaRecorte is null || _paginaRecorte != pageIndex)
+            {
+                _paginaRecorte = pageIndex;
+                _esquinaRecorte = new Point(x, y);
+                _estado.Text = "Primera esquina marcada. Toca la esquina opuesta para cerrar el recorte.";
+                return;
+            }
+
+            var primera = _esquinaRecorte.Value;
+            izquierda = Math.Min(primera.X, x);
+            derecha = Math.Max(primera.X, x);
+            arriba = Math.Min(primera.Y, y);
+            abajo = Math.Max(primera.Y, y);
+        }
 
         if (derecha - izquierda < 3 || abajo - arriba < 3)
         {
-            _estado.Text = "La zona es demasiado pequeña. Toca una esquina más alejada.";
+            _estado.Text = "La zona es demasiado pequeña. Marca una zona más amplia.";
             return;
         }
 
@@ -1386,9 +1635,19 @@ public sealed class ViewerPage : ContentPage
     }
 
     /// <summary>Tapa con blanco un recuadro alrededor del punto tocado.</summary>
-    private async Task PlaceCoverAsync(int pageIndex, Point? posicion, int anchoPintado, int altoPintado)
+    private async Task PlaceCoverAsync(
+        int pageIndex,
+        Point? posicion,
+        int anchoPintado,
+        int altoPintado,
+        (float Izquierda, float Abajo, float Derecha, float Arriba)? zona = null)
     {
-        if (posicion is null || anchoPintado <= 0 || altoPintado <= 0)
+        if (posicion is null && zona is null)
+        {
+            return;
+        }
+
+        if (zona is null && (anchoPintado <= 0 || altoPintado <= 0))
         {
             return;
         }
@@ -1401,16 +1660,30 @@ public sealed class ViewerPage : ContentPage
             using var documento = PdfiumDocument.Load(_contenido, _clave);
             using var pagina = documento.LoadPage(pageIndex);
 
-            var x = posicion.Value.X / anchoPintado * pagina.Width;
-            var y = posicion.Value.Y / altoPintado * pagina.Height;
+            double izquierda, arriba, derecha, abajo;
 
-            var ancho = Math.Min(pagina.Width * 0.5, 260);
-            var alto = Math.Max(14, ancho * 0.12);
+            if (zona is { } z)
+            {
+                izquierda = z.Izquierda * pagina.Width;
+                derecha = z.Derecha * pagina.Width;
+                abajo = z.Abajo * pagina.Height;
+                arriba = z.Arriba * pagina.Height;
+            }
+            else
+            {
+                var x = posicion!.Value.X / anchoPintado * pagina.Width;
+                var y = posicion.Value.Y / altoPintado * pagina.Height;
 
-            var izquierda = Math.Clamp(x - (ancho / 2), 0, Math.Max(0, pagina.Width - ancho));
-            var arriba = Math.Clamp(y - (alto / 2), 0, Math.Max(0, pagina.Height - alto));
+                var ancho = Math.Min(pagina.Width * 0.5, 260);
+                var alto = Math.Max(14, ancho * 0.12);
 
-            var area = new EditArea(pageIndex, izquierda, arriba, izquierda + ancho, arriba + alto);
+                izquierda = Math.Clamp(x - (ancho / 2), 0, Math.Max(0, pagina.Width - ancho));
+                arriba = Math.Clamp(y - (alto / 2), 0, Math.Max(0, pagina.Height - alto));
+                derecha = izquierda + ancho;
+                abajo = arriba + alto;
+            }
+
+            var area = new EditArea(pageIndex, izquierda, arriba, derecha, abajo);
 
             _contenido = PdfStamping.Cover(_contenido, area, password: _clave);
 
@@ -1436,37 +1709,59 @@ public sealed class ViewerPage : ContentPage
         _estado.Text = "Toca una esquina de lo que quieres eliminar; después, la esquina opuesta.";
     }
 
-    private async Task PlaceRedactionAsync(int pageIndex, Point? posicion, int anchoPintado, int altoPintado)
+    private async Task PlaceRedactionAsync(
+        int pageIndex,
+        Point? posicion,
+        int anchoPintado,
+        int altoPintado,
+        (float Izquierda, float Abajo, float Derecha, float Arriba)? zonaArrastrada = null)
     {
-        if (posicion is null || anchoPintado <= 0 || altoPintado <= 0)
+        if (posicion is null && zonaArrastrada is null)
         {
             return;
         }
 
-        var x = posicion.Value.X / anchoPintado * 100;
-        var y = posicion.Value.Y / altoPintado * 100;
-
-        if (_esquinaRecorte is null || _paginaRecorte != pageIndex)
+        if (zonaArrastrada is null && (anchoPintado <= 0 || altoPintado <= 0))
         {
-            _paginaRecorte = pageIndex;
-            _esquinaRecorte = new Point(x, y);
-            _estado.Text = "Primera esquina marcada. Toca la esquina opuesta para redactar.";
             return;
         }
 
-        var primera = _esquinaRecorte.Value;
-        var izquierda = Math.Min(primera.X, x);
-        var derecha = Math.Max(primera.X, x);
-        var arriba = Math.Min(primera.Y, y);
-        var abajo = Math.Max(primera.Y, y);
+        double izquierda, derecha, arriba, abajo;
+
+        if (zonaArrastrada is { } z)
+        {
+            izquierda = z.Izquierda * 100;
+            derecha = z.Derecha * 100;
+            arriba = (1 - z.Arriba) * 100;
+            abajo = (1 - z.Abajo) * 100;
+            _esquinaRecorte = null;
+        }
+        else
+        {
+            var x = posicion!.Value.X / anchoPintado * 100;
+            var y = posicion.Value.Y / altoPintado * 100;
+
+            if (_esquinaRecorte is null || _paginaRecorte != pageIndex)
+            {
+                _paginaRecorte = pageIndex;
+                _esquinaRecorte = new Point(x, y);
+                _estado.Text = "Primera esquina marcada. Toca la esquina opuesta para redactar.";
+                return;
+            }
+
+            var primera = _esquinaRecorte.Value;
+            izquierda = Math.Min(primera.X, x);
+            derecha = Math.Max(primera.X, x);
+            arriba = Math.Min(primera.Y, y);
+            abajo = Math.Max(primera.Y, y);
+            _esquinaRecorte = null;
+        }
 
         if (derecha - izquierda < 2 || abajo - arriba < 1)
         {
-            _estado.Text = "La zona es demasiado pequeña. Toca una esquina más alejada.";
+            _estado.Text = "La zona es demasiado pequeña. Marca una zona más amplia.";
             return;
         }
-
-        _esquinaRecorte = null;
 
         var seguir = await DisplayAlertAsync(
             "Redactar la zona",
@@ -1916,10 +2211,20 @@ public sealed class ViewerPage : ContentPage
     private string NombreConSufijo(string sufijo)
         => $"{Path.GetFileNameWithoutExtension(_nombre)}{sufijo}.pdf";
 
-    private async Task PlaceAnnotationAsync(int pageIndex, Point? posicion, int anchoPintado, int altoPintado)
+    private async Task PlaceAnnotationAsync(
+        int pageIndex,
+        Point? posicion,
+        int anchoPintado,
+        int altoPintado,
+        (float Izquierda, float Abajo, float Derecha, float Arriba)? zona = null)
     {
         var tipo = _pendiente;
-        if (tipo is null || posicion is null || anchoPintado <= 0 || altoPintado <= 0)
+        if (tipo is null || (posicion is null && zona is null))
+        {
+            return;
+        }
+
+        if (zona is null && (anchoPintado <= 0 || altoPintado <= 0))
         {
             return;
         }
@@ -1954,21 +2259,33 @@ public sealed class ViewerPage : ContentPage
             {
                 using var pagina = documento.LoadPage(pageIndex);
 
-                var x = posicion.Value.X / anchoPintado * pagina.Width;
-                var y = (1 - (posicion.Value.Y / altoPintado)) * pagina.Height;
+                double izquierda, abajo, derecha, arriba;
 
-                var ancho = tipo.Value is AnnotationKind.Highlight or AnnotationKind.Underline or AnnotationKind.StrikeOut
-                    ? Math.Min(160, pagina.Width * 0.45)
-                    : Math.Min(180, pagina.Width * 0.35);
+                if (zona is { } z)
+                {
+                    izquierda = z.Izquierda * pagina.Width;
+                    derecha = z.Derecha * pagina.Width;
+                    abajo = z.Abajo * pagina.Height;
+                    arriba = z.Arriba * pagina.Height;
+                }
+                else
+                {
+                    var x = posicion!.Value.X / anchoPintado * pagina.Width;
+                    var y = (1 - (posicion.Value.Y / altoPintado)) * pagina.Height;
 
-                var alto = tipo.Value is AnnotationKind.Highlight or AnnotationKind.Underline or AnnotationKind.StrikeOut
-                    ? Math.Max(10, ancho * 0.14)
-                    : Math.Max(40, ancho * 0.35);
+                    var ancho = tipo.Value is AnnotationKind.Highlight or AnnotationKind.Underline or AnnotationKind.StrikeOut
+                        ? Math.Min(160, pagina.Width * 0.45)
+                        : Math.Min(180, pagina.Width * 0.35);
 
-                var izquierda = Math.Clamp(x - (ancho / 2), 0, Math.Max(0, pagina.Width - ancho));
-                var abajo = Math.Clamp(y - (alto / 2), 0, Math.Max(0, pagina.Height - alto));
-                var derecha = izquierda + ancho;
-                var arriba = abajo + alto;
+                    var alto = tipo.Value is AnnotationKind.Highlight or AnnotationKind.Underline or AnnotationKind.StrikeOut
+                        ? Math.Max(10, ancho * 0.14)
+                        : Math.Max(40, ancho * 0.35);
+
+                    izquierda = Math.Clamp(x - (ancho / 2), 0, Math.Max(0, pagina.Width - ancho));
+                    abajo = Math.Clamp(y - (alto / 2), 0, Math.Max(0, pagina.Height - alto));
+                    derecha = izquierda + ancho;
+                    arriba = abajo + alto;
+                }
 
                 // Las marcas y la flecha se pintan dentro del contenido: si no, solo se verían
                 // en esta app, porque el motor no genera la apariencia de esas anotaciones.
@@ -1999,7 +2316,7 @@ public sealed class ViewerPage : ContentPage
                 else if (tipo.Value == AnnotationKind.Arrow)
                 {
                     var (rojo, verde, azul) = AnnotationBridge.DescomponerColor(ColorForKind(tipo.Value));
-                    var medio = abajo + (alto / 2);
+                    var medio = abajo + ((arriba - abajo) / 2);
 
                     actualizado = PdfStamping.Arrow(
                         _contenido,
@@ -2444,9 +2761,7 @@ public sealed class ViewerPage : ContentPage
             var indicePagina = i;
             var anchoPintado = ancho;
             var altoPintado = alto;
-            var toque = new TapGestureRecognizer();
-            toque.Tapped += async (_, args) => await OnPageTappedAsync(indicePagina, args, imagen, anchoPintado, altoPintado);
-            imagen.GestureRecognizers.Add(toque);
+            EngancharArrastre(imagen, indicePagina, anchoPintado, altoPintado);
 
             _paginas.Add(imagen);
             _imagenes.Add(imagen);
