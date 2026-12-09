@@ -227,6 +227,31 @@ internal static class MinimalPdfFactory
     public static byte[] BlankPage(int pageWidth = 612, int pageHeight = 792)
         => Page(string.Empty, pageWidth, pageHeight);
 
+    /// <summary>
+    /// Página de un documento de 7×9 in con cabecera sólida, una columna de texto y pie.
+    /// La columna mide casi lo mismo que una etiqueta 4×6 (200×298 pt), así que se parece a
+    /// una etiqueta por proporción y tamaño aunque la página sea texto normal. Reproduce el
+    /// caso real que marcaba etiquetas inexistentes en documentos de texto.
+    /// </summary>
+    public static byte[] TextColumnsPage()
+    {
+        var builder = new LabelContentBuilder();
+
+        builder.Bar(0, 595.4, 504, 52.6);
+
+        for (var line = 0; line < 30; line++)
+        {
+            builder.Bar(54.7, 500 - (line * 10), 200, 8);
+        }
+
+        for (var line = 0; line < 6; line++)
+        {
+            builder.Bar(54.7, 150 - (line * 15), 400, 13);
+        }
+
+        return Page(builder.ToString(), 504, 648);
+    }
+
     /// <summary>Ayuda a componer flujos de contenido con rectángulos.</summary>
     internal sealed class LabelContentBuilder
     {

@@ -10,10 +10,14 @@ namespace PiDF.Labels;
 /// Estrategia, de más a menos específica:
 /// <list type="number">
 ///   <item>La página ya es una etiqueta (mismo tamaño y proporción).</item>
-///   <item>Todo el contenido de la página forma un bloque con la proporción buscada.</item>
 ///   <item>La hoja se divide por sus zonas en blanco y cada celda se analiza (varias etiquetas).</item>
-///   <item>Se ajusta el bloque de contenido a la proporción, como último recurso.</item>
+///   <item>Todo el contenido de la página forma un bloque con la proporción buscada.</item>
+///   <item>El contenido se agrupa en bloques conectados y los que tienen la proporción se aceptan.</item>
 /// </list>
+/// En los tres últimos pasos se exige además que la página sea una hoja de etiquetas:
+/// casi toda su tinta tiene que caer dentro de los recortes (ver
+/// <see cref="LabelDetectionOptions.MaximumOutsideInkRatio"/>). Así una columna de
+/// texto que por casualidad mide 4×6 no se confunde con una etiqueta.
 /// El detector nunca recorta contenido: siempre expande hasta la proporción exacta.
 /// </remarks>
 public static class LabelDetector
@@ -82,6 +86,8 @@ public static class LabelDetector
             return [];
         }
 
+        var structure = InkMap.Build(gray, raster.Width, raster.Height, raster.Width, options.StructureThreshold);
+
         var scaleX = raster.Width / pageWidth;
         var scaleY = raster.Height / pageHeight;
 
@@ -109,7 +115,8 @@ public static class LabelDetector
 
         // Ninguna hoja real lleva quince etiquetas: cuando la rejilla saca muchísimas
         // celdas es que ha partido una página de texto por sus espacios en blanco.
-        if (gridCandidates.Count is >= 2 and <= 8)
+        if (gridCandidates.Count is >= 2 and <= 8
+            && ExplainsPage(structure, gridCandidates, scaleX, scaleY, options))
         {
             return Order(gridCandidates);
         }
@@ -119,13 +126,14 @@ public static class LabelDetector
             return [content];
         }
 
-        var blocks = DetectBlocks(gray, raster, map, pageIndex, options, scaleX, scaleY);
-        if (blocks.Count > 0)
+        var blocks = DetectBlocks(structure, map, raster, pageIndex, options, scaleX, scaleY);
+        if (blocks.Count > 0 && ExplainsPage(structure, blocks, scaleX, scaleY, options))
         {
             return Order(blocks);
         }
 
-        if (gridCandidates.Count == 1)
+        if (gridCandidates.Count == 1
+            && ExplainsPage(structure, gridCandidates, scaleX, scaleY, options))
         {
             return gridCandidates;
         }
@@ -227,9 +235,9 @@ public static class LabelDetector
     /// encontrar la etiqueta cuando la hoja trae marcas de agua, logotipos o texto suelto.
     /// </summary>
     private static List<LabelCandidate> DetectBlocks(
-        byte[] gray,
-        Raster raster,
+        InkMap structure,
         InkMap map,
+        Raster raster,
         int pageIndex,
         LabelDetectionOptions options,
         double scaleX,
@@ -240,7 +248,6 @@ public static class LabelDetector
             return [];
         }
 
-        var structure = InkMap.Build(gray, raster.Width, raster.Height, raster.Width, options.StructureThreshold);
         var results = new List<LabelCandidate>();
 
         foreach (var block in EnumerateBlocks(structure, options))
@@ -273,6 +280,100 @@ public static class LabelDetector
         }
 
         return Deduplicate(results).ToList();
+    }
+
+    /// <summary>
+    /// Comprueba que las etiquetas encontradas expliquen la página: una hoja de etiquetas
+    /// está casi vacía y toda su tinta cae dentro de los recortes. Si queda mucha tinta
+    /// fuera (cabeceras, columnas de texto, pies de página) la hoja es un documento y esos
+    /// bloques solo se parecían a una etiqueta por casualidad.
+    /// </summary>
+    private static bool ExplainsPage(
+        InkMap structure,
+        List<LabelCandidate> candidates,
+        double scaleX,
+        double scaleY,
+        LabelDetectionOptions options)
+        => structure.TotalInk > 0
+            && OutsideRatio(
+                structure,
+                candidates.Select(candidate => candidate.CropRect).ToList(),
+                scaleX,
+                scaleY) <= options.MaximumOutsideInkRatio;
+
+    /// <summary>
+    /// Proporción de la tinta de la página que queda fuera de los recortes indicados.
+    /// Sirve para diagnosticar por qué una página no se toma por una hoja de etiquetas.
+    /// </summary>
+    public static double OutsideInkRatio(
+        PdfiumPage page,
+        IReadOnlyList<PdfRect> crops,
+        LabelDetectionOptions? options = null)
+    {
+        ArgumentNullException.ThrowIfNull(page);
+        ArgumentNullException.ThrowIfNull(crops);
+
+        var settings = options ?? new LabelDetectionOptions();
+        if (page.Width <= 0 || page.Height <= 0)
+        {
+            return 1;
+        }
+
+        var raster = ComputeRaster(page.Width, page.Height, settings);
+        var gray = new byte[raster.Width * raster.Height];
+        page.RenderGray(gray, raster.Width, raster.Height, raster.Width);
+        var structure = InkMap.Build(gray, raster.Width, raster.Height, raster.Width, settings.StructureThreshold);
+
+        return OutsideRatio(structure, crops.ToList(), raster.Width / page.Width, raster.Height / page.Height);
+    }
+
+    private static double OutsideRatio(InkMap structure, List<PdfRect> crops, double scaleX, double scaleY)
+    {
+        if (structure.TotalInk == 0)
+        {
+            return 0;
+        }
+
+        var width = structure.Width;
+        var height = structure.Height;
+        var inside = new bool[width * height];
+
+        foreach (var crop in crops)
+        {
+            var left = Math.Clamp((int)Math.Floor(crop.X * scaleX), 0, width);
+            var top = Math.Clamp((int)Math.Floor(crop.Y * scaleY), 0, height);
+            var right = Math.Clamp((int)Math.Ceiling(crop.Right * scaleX), 0, width);
+            var bottom = Math.Clamp((int)Math.Ceiling(crop.Bottom * scaleY), 0, height);
+
+            for (var y = top; y < bottom; y++)
+            {
+                var offset = y * width;
+                for (var x = left; x < right; x++)
+                {
+                    inside[offset + x] = true;
+                }
+            }
+        }
+
+        var outside = 0;
+        for (var y = 0; y < height; y++)
+        {
+            if (structure.RowInk[y] == 0)
+            {
+                continue;
+            }
+
+            var offset = y * width;
+            for (var x = 0; x < width; x++)
+            {
+                if (structure.HasInk(x, y) && !inside[offset + x])
+                {
+                    outside++;
+                }
+            }
+        }
+
+        return (double)outside / structure.TotalInk;
     }
 
     /// <summary>Bloque de tinta conectado encontrado en una página.</summary>

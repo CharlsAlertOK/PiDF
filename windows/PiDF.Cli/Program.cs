@@ -280,6 +280,19 @@ internal static class Program
                 : $"  Resultado: {detected.Count} etiqueta(s): " + string.Join(
                     ", ",
                     detected.Select(label => $"{label.Kind} ({label.CropRect.X:0.0}, {label.CropRect.Y:0.0}) {label.CropRect.Width:0.0}x{label.CropRect.Height:0.0} conf {label.Confidence:0.00}")));
+
+            var plausible = blocks
+                .Where(block => LabelDetector.AspectDeviation(block.Bounds.Aspect, labelSize.Aspect) <= options.AspectTolerance)
+                .Select(block => block.Bounds)
+                .ToList();
+
+            if (detected.Count == 0 && plausible.Count > 0)
+            {
+                var outside = LabelDetector.OutsideInkRatio(page, plausible, options);
+                Console.WriteLine(
+                    $"  Tinta fuera de esos bloques: {outside:P0} (máximo {options.MaximumOutsideInkRatio:P0}): "
+                    + "la página tiene más contenido alrededor, así que es un documento y no una hoja de etiquetas.");
+            }
         }
 
         return 0;

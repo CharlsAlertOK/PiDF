@@ -63,6 +63,17 @@ public sealed class LabelDetectionOptions
     public double MinimumBlockDensity { get; set; } = 0.02;
 
     /// <summary>
+    /// Proporción máxima de tinta de la página que puede quedar fuera de las etiquetas.
+    /// </summary>
+    /// <remarks>
+    /// Una hoja de etiquetas es un soporte casi vacío con las etiquetas encima: toda su
+    /// tinta está dentro de los recortes. Un documento (texto a columnas, cabeceras,
+    /// pies) reparte la tinta por toda la página, así que deja mucho fuera. Con 0,35 se
+    /// descartan los documentos sin renunciar a logotipos o notas sueltas al margen.
+    /// </remarks>
+    public double MaximumOutsideInkRatio { get; set; } = 0.35;
+
+    /// <summary>
     /// Exige que el tamaño del contenido se parezca al de la etiqueta buscada.
     /// Evita confundir el bloque de texto de una página A4 con una etiqueta 4×6.
     /// </summary>

@@ -58,6 +58,15 @@ public sealed class LabelDetectorTests
     }
 
     [Fact]
+    public void TextColumnsPageHasNoLabels()
+    {
+        using var document = PdfiumDocument.Load(MinimalPdfFactory.TextColumnsPage());
+        var labels = LabelDetector.DetectDocument(document, cancellationToken: TestContext.Current.CancellationToken);
+
+        Assert.Empty(labels);
+    }
+
+    [Fact]
     public void BlankPageHasNoLabels()
     {
         using var document = PdfiumDocument.Load(MinimalPdfFactory.BlankPage());

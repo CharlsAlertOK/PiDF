@@ -34,6 +34,24 @@ recortar a mano ni mover reglas.
 2:3» confunde el bloque de texto de una página A4 con una etiqueta. Se comprobó con
 un caso real y se optó por no generar falsos positivos.
 
+### La página tiene que ser una hoja de etiquetas
+
+Ni la proporción ni el tamaño bastan: en un documento real una columna de texto, un
+párrafo o una cabecera pueden medir casi lo mismo que una etiqueta 4×6. Por eso,
+antes de aceptar los candidatos, πDF comprueba **cuánta tinta de la página queda
+fuera** de los recortes (`MaximumOutsideInkRatio`, 0,35):
+
+- Una hoja de etiquetas es un soporte casi vacío con las etiquetas encima: toda su
+  tinta cae dentro de los recortes, así que el valor es bajo y se aceptan.
+- Un documento reparte la tinta por toda la página (cabecera, columnas, pie): el
+  valor se dispara y no se devuelve ninguna etiqueta.
+
+Se mide con el umbral de estructura, así que las marcas de agua y los fondos claros
+no cuentan como contenido alrededor. Con esto, un PDF de 32 páginas de texto que
+antes marcaba entre 5 y 15 etiquetas inexistentes ahora da **0**, y las etiquetas
+reales (eBay, Temu, Home Depot, hojas de devolución con marca de agua) se siguen
+detectando.
+
 ### Detección por bloques y marcas de agua
 
 Los PDF que salen de un editor con marca de agua (EaseUS, Adobe, generadores de
@@ -71,6 +89,7 @@ Parámetros que se pueden ajustar:
 | `StructureThreshold` | 160 | Umbral para agrupar bloques (ignora marcas de agua) |
 | `BlockDilationPixels` | 4 | Unión de trazos separados dentro de un bloque |
 | `MinimumBlockDensity` | 0,02 | Descarta bloques casi vacíos |
+| `MaximumOutsideInkRatio` | 0,35 | Tinta máxima que puede quedar fuera de las etiquetas |
 
 Para ver por qué una etiqueta no se detecta:
 

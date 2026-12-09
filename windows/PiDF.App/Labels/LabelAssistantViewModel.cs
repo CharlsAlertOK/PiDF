@@ -152,7 +152,7 @@ public sealed partial class LabelAssistantViewModel : ObservableObject, IDisposa
 
             if (Labels.Count == 0)
             {
-                Status = "No se encontraron etiquetas con esa proporción. Prueba otro tamaño.";
+                Status = "No se encontraron etiquetas: el documento no parece una hoja de etiquetas. Prueba otro tamaño o marca la zona a mano en el visor.";
                 return;
             }
 
