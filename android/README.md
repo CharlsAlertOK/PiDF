@@ -53,8 +53,12 @@ El móvil **envía**, no imprime: la impresión la hace el PC que esté como ser
 
 ## Cómo compilar
 
+πDF es un proyecto **.NET MAUI** (C#), no un proyecto Gradle: **Android Studio no
+compila el APK**. Se compila con el SDK de .NET. Android Studio solo hace falta si
+quieres su emulador; el JDK que trae o el que descarga Gradle lo usa el script.
+
 ```powershell
-# Compila el APK y lo deja en dist\PiDF-0.1-Debug.apk
+# Compila el APK y lo deja en dist\PiDF-<versión>-Debug.apk
 powershell -ExecutionPolicy Bypass -File build\build-android.ps1
 
 # Además lo instala en el emulador o móvil conectado
@@ -62,11 +66,15 @@ powershell -ExecutionPolicy Bypass -File build\build-android.ps1 -Install
 
 # APK optimizado, firmado con el almacén de publicación
 powershell -ExecutionPolicy Bypass -File build\build-android.ps1 -Configuration Release
+
+# APK optimizado firmado con tu propia llave (.jks o .keystore)
+powershell -ExecutionPolicy Bypass -File build\build-android.ps1 -Configuration Release `
+  -KeyStore C:\llaves\pidf-release.jks -KeyAlias pidf
 ```
 
 El script busca solo el SDK de .NET (incluido el instalado en el perfil del
-usuario), el SDK de Android y Java, descarga PDFium para Android si falta y crea
-el almacén de firma la primera vez (en `third_party/certs`, fuera del
+usuario), el SDK de Android y un JDK 21, descarga PDFium para Android si falta y
+crea el almacén de firma la primera vez (en `third_party/certs`, fuera del
 repositorio). Antes hace falta, una sola vez:
 
 ```powershell
@@ -75,6 +83,21 @@ dotnet workload install maui-android
 
 > Hace falta el SDK de Android y un emulador o un móvil con depuración USB. La
 > primera compilación descarga bastante.
+
+### Firmar con una llave propia
+
+- `-KeyStore <ruta>`: tu `.jks` o `.keystore`. Si lo indicas, se usa en vez del
+  almacén del script (también en Debug, útil para actualizar una instalación que ya
+  tenía esa firma).
+- `-KeyAlias <alias>`: opcional. Si no lo pones, el script lo lee del almacén con
+  `keytool`. Para verlo a mano:
+  `keytool -list -keystore C:\llaves\pidf-release.jks -storepass TU_CONTRASEÑA`.
+- La contraseña del almacén se pide al ejecutar si no se pasa. También puedes
+  definir `PIDF_ANDROID_STORE_PASSWORD` y `PIDF_ANDROID_KEY_PASSWORD` (esta última
+  solo si es distinta de la del almacén), o usar `-StorePassword`/`-KeyPassword`
+  (ojo: quedan en el historial de la consola).
+- Android rechaza actualizar una app firmada con otra clave: usa siempre la misma
+  llave para el mismo `es.pidf.mobile`.
 
 ## Estructura prevista
 
