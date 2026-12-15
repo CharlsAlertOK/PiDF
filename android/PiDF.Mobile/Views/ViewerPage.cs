@@ -1642,7 +1642,8 @@ public sealed class ViewerPage : ContentPage
         }
 
         // Un roce sin recorrido se trata como un toque: se da un tamaño mínimo.
-        if (Math.Abs(fin.X - inicio.X) < 10 && Math.Abs(fin.Y - inicio.Y) < 10)
+        var esToque = Math.Abs(fin.X - inicio.X) < 10 && Math.Abs(fin.Y - inicio.Y) < 10;
+        if (esToque)
         {
             var ancho = Math.Max(60, anchoPintado * 0.35);
             fin = new Point(inicio.X + ancho, inicio.Y + (ancho * 0.35));
@@ -1682,6 +1683,14 @@ public sealed class ViewerPage : ContentPage
                 // convierte en un trazo mínimo con las dos esquinas del gesto.
                 var trazo = puntos.Count > 1 ? puntos : new List<Point> { inicio, fin };
                 await PlaceInkAsync(pageIndex, trazo, anchoPintado, altoPintado);
+                return;
+            }
+
+            // Resaltar, subrayar y tachar siguen las líneas del texto, como en
+            // Word: el arrastre marca el texto que hay entre los dos puntos.
+            if (tipo is AnnotationKind.Highlight or AnnotationKind.Underline or AnnotationKind.StrikeOut
+                && await MarcarTextoAsync(pageIndex, inicio, fin, esToque, anchoPintado, altoPintado))
+            {
                 return;
             }
 
@@ -2644,6 +2653,179 @@ public sealed class ViewerPage : ContentPage
     /// <summary>Nombre de archivo con un sufijo antes de la extensión.</summary>
     private string NombreConSufijo(string sufijo)
         => $"{Path.GetFileNameWithoutExtension(_nombre)}{sufijo}.pdf";
+
+    /// <summary>
+    /// Carácter del texto más cercano a un punto: primero el que pisa o roza el
+    /// propio motor (IndexAt); si el dedo se quedó fuera, el más próximo. Con
+    /// <paramref name="permitirLejano"/> en false solo vale si está cerca.
+    /// </summary>
+    private static int IndiceTexto(PdfTextLayout layout, double x, double y, bool permitirLejano)
+    {
+        var indice = layout.IndexAt(x, y);
+        if (indice >= 0)
+        {
+            return indice;
+        }
+
+        var mejor = -1;
+        var mejorPeso = double.MaxValue;
+
+        for (var i = 0; i < layout.Count; i++)
+        {
+            var caja = layout.BoxAt(i);
+            if (caja.IsEmpty)
+            {
+                continue;
+            }
+
+            // La cercanía vertical pesa más: decide en qué línea cae el punto.
+            var peso = (caja.DistanceY(y) * 6) + caja.DistanceX(x);
+            if (peso < mejorPeso)
+            {
+                mejorPeso = peso;
+                mejor = i;
+            }
+        }
+
+        return permitirLejano || mejorPeso <= 48 ? mejor : -1;
+    }
+
+    /// <summary>
+    /// Resalta, subraya o tacha el texto que hay entre dos puntos, renglón a renglón
+    /// y pegado a las letras (como en Word). Un toque marca la palabra que hay bajo
+    /// el dedo; un arrastre marca de la primera a la última letra.
+    /// Devuelve false si la página no tiene texto que marcar (entonces se marca la
+    /// zona arrastrada, como antes).
+    /// </summary>
+    private async Task<bool> MarcarTextoAsync(
+        int pageIndex,
+        Point inicio,
+        Point fin,
+        bool esToque,
+        int anchoPintado,
+        int altoPintado)
+    {
+        var tipo = _pendiente;
+        if (tipo is not (AnnotationKind.Highlight or AnnotationKind.Underline or AnnotationKind.StrikeOut)
+            || anchoPintado <= 0 || altoPintado <= 0)
+        {
+            return false;
+        }
+
+        try
+        {
+            var contenido = _contenido;
+            var clave = _clave;
+
+            var marca = tipo.Value switch
+            {
+                AnnotationKind.Highlight => PdfStamping.PageMark.Highlight,
+                AnnotationKind.Underline => PdfStamping.PageMark.Underline,
+                _ => PdfStamping.PageMark.StrikeOut,
+            };
+
+            var (rojo, verde, azul) = AnnotationBridge.DescomponerColor(ColorForKind(tipo.Value));
+
+            var resultado = await Task.Run(() =>
+            {
+                using var documento = PdfiumDocument.Load(contenido, clave);
+
+                if (pageIndex < 0 || pageIndex >= documento.PageCount)
+                {
+                    return ((byte[]?)null, 0);
+                }
+
+                double ancho;
+                double alto;
+                using (var pagina = documento.LoadPage(pageIndex))
+                {
+                    ancho = pagina.Width;
+                    alto = pagina.Height;
+                }
+
+                // Los recuadros del texto y los toques comparten el mismo espacio:
+                // puntos PDF con el origen arriba a la izquierda, tal y como se ve
+                // la página (con su rotación aplicada).
+                var layout = documento.GetTextLayout(pageIndex);
+                if (layout.Count == 0)
+                {
+                    return ((byte[]?)null, 0);
+                }
+
+                var x1 = inicio.X / anchoPintado * ancho;
+                var y1 = inicio.Y / altoPintado * alto;
+                var primero = IndiceTexto(layout, x1, y1, permitirLejano: false);
+                if (primero < 0)
+                {
+                    return ((byte[]?)null, 0);
+                }
+
+                int desde;
+                int hasta;
+
+                if (esToque)
+                {
+                    // Un toque marca la palabra entera, como el doble clic del PC.
+                    var palabra = layout.WordAt(primero);
+                    desde = palabra.Start;
+                    hasta = palabra.Start + palabra.Length;
+                }
+                else
+                {
+                    // El final del arrastre vale aunque se salga del texto: se pega
+                    // a la última letra más cercana (así se marca hasta el final de
+                    // la línea o del párrafo sin precisión de cirujano).
+                    var x2 = fin.X / anchoPintado * ancho;
+                    var y2 = fin.Y / altoPintado * alto;
+                    var segundo = IndiceTexto(layout, x2, y2, permitirLejano: true);
+                    if (segundo < 0)
+                    {
+                        return ((byte[]?)null, 0);
+                    }
+
+                    // Vale arrastrar en cualquier dirección.
+                    desde = Math.Min(primero, segundo);
+                    hasta = Math.Max(primero, segundo) + 1;
+                }
+
+                var cajas = layout.RectanglesByLine(desde, Math.Max(0, hasta - desde));
+                var areas = cajas
+                    .Where(caja => !caja.IsEmpty)
+                    .Select(caja => (caja.Left, caja.Top, caja.Right, caja.Bottom))
+                    .ToList();
+
+                if (areas.Count == 0)
+                {
+                    return ((byte[]?)null, 0);
+                }
+
+                // Una sola pasada para todas las líneas: el motor ya une los trozos
+                // de un mismo renglón y recorta los solapes con marcas anteriores.
+                var pdf = PdfStamping.MarkMany(contenido, pageIndex, areas, marca, rojo, verde, azul, 1.5, clave);
+                return (pdf, areas.Count);
+            });
+
+            if (resultado.Item1 is null)
+            {
+                return false;
+            }
+
+            _contenido = resultado.Item1;
+            await RenderPaginaAsync(pageIndex);
+            _estado.Text = tipo.Value switch
+            {
+                AnnotationKind.Highlight => $"Texto resaltado en la página {pageIndex + 1}. Puedes seguir marcando.",
+                AnnotationKind.Underline => $"Texto subrayado en la página {pageIndex + 1}. Puedes seguir marcando.",
+                _ => $"Texto tachado en la página {pageIndex + 1}. Puedes seguir marcando.",
+            };
+            return true;
+        }
+        catch (Exception exception)
+        {
+            _estado.Text = $"No se pudo marcar el texto: {exception.Message}";
+            return true;
+        }
+    }
 
     private async Task PlaceAnnotationAsync(
         int pageIndex,
