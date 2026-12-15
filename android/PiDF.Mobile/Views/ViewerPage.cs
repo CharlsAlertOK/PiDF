@@ -97,6 +97,9 @@ public sealed class ViewerPage : ContentPage
     // para que el ScrollView siga midiendo bien el contenido al ampliar.
     private double _zoom = 1.0;
     private readonly List<(double Ancho, double Alto)> _tamanosBase = [];
+
+    /// <summary>Ancho en píxeles con el que se dibujaron las páginas (para redibujar una sola).</summary>
+    private int _anchoPxRender;
     private DateTime _ultimoToque = DateTime.MinValue;
     private Point _ultimoToquePunto;
     private int _toqueMarca;
@@ -1185,9 +1188,16 @@ public sealed class ViewerPage : ContentPage
     }
 
     /// <summary>Pinta encima del PNG las anotaciones añadidas en esta sesión.</summary>
-    private void PaintAnnotations(byte[] buffer, int ancho, int alto, double paginaAncho, double paginaAlto, int pagina)
+    private static void PintarAnotaciones(
+        byte[] buffer,
+        int ancho,
+        int alto,
+        double paginaAncho,
+        double paginaAlto,
+        int pagina,
+        IReadOnlyList<Pintada> pintadas)
     {
-        foreach (var pintada in _pintadas)
+        foreach (var pintada in pintadas)
         {
             if (pintada.Pagina != pagina)
             {
@@ -1462,7 +1472,10 @@ public sealed class ViewerPage : ContentPage
                     {
                         var factor = DistanciaEntreDedos(evento) / pellizcoBase;
                         var nuevoZoom = Math.Clamp(zoomInicial * factor, ZoomMinimo, ZoomMaximo);
-                        if (Math.Abs(nuevoZoom - _zoom) > 0.005)
+
+                        // Con saltos de al menos un 2 % se redimensionan menos veces
+                        // las páginas durante el pellizco; al soltar se ajusta fino.
+                        if (Math.Abs(nuevoZoom - _zoom) > 0.02)
                         {
                             _zoom = nuevoZoom;
                             AplicarZoom();
@@ -1488,11 +1501,12 @@ public sealed class ViewerPage : ContentPage
                     args.Handled = true;
 
                     // Al levantar el último dedo termina el pellizco y el ScrollView
-                    // vuelve a poder desplazar.
+                    // vuelve a poder desplazar. Se aplica el zoom definitivo.
                     if (pellizcoBase > 0 && evento.PointerCount <= 1)
                     {
                         pellizcoBase = 0;
                         vista?.Parent?.RequestDisallowInterceptTouchEvent(false);
+                        AplicarZoom();
                     }
 
                     var corto = Math.Abs(x - inicio.X) < 18 && Math.Abs(y - inicio.Y) < 18;
@@ -1558,11 +1572,12 @@ public sealed class ViewerPage : ContentPage
 
                 case Android.Views.MotionEventActions.PointerUp:
                     // Queda un solo dedo: se acaba el pellizco y el ScrollView puede
-                    // volver a desplazar con él.
+                    // volver a desplazar con él. Se aplica el zoom definitivo.
                     if (pellizcoBase > 0 && evento.PointerCount <= 1)
                     {
                         pellizcoBase = 0;
                         vista?.Parent?.RequestDisallowInterceptTouchEvent(false);
+                        AplicarZoom();
                     }
 
                     args.Handled = true;
@@ -1692,20 +1707,20 @@ public sealed class ViewerPage : ContentPage
             await Task.Yield();
 
             const string color = "#C2185B";
+            var contenido = _contenido;
+            var clave = _clave;
 
-            byte[] actualizado;
-            IReadOnlyList<Annotation> anotaciones;
+            // El trazo viaja en coordenadas de la vista (DIPs, cero arriba):
+            // InkGeometry se encarga de pasarlas al PDF (cero abajo). El motor PDF
+            // trabaja en segundo plano para que la interfaz siga respondiendo.
+            var trazo = puntos.Select(punto => new InkPoint(punto.X, punto.Y)).ToList();
 
-            using (var documento = PdfiumDocument.Load(_contenido, _clave))
+            var (actualizado, anotaciones) = await Task.Run(() =>
             {
+                using var documento = PdfiumDocument.Load(contenido, clave);
                 using var pagina = documento.LoadPage(pageIndex);
 
-                // El trazo viaja en coordenadas de la vista (DIPs, cero arriba):
-                // InkGeometry se encarga de pasarlas al PDF (cero abajo).
-                var trazos = new List<IReadOnlyList<InkPoint>>
-                {
-                    puntos.Select(punto => new InkPoint(punto.X, punto.Y)).ToList(),
-                };
+                var trazos = new List<IReadOnlyList<InkPoint>> { trazo };
 
                 var minX = double.MaxValue;
                 var maxX = double.MinValue;
@@ -1728,7 +1743,7 @@ public sealed class ViewerPage : ContentPage
                 var derecha = Math.Min(pagina.Width, Math.Max(maxX + margen, izquierda + 2));
                 var arriba = Math.Min(pagina.Height, Math.Max(maxY + margen, abajo + 2));
 
-                anotaciones = InkGeometry.Build(
+                var nuevas = InkGeometry.Build(
                     pageIndex,
                     trazos,
                     izquierda,
@@ -1737,13 +1752,13 @@ public sealed class ViewerPage : ContentPage
                     arriba - abajo,
                     color);
 
-                if (AnnotationBridge.Apply(documento, anotaciones) == 0)
+                if (AnnotationBridge.Apply(documento, nuevas) == 0)
                 {
                     throw new InvalidOperationException("el motor no aceptó el trazo.");
                 }
 
-                actualizado = documento.SaveBytes();
-            }
+                return (documento.SaveBytes(), nuevas);
+            });
 
             _contenido = actualizado;
             foreach (var anotacion in anotaciones)
@@ -1751,7 +1766,9 @@ public sealed class ViewerPage : ContentPage
                 _pintadas.Add(new Pintada(pageIndex, anotacion.Rect, anotacion.Color, anotacion.Points));
             }
 
-            await RenderAsync();
+            // Solo se redibuja la página del trazo: antes se reconstruía el
+            // documento entero (varias páginas) y se notaba como un parpadeo.
+            await RenderPaginaAsync(pageIndex);
             _estado.Text = $"Trazo dibujado en la página {pageIndex + 1}. Puedes seguir dibujando.";
         }
         catch (Exception exception)
@@ -2038,7 +2055,7 @@ public sealed class ViewerPage : ContentPage
             _textoPendiente = string.Empty;
             ActualizarIndicador();
 
-            await RenderAsync();
+            await RenderPaginaAsync(pageIndex);
             _estado.Text = $"Texto escrito en la página {pageIndex + 1}. Usa «Más → Compartir el PDF» para guardarlo.";
         }
         catch (Exception exception)
@@ -2102,7 +2119,7 @@ public sealed class ViewerPage : ContentPage
 
             _contenido = PdfStamping.Cover(_contenido, area, password: _clave);
 
-            await RenderAsync();
+            await RenderPaginaAsync(pageIndex);
             _estado.Text = $"Zona tapada en la página {pageIndex + 1}. Puedes tapar otra o escribir encima.";
         }
         catch (Exception exception)
@@ -2223,7 +2240,7 @@ public sealed class ViewerPage : ContentPage
 
             _contenido = salida;
 
-            await RenderAsync();
+            await RenderPaginaAsync(pageIndex);
 
             _estado.Text = borrados == 0
                 ? $"No había contenido dentro de la zona de la página {pageIndex + 1}: solo se puso el recuadro negro."
@@ -2788,7 +2805,7 @@ public sealed class ViewerPage : ContentPage
             }
 
             ActualizarIndicador();
-            await RenderAsync();
+            await RenderPaginaAsync(pageIndex);
             _estado.Text = tipo.Value == AnnotationKind.Note
                 ? $"Nota añadida en la página {pageIndex + 1}."
                 : $"Anotación añadida en la página {pageIndex + 1}. Puedes seguir marcando.";
@@ -2935,7 +2952,7 @@ public sealed class ViewerPage : ContentPage
 
             _contenido = actualizado;
             _pintadas.Add(new Pintada(paginaActual, rectGuardado, colorFirma, null));
-            await RenderAsync();
+            await RenderPaginaAsync(paginaActual);
             _estado.Text = $"Firmado en la página {paginaActual + 1}: «{texto}».";
         }
         catch (Exception exception)
@@ -3053,7 +3070,7 @@ public sealed class ViewerPage : ContentPage
                 _pintadas.Add(new Pintada(paginaActual, firma.Rect, firma.Color, firma.Points));
             }
 
-            await RenderAsync();
+            await RenderPaginaAsync(paginaActual);
             _estado.Text = $"Firma colocada en la página {paginaActual + 1}. Guarda para conservarla.";
             return true;
         }
@@ -3261,6 +3278,71 @@ public sealed class ViewerPage : ContentPage
         }
     }
 
+    /// <summary>Dibuja una página a PNG con las anotaciones de la sesión pintadas encima.</summary>
+    private static byte[] DibujarPaginaPng(
+        PdfiumDocument documento,
+        int pageIndex,
+        int anchoPx,
+        double paginaAncho,
+        double paginaAlto,
+        IReadOnlyList<Pintada> pintadas)
+    {
+        var altoPx = (int)Math.Max(1, paginaAlto * (anchoPx / paginaAncho));
+        var buffer = new byte[anchoPx * altoPx * 4];
+
+        using (var pagina = documento.LoadPage(pageIndex))
+        {
+            pagina.RenderPage(buffer, anchoPx, altoPx, anchoPx * 4);
+        }
+
+        // PDFium escribe la anotación pero no genera su apariencia, así que el
+        // visor la pinta aquí para que el usuario vea lo que acaba de añadir.
+        PintarAnotaciones(buffer, anchoPx, altoPx, paginaAncho, paginaAlto, pageIndex, pintadas);
+
+        using var memoria = new MemoryStream(buffer.Length / 2);
+        PngWriter.WriteFromBgra(memoria, buffer, anchoPx, altoPx, anchoPx * 4);
+        return memoria.ToArray();
+    }
+
+    /// <summary>
+    /// Vuelve a dibujar una sola página (tras un trazo, una anotación o un sello) y
+    /// cambia su imagen sin vaciar el documento, sin mover el desplazamiento y sin
+    /// volver a cargar las demás páginas.
+    /// </summary>
+    private async Task RenderPaginaAsync(int pageIndex)
+    {
+        await _render.WaitAsync();
+        try
+        {
+            if (pageIndex < 0 || pageIndex >= _imagenes.Count || pageIndex >= _tamanosBase.Count || _anchoPxRender <= 0)
+            {
+                return;
+            }
+
+            var contenido = _contenido;
+            var clave = _clave;
+            var anchoPx = _anchoPxRender;
+            var pintadas = _pintadas.ToList();
+
+            var png = await Task.Run(() =>
+            {
+                using var documento = PdfiumDocument.Load(contenido, clave);
+                var (anchoPagina, altoPagina) = documento.GetPageSize(pageIndex);
+                return DibujarPaginaPng(documento, pageIndex, anchoPx, anchoPagina, altoPagina, pintadas);
+            });
+
+            _imagenes[pageIndex].Source = ImageSource.FromStream(() => new MemoryStream(png));
+        }
+        catch (Exception exception)
+        {
+            _estado.Text = $"No se pudo actualizar la página: {exception.Message}";
+        }
+        finally
+        {
+            _render.Release();
+        }
+    }
+
     private async Task RenderInternoAsync()
     {
         _paginas.Clear();
@@ -3274,36 +3356,31 @@ public sealed class ViewerPage : ContentPage
         var info = DeviceDisplay.MainDisplayInfo;
         var densidad = Math.Max(0.1, info.Density);
 
-        // Se dibuja a la resolución física de la pantalla: antes se hacía en DIPs y
-        // Android estiraba el mapa de bits, por eso el texto salía desenfocado.
-        var anchoDips = Math.Max(240.0, info.Width - 24);
-        var anchoPx = (int)Math.Min(AnchoMaximo, anchoDips * densidad);
+        // DisplayInfo.Width viene en píxeles físicos: la página se dibuja al ancho
+        // de la pantalla menos el margen del lienzo. Así el 100 % de zoom enseña la
+        // página entera a lo ancho y el mapa de bits queda a la resolución justa.
+        var anchoDips = Math.Max(240.0, (info.Width / densidad) - 24);
+        var anchoPx = (int)Math.Min(AnchoMaximo, Math.Round(anchoDips * densidad));
         anchoDips = anchoPx / densidad;
+        _anchoPxRender = anchoPx;
 
         _totalPaginas = documento.PageCount;
         _paginaActual = Math.Clamp(_paginaActual, 0, Math.Max(0, _totalPaginas - 1));
         UpdatePosition();
 
         var hasta = Math.Min(_totalPaginas, MaximoPaginas);
+        var pintadas = _pintadas.ToList();
 
         for (var i = 0; i < hasta; i++)
         {
             _estado.Text = string.Create(CultureInfo.CurrentCulture, $"Página {i + 1} de {_totalPaginas}…");
+            await Task.Yield();
 
-            using var pagina = documento.LoadPage(i);
-            var altoPx = (int)Math.Max(1, pagina.Height * (anchoPx / pagina.Width));
+            var (anchoPagina, altoPagina) = documento.GetPageSize(i);
+            var altoPx = (int)Math.Max(1, altoPagina * (anchoPx / anchoPagina));
             var altoDips = altoPx / densidad;
 
-            var buffer = new byte[anchoPx * altoPx * 4];
-            pagina.RenderPage(buffer, anchoPx, altoPx, anchoPx * 4);
-
-            // PDFium escribe la anotación pero no genera su apariencia, así que el
-            // visor la pinta aquí para que el usuario vea lo que acaba de añadir.
-            PaintAnnotations(buffer, anchoPx, altoPx, pagina.Width, pagina.Height, i);
-
-            using var memoria = new MemoryStream(buffer.Length / 2);
-            PngWriter.WriteFromBgra(memoria, buffer, anchoPx, altoPx, anchoPx * 4);
-            var png = memoria.ToArray();
+            var png = DibujarPaginaPng(documento, i, anchoPx, anchoPagina, altoPagina, pintadas);
 
             var imagen = new Image
             {
