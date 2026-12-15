@@ -39,15 +39,21 @@ verlo, sin cuenta y sin conexión; lo demás son opciones al lado.
    impresoras tiene la cuenta (las de tu PC o las que te comparta otra cuenta) y,
    si no hay ninguna, se dice en vez de fallar. Si la impresora es de etiquetas,
    antes se recortan las 4×6 en el móvil, sin perder calidad.
-8. **Historial**: ver qué se ha impreso, descargar los archivos y borrar.
-9. **Editar el documento**: girar, mover, borrar, extraer, dividir, unir e insertar
-   páginas; añadir una página en blanco; anotar (resaltar, recuadro, flecha, lápiz y
-   nota); escribir texto; tapar y **redactar** zonas de verdad; **recortar** la hoja;
-   rellenar y aplanar formularios (y pasar sus datos a FDF); proteger con contraseña
-   AES-256; marca de agua, numeración y comprimir. El visor se dibuja nítido a la
-   resolución de la pantalla y tiene **zoom con pellizco o doble toque**.
+8. **Imprimir en las impresoras del móvil**: «Imprimir en este dispositivo» abre
+   el diálogo de impresión de Android, con los servicios instalados en el teléfono
+   (impresoras Wi-Fi, USB/OTG, Mopria, apps del fabricante) y «Guardar como PDF».
+   No hace falta cuenta ni el PC encendido; si el PDF lleva contraseña se manda
+   una copia sin cifrar, solo para imprimir.
+9. **Historial**: ver qué se ha impreso, descargar los archivos y borrar.
+10. **Editar el documento**: girar, mover, borrar, extraer, dividir, unir e insertar
+    páginas; añadir una página en blanco; anotar (resaltar, recuadro, flecha, lápiz y
+    nota); escribir texto; tapar y **redactar** zonas de verdad; **recortar** la hoja;
+    rellenar y aplanar formularios (y pasar sus datos a FDF); proteger con contraseña
+    AES-256; marca de agua, numeración y comprimir. El visor se dibuja nítido a la
+    resolución de la pantalla y tiene **zoom con pellizco o doble toque**.
 
-El móvil **envía**, no imprime: la impresión la hace el PC que esté como servidor.
+El móvil imprime de dos maneras: en las impresoras del propio teléfono (con el
+diálogo de Android) o enviando el trabajo al PC que esté como servidor.
 
 ## Dependencias por plataforma
 
@@ -55,6 +61,7 @@ El móvil **envía**, no imprime: la impresión la hace el PC que esté como ser
 |---|---|
 | PDFium | `libpdfium.so` por arquitectura (`arm64-v8a`, `x86_64` para el emulador y `armeabi-v7a` para móviles antiguos de 32 bits) |
 | Archivos | Selector del sistema (`FilePicker` de MAUI) |
+| Impresión | Marco de impresión de Android (`PrintManager`): impresoras Wi-Fi, USB/OTG y «Guardar como PDF» |
 | Ajustes y sesión | `Preferences` de MAUI (token de renovación cifrado con el llavero de Android) |
 | Notificaciones | Opcional: aviso de trabajos pendientes |
 
@@ -120,7 +127,7 @@ android/
       AccountPage.cs      Cuenta: entrar o crearla, licencia, impresoras e historial
       Nube.cs             Cliente de la nube, Stripe y recorte de etiquetas
       SignaturePadPage.cs Firma con el dedo
-    Platforms/Android/    MainActivity (visor de PDF del sistema) y PdfIntent
+    Platforms/Android/    MainActivity (visor de PDF del sistema), PdfIntent e ImpresoraSistema (impresión del sistema)
   README.md               Este archivo
 ```
 
@@ -147,6 +154,7 @@ android/
 - [x] Formularios: rellenar, aplanar e importar/exportar FDF.
 - [x] Proteger con contraseña AES-256, marca de agua, numeración y comprimir.
 - [x] Restablecer la contraseña con código por correo.
+- [x] Imprimir en las impresoras del teléfono con el diálogo de Android (Wi-Fi, USB/OTG, Guardar como PDF).
 - [ ] OCR y compartir impresoras desde el móvil.
 
 Las notas de todas las funciones y el diseño de la nube están en

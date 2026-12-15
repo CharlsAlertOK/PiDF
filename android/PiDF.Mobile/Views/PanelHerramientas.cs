@@ -244,6 +244,7 @@ internal static class Menus
     {
         new GrupoPanel("ARCHIVO",
             new AccionPanel("Compartir el PDF", "M12 15V4M8 8l4-4 4 4M4 14v6h16v-6"),
+            new AccionPanel("Imprimir en este dispositivo", "M8 3h8a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2M10 18h4M12 7v6M9.5 10.5 12 13l2.5-2.5"),
             new AccionPanel("Imprimir en el PC", "M7 9V3h10v6M7 19H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2M7 15h10v6H7z"),
             new AccionPanel("Guardar como PNG", "M3 5h18v14H3zM3 15l5-5 4 4 3-3 6 6M15.5 9.5a1 1 0 1 1-2 0 1 1 0 0 1 2 0"),
             new AccionPanel("Guardar texto", "M5 5h14M12 5v14M9 19h6")),

@@ -178,7 +178,8 @@ interfaz: marcar la casilla de una persona crea la fila en `printer_shares`.
 ### iOS / macOS (cuando toque)
 
 - Igual que Android. En iOS no hay servidor de impresión (el sistema no permite
-  escuchar impresoras en segundo plano): el móvil **envía**, no imprime.
+  escuchar impresoras en segundo plano): el móvil **envía** a la nube, y para
+  imprimir en local usaría AirPrint.
 
 ## Notas de portabilidad
 
@@ -186,8 +187,9 @@ interfaz: marcar la casilla de una persona crea la fila en `printer_shares`.
 - `PiDF.Labels` depende de `PiDF.Pdfium`; para Android/iOS hay que compilar PDFium
   para esa arquitectura y copiarlo como recurso nativo (`libpdfium.so` /
   `pdfium.xcframework`). Está previsto en `build/fetch-pdfium.ps1`.
-- La impresión (`PiDF.Printing`) es de Windows (`System.Drawing.Printing`). En
-  Android/iOS no se usa: solo envía.
+- La impresión directa (`PiDF.Printing`) es de Windows (`System.Drawing.Printing`). En
+  Android se imprime con el marco del sistema (`PrintManager`); en iOS, AirPrint. Lo
+  demás sigue igual: el móvil también puede enviar a la nube.
 - Nada de la lógica de negocio depende de WPF: se puede reutilizar en MAUI.
 
 ## Límites y decisiones

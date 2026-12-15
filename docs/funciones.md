@@ -202,8 +202,10 @@ interfaz, archivos, notificaciones y el binario de PDFium.
 | Imprimir a tamaño exacto sin escalar | `PiDF.Printing` | Hecho | — | — |
 | Elegir impresora e imprimir | `PiDF.Printing` | Hecho | — | — |
 
-**Importante para portar:** el móvil **no imprime**. Detecta, recorta y **envía** el PDF
-ya recortado. La impresión la hace el PC. Por eso `PiDF.Labels` y `PiDF.Cloud` tienen que
+**Importante para portar:** en la impresión remota el PC es quien imprime: el móvil
+detecta, recorta y **envía** el PDF ya recortado. Además, el móvil puede imprimir
+directamente en las impresoras del propio teléfono con el marco de impresión del
+sistema (en Android, `PrintManager`). Por eso `PiDF.Labels` y `PiDF.Cloud` tienen que
 ser idénticos en todas las plataformas.
 
 ---
@@ -220,6 +222,7 @@ ser idénticos en todas las plataformas.
 | Registrar el dispositivo | `register_device` | Hecho | Hecho | Planificado |
 | Publicar las impresoras del equipo | `PublishPrintersAsync` | Hecho | — | — |
 | Enviar un documento a imprimir | `CloudPrintService.SendAsync` | Hecho | Hecho (desde el propio documento, con las impresoras de todas tus cuentas) | Planificado |
+| Imprimir en las impresoras del propio dispositivo | `ImpresoraSistema` / `PrintManager` | Hecho (diálogo de Windows) | Hecho (diálogo de Android: Wi-Fi, USB/OTG, «Guardar como PDF») | Planificado (AirPrint) |
 | Cola con reintentos que nunca falla | `PrintQueueAgent` | Hecho | — | — |
 | Servidor en segundo plano con bandeja | `TrayIcon` | **Hecho** (al cerrar se queda en la bandeja; su menú abre la cuenta, los equipos, las impresoras compartidas y el servidor) | — | — |
 | Elegir impresora para etiquetas y para documentos | `Settings/PrintersWindow` | **Hecho** (se asigna una vez; al imprimir una etiqueta sale el diálogo completo con esa impresora ya elegida) | Planificado | — |
@@ -257,7 +260,7 @@ Esta es la tabla que hay que mirar al añadir un sistema operativo nuevo.
 | Necesidad | Windows | Android | iOS / iPadOS |
 |---|---|---|---|
 | Motor PDF | `pdfium.dll` (x64/ARM64) | `libpdfium.so` (arm64-v8a, x86_64) | `Pdfium.framework` (xcframework) |
-| Imprimir | Cola de impresión (`System.Printing`) | No imprime: envía a la nube | No imprime: envía a la nube |
+| Imprimir | Cola de impresión (`System.Printing`) | Marco de impresión de Android (`PrintManager`); también envía a la nube | No imprime en local: envía a la nube |
 | Abrir archivos | `OpenFileDialog` | `FilePicker` de MAUI | `UIDocumentPicker` |
 | Guardar archivos | `SaveFileDialog` | `MediaStore` / carpeta Descargas | `UIDocumentPicker` |
 | Ajustes | `%LOCALAPPDATA%\PiDF\settings.json` | `Preferences` de MAUI | `NSUserDefaults` |

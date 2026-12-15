@@ -463,6 +463,9 @@ public sealed class ViewerPage : ContentPage
     {
         switch (opcion)
         {
+            case "Imprimir en este dispositivo":
+                await ImprimirEnDispositivoAsync();
+                break;
             case "Imprimir en el PC":
                 await ImprimirAsync();
                 break;
@@ -598,13 +601,58 @@ public sealed class ViewerPage : ContentPage
             await Navigation.PushAsync(new ViewerPage(nombre, soloEtiquetas));
 
             _estado.Text = etiquetas.Count == 1
-                ? "1 etiqueta extraída. Puedes imprimirla desde Más → Imprimir en el PC."
-                : string.Create(CultureInfo.CurrentCulture, $"{etiquetas.Count} etiquetas extraídas. Puedes imprimirlas desde Más → Imprimir en el PC.");
+                ? "1 etiqueta extraída. Puedes imprimirla desde el menú: «Imprimir en este dispositivo» o «Imprimir en el PC»."
+                : string.Create(CultureInfo.CurrentCulture, $"{etiquetas.Count} etiquetas extraídas. Puedes imprimirlas desde el menú: «Imprimir en este dispositivo» o «Imprimir en el PC».");
         }
         catch (Exception exception)
         {
             _estado.Text = $"No se pudieron extraer las etiquetas: {exception.Message}";
         }
+    }
+
+    /// <summary>
+    /// Abre el diálogo de impresión de Android con este documento: sirve para las
+    /// impresoras del propio teléfono (Wi-Fi, USB/OTG, apps del fabricante) y para
+    /// «Guardar como PDF». No necesita cuenta ni el PC encendido.
+    /// </summary>
+    private async Task ImprimirEnDispositivoAsync()
+    {
+#if ANDROID
+        try
+        {
+            _estado.Text = "Preparando la impresión…";
+
+            var aImprimir = _contenido;
+            if (_clave is not null)
+            {
+                // Los servicios de impresión no saben abrir un PDF con contraseña:
+                // se les manda una copia sin cifrar, solo en memoria.
+                var clave = _clave;
+                aImprimir = await Task.Run(() => PdfProtector.RemoveProtection(_contenido, clave));
+            }
+
+            if (!ImpresoraSistema.Imprimir(_nombre, aImprimir))
+            {
+                _estado.Text = string.Empty;
+                await DisplayAlertAsync(
+                    "Sin impresión del sistema",
+                    "Este teléfono no tiene ningún servicio de impresión disponible. Instala el servicio de impresión de tu impresora o usa «Imprimir en el PC».",
+                    "Entendido");
+                return;
+            }
+
+            _estado.Text = "Elige la impresora en el diálogo de Android.";
+        }
+        catch (Exception exception)
+        {
+            _estado.Text = $"No se pudo imprimir: {exception.Message}";
+        }
+#else
+        await DisplayAlertAsync(
+            "Solo en Android",
+            "La impresión del sistema solo está disponible en Android. En este dispositivo usa «Imprimir en el PC».",
+            "Vale");
+#endif
     }
 
     /// <summary>
@@ -639,8 +687,8 @@ public sealed class ViewerPage : ContentPage
             {
                 _estado.Text = string.Empty;
                 await DisplayAlertAsync(
-                    "Sin impresoras",
-                    "Tu cuenta no tiene impresoras disponibles. Enciende el PC con πDF y comparte una, o pide que te la compartan desde otra cuenta.",
+                    "Sin impresoras en la cuenta",
+                    "Tu cuenta no tiene impresoras disponibles: enciende el PC con πDF y comparte una, o pide que te la compartan desde otra cuenta. También puedes imprimir en las impresoras del propio móvil con «Imprimir en este dispositivo».",
                     "Entendido");
                 return;
             }

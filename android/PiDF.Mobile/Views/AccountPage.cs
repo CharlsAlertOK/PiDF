@@ -108,7 +108,7 @@ public sealed class AccountPage : ContentPage
             _enviar,
             new Label
             {
-                Text = "Se imprime en el PC que tenga el servidor de πDF encendido.",
+                Text = "Se imprime en el PC que tenga el servidor de πDF encendido. Para usar las impresoras del propio móvil, abre el documento y elige «Imprimir en este dispositivo».",
                 FontSize = 11,
                 TextColor = Color.FromArgb("#6C7784"),
             });
