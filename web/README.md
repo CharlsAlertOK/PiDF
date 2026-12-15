@@ -72,9 +72,11 @@ Dynadot  ->  nameservers  ->  Cloudflare (DNS + CDN + SSL)
 
 > Si olvidas subir un archivo, el Worker lo pierde: la carga reemplaza el contenido entero.
 
-El flujo `.github/workflows/web.yml` haria esto solo en cada push a `main`, pero **solo si el
-repositorio tiene el secreto `CLOUDFLARE_API_TOKEN`**. Hoy no lo tiene, asi que el paso
-«Desplegar» se salta y el sitio hay que subirlo a mano.
+El flujo `.github/workflows/web.yml` **despliega solo** en cada push a `main`:
+el secreto `CLOUDFLARE_API_TOKEN` del repositorio ya está configurado (token «GitHub Actions -
+pidf-web», acotado a la zona `pidf.app`) y `npx wrangler@4 deploy` publica el Worker
+`pidf-web`. También se puede lanzar a mano desde GitHub → **Actions → Web → Run workflow**.
+Los pasos manuales de arriba quedan como plan B si algún día falta el token.
 
 ## Notas
 

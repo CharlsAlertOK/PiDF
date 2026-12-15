@@ -4,9 +4,10 @@
 
 .DESCRIPTION
     Los binarios NO se versionan: se bajan a third_party/pdfium-android y el proyecto
-    android/PiDF.Mobile los empaqueta por arquitectura. Hacen falta dos:
-      * x86_64   para el emulador
-      * arm64-v8a para los móviles reales
+    android/PiDF.Mobile los empaqueta por arquitectura. Hacen falta tres:
+      * x86_64      para el emulador
+      * arm64-v8a   para los móviles reales
+      * armeabi-v7a para los móviles antiguos de 32 bits
 
 .PARAMETER Version
     Etiqueta del release de bblanchon/pdfium-binaries, por ejemplo 'chromium/8193'.
@@ -30,6 +31,7 @@ if ([string]::IsNullOrWhiteSpace($Root)) {
 $arquitecturas = @{
     'x64'   = 'x86_64'
     'arm64' = 'arm64-v8a'
+    'arm'   = 'armeabi-v7a'
 }
 
 $etiqueta = [uri]::EscapeDataString($Version)

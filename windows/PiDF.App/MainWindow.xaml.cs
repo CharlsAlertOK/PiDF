@@ -493,7 +493,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         }
 
         var settings = AppSettings.Load();
-        var window = new LabelAssistantWindow(content, ViewModel.DocumentName, settings)
+        var window = new LabelAssistantWindow(content, ViewModel.DocumentName, settings, ViewModel.Password)
         {
             Owner = this,
         };

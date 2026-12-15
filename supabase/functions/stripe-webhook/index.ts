@@ -115,6 +115,37 @@ async function planDe(
     return (data as PlanFila | null) ?? null;
 }
 
+/**
+ * Fin del periodo actual de una suscripción, en ISO, o null si no viene.
+ *
+ * En las versiones nuevas de la API de Stripe el campo se mudó de la
+ * suscripción a sus elementos (`items`): con el evento serializado a
+ * 2026-11-18.endive, `sub.current_period_end` ya no existe y multiplicarlo
+ * por 1000 daba NaN → `RangeError: Invalid time value` (HTTP 500). Se mira
+ * primero en los elementos y después en el sitio antiguo.
+ */
+function finDePeriodo(sub: Stripe.Subscription): string | null {
+    const elementos = (sub as unknown as {
+        items?: { data?: Array<{ current_period_end?: number }> };
+    }).items?.data ?? [];
+
+    const finales = elementos
+        .map((item) => item.current_period_end)
+        .filter((valor): valor is number => typeof valor === "number");
+
+    if (finales.length === 0) {
+        const antiguo = (sub as unknown as { current_period_end?: number })
+            .current_period_end;
+        if (typeof antiguo === "number") finales.push(antiguo);
+    }
+
+    if (finales.length === 0) return null;
+
+    // Si hay varios elementos, el periodo común termina en el más tardío.
+    const fecha = new Date(Math.max(...finales) * 1000);
+    return Number.isNaN(fecha.getTime()) ? null : fecha.toISOString();
+}
+
 async function cuentaDe(customer: string | null | undefined) {
     if (!customer) return null;
     const { data } = await admin()
@@ -180,10 +211,7 @@ async function alCobrarPeriodo(factura: Stripe.Invoice) {
     if (suscripcionId) {
         const sub = await stripe.subscriptions.retrieve(suscripcionId);
         planCode = (sub.metadata?.plan_code as string | undefined) ?? null;
-        fin = new Date(
-            (sub as unknown as { current_period_end: number })
-                .current_period_end * 1000,
-        ).toISOString();
+        fin = finDePeriodo(sub);
     }
 
     const plan = await planDe(planCode);
@@ -230,30 +258,27 @@ async function alCambiarSuscripcion(sub: Stripe.Subscription) {
     if (!cuenta) return;
 
     const activa = sub.status === "active" || sub.status === "trialing";
-    const fin = new Date(
-        (sub as unknown as { current_period_end: number }).current_period_end *
-            1000,
-    ).toISOString();
+    const fin = finDePeriodo(sub);
+
+    const fila: Record<string, unknown> = {
+        account_id: cuenta,
+        plan: activa ? "pro" : "free",
+        status: activa
+            ? "active"
+            : sub.status === "past_due" || sub.status === "unpaid"
+            ? "past_due"
+            : "cancelled",
+        plan_code: (sub.metadata?.plan_code as string | undefined) ?? null,
+        stripe_subscription: sub.id,
+        updated_at: new Date().toISOString(),
+    };
+
+    // Sin fecha legible se deja la que hubiera: no se borra valid_until.
+    if (fin) fila.valid_until = fin;
 
     await admin()
         .from("licenses")
-        .upsert(
-            {
-                account_id: cuenta,
-                plan: activa ? "pro" : "free",
-                status: activa
-                    ? "active"
-                    : sub.status === "past_due" || sub.status === "unpaid"
-                    ? "past_due"
-                    : "cancelled",
-                plan_code: (sub.metadata?.plan_code as string | undefined) ??
-                    null,
-                valid_until: fin,
-                stripe_subscription: sub.id,
-                updated_at: new Date().toISOString(),
-            },
-            { onConflict: "account_id" },
-        );
+        .upsert(fila, { onConflict: "account_id" });
 }
 
 async function alTerminarSuscripcion(sub: Stripe.Subscription) {

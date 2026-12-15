@@ -10,6 +10,7 @@ public sealed class FormFieldsPage : ContentPage
 {
     private readonly List<(string Nombre, string Original, Func<string> Leer)> _campos = [];
     private readonly TaskCompletionSource<IReadOnlyDictionary<string, string>?> _resultado = new();
+    private bool _cerrando;
 
     public FormFieldsPage(string nombre, IReadOnlyList<PdfFormField> campos)
     {
@@ -50,6 +51,16 @@ public sealed class FormFieldsPage : ContentPage
 
     /// <summary>Valores cambiados, o <c>null</c> si se cancela.</summary>
     public Task<IReadOnlyDictionary<string, string>?> Result => _resultado.Task;
+
+    protected override void OnDisappearing()
+    {
+        base.OnDisappearing();
+
+        if (!_cerrando)
+        {
+            _resultado.TrySetResult(null);
+        }
+    }
 
     private VerticalStackLayout Fila(PdfFormField campo)
     {
@@ -125,11 +136,22 @@ public sealed class FormFieldsPage : ContentPage
 
     private async Task CerrarAsync(IReadOnlyDictionary<string, string>? valores)
     {
-        if (Navigation.ModalStack.Count > 0)
+        if (_cerrando)
         {
-            await Navigation.PopModalAsync();
+            return;
         }
 
-        _resultado.TrySetResult(valores);
+        _cerrando = true;
+        try
+        {
+            if (Navigation.ModalStack.Count > 0)
+            {
+                await Navigation.PopModalAsync();
+            }
+        }
+        finally
+        {
+            _resultado.TrySetResult(valores);
+        }
     }
 }

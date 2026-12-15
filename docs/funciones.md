@@ -38,7 +38,7 @@ interfaz, archivos, notificaciones y el binario de PDFium.
 |---|---|---|---|---|
 | Abrir PDF (incluidos protegidos con contraseña) | `PiDF.Pdfium` | Hecho | Hecho | Planificado |
 | Render por teselas con caché | `PiDF.App` (WPF) / MAUI | Hecho | Hecho (página completa, sin teselas) | Planificado |
-| Zoom, ajuste de ancho, rotación de vista | igual | Hecho | En curso (paginación; falta zoom) | Planificado |
+| Zoom, ajuste de ancho, rotación de vista | igual | Hecho | Hecho (pellizco y doble toque, 100–400 %; falta la rotación de vista) | Planificado |
 | Miniaturas de páginas | `PiDF.App` + `PdfiumPage` | Hecho | Planificado | Planificado |
 | Selección de texto, copiar | `PdfTextPage`, `PdfTextLayout` | Hecho | Planificado | Planificado |
 | Buscar en todo el documento | `PdfTextMatch` | Hecho | Hecho | Planificado |

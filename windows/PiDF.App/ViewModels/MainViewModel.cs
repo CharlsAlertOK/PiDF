@@ -511,6 +511,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     public bool HasPassword => _password is not null;
 
+    /// <summary>Contraseña de apertura del documento, para las herramientas que lo abren aparte.</summary>
+    public string? Password => _password;
+
     public string ZoomText => Zoom.ToString("P0", CultureInfo.CurrentCulture);
 
     public string PageIndicator => Session is null ? string.Empty : $"de {Session.PageCount}";
@@ -4651,12 +4654,23 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             return Task.CompletedTask;
         }
 
+        // La zona se marca con el origen arriba; RedactionArea trabaja en
+        // coordenadas PDF (cero abajo), así que se invierte la Y. Antes se pasaba
+        // tal cual y redactar arriba borraba abajo (y al revés).
+        var alto = GetPageHeightPoints(pending.PageIndex);
+        if (alto <= 0)
+        {
+            ClearRedaction();
+            StatusText = "No se pudo redactar: la página ya no existe.";
+            return Task.CompletedTask;
+        }
+
         var area = new RedactionArea(
             pending.PageIndex,
             pending.Rect.X,
-            pending.Rect.Y,
+            alto - (pending.Rect.Y + pending.Rect.Height),
             pending.Rect.X + pending.Rect.Width,
-            pending.Rect.Y + pending.Rect.Height);
+            alto - pending.Rect.Y);
 
         ClearRedaction();
 
@@ -5105,7 +5119,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             var pdf = LabelExtractor.CreateDocument(
                 content,
                 [candidate],
-                new LabelExportOptions { LabelSize = _settings.ResolveLabelSize() });
+                new LabelExportOptions { LabelSize = _settings.ResolveLabelSize(), Password = _password });
 
             await File.WriteAllBytesAsync(dialog.FileName, pdf).ConfigureAwait(true);
             StatusText = $"Guardado: {dialog.FileName}";
@@ -5179,7 +5193,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             bytes => LabelExtractor.CreateDocument(
                 bytes,
                 labels,
-                new LabelExportOptions { LabelSize = size, RotateToFitLabel = true }),
+                new LabelExportOptions { LabelSize = size, RotateToFitLabel = true, Password = _password }),
             labels.Count == 1
                 ? "1 etiqueta extraída; el resto de páginas fuera."
                 : $"{labels.Count} etiquetas extraídas; el resto de páginas fuera.").ConfigureAwait(true);
@@ -5199,7 +5213,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         {
             var png = await Task.Run(() =>
             {
-                using var document = PdfiumDocument.Load(content);
+                using var document = PdfiumDocument.Load(content, _password);
                 return LabelRasterizer.RenderRegionPng(document, candidate, 200);
             }).ConfigureAwait(true);
 

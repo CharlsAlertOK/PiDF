@@ -108,6 +108,9 @@ Comprobado de punta a punta con un usuario de prueba, que luego se borró:
 | Webhook sin firma | 400 |
 | `checkout`, `portal` y `session-revoke` sin sesión | 401 |
 
-Queda pendiente activar el **portal de cliente** en Stripe
-(**Settings → Billing → Customer portal**) para que «Cambiar tarjeta o
-cancelar» funcione.
+**Actualización (15 de diciembre de 2026):** el portal de cliente **ya está activado** con
+cambio de plan (Puntos e Ilimitado, mensual y anual), cancelación, facturas y tarjeta.
+También se corrigió `stripe-webhook`: la API nueva de Stripe (`2026-11-18.endive`) ya no
+trae `current_period_end` en la suscripción sino en `items.data[]`, y el cálculo antiguo
+daba `RangeError: Invalid time value` (HTTP 500 en cada `customer.subscription.updated`).
+Ahora `finDePeriodo()` mira los elementos y, si no, el sitio antiguo.

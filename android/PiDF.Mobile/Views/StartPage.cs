@@ -328,9 +328,11 @@ public sealed class StartPage : ContentPage
 
             var contenido = memoria.ToArray();
 
-            await Navigation.PushAsync(new ViewerPage(archivo.FileName, contenido));
+            // Primero los recientes (usan PDFium en segundo plano) y después el
+            // visor (renderiza al aparecer): así el motor no se toca en dos hilos.
             await Recientes.GuardarAsync(archivo.FileName, contenido);
             RefrescarRecientes();
+            await Navigation.PushAsync(new ViewerPage(archivo.FileName, contenido));
             _estado.Text = string.Empty;
         }
         catch (Exception exception)
@@ -347,9 +349,9 @@ public sealed class StartPage : ContentPage
             var pdf = PdfPageOperations.CreateBlankDocument();
             const string nombre = "Hoja en blanco.pdf";
 
-            await Navigation.PushAsync(new ViewerPage(nombre, pdf));
             await Recientes.GuardarAsync(nombre, pdf);
             RefrescarRecientes();
+            await Navigation.PushAsync(new ViewerPage(nombre, pdf));
 
             _estado.Text = "Hoja en blanco creada.";
         }
@@ -391,9 +393,9 @@ public sealed class StartPage : ContentPage
             _estado.Text = "Montando el PDF…";
             var pdf = ImageToPdf.FromJpegsFitToPage(paginas, 612, 792);
 
-            await Navigation.PushAsync(new ViewerPage("Fotos.pdf", pdf));
             await Recientes.GuardarAsync("Fotos.pdf", pdf);
             RefrescarRecientes();
+            await Navigation.PushAsync(new ViewerPage("Fotos.pdf", pdf));
 
             _estado.Text = string.Create(CultureInfo.CurrentCulture, $"PDF creado con {paginas.Count} página(s).");
         }
@@ -405,7 +407,7 @@ public sealed class StartPage : ContentPage
 
     /// <summary>
     /// Deja cualquier foto como JPEG razonable (máximo 2000 px de lado). Si ya es un
-    /// JPEG pequeño se incrusta tal cual, sin recomprimir.
+    /// JPEG pequeño y derecho se incrusta tal cual, sin recomprimir.
     /// </summary>
     private static async Task<byte[]> APdfJpegAsync(Stream origen)
     {
@@ -416,16 +418,136 @@ public sealed class StartPage : ContentPage
         if (datos.Length > 4 && datos[0] == 0xFF && datos[1] == 0xD8)
         {
             var (ancho, alto) = ImageToPdf.ReadJpegSize(datos);
+
+#if ANDROID
+            // Las fotos verticales de la cámara guardan la orientación en el EXIF y
+            // vienen giradas: si no se corrige, salen tumbadas en el PDF.
+            var orientacion = LeerOrientacionExif(datos);
+            if (Math.Max(ancho, alto) <= 2000 && orientacion == OrientacionNormal)
+            {
+                return datos;
+            }
+
+            return await ReencodificarJpegAsync(datos, orientacion);
+#else
             if (Math.Max(ancho, alto) <= 2000)
             {
                 return datos;
             }
+#endif
         }
 
-        using var imagen = Microsoft.Maui.Graphics.Platform.PlatformImage.FromStream(new MemoryStream(datos));
+        using var fuente = new MemoryStream(datos);
+        using var imagen = Microsoft.Maui.Graphics.Platform.PlatformImage.FromStream(fuente)
+            ?? throw new InvalidOperationException("No se pudo leer la foto elegida.");
         using var reducida = imagen.Downsize(2000, disposeOriginal: false);
         using var salida = new MemoryStream();
         reducida.Save(salida, ImageFormat.Jpeg, 0.85f);
         return salida.ToArray();
     }
+
+#if ANDROID
+    // El binding de .NET para Android no expone las constantes ORIENTATION_* de
+    // ExifInterface (solo las etiquetas TAG_*), así que se usan los valores EXIF:
+    // 1 normal, 2 espejo, 3 giro 180, 4 volteo vertical, 5 transponer,
+    // 6 giro 90, 7 transversal, 8 giro 270.
+    private const int OrientacionNormal = 1;
+    private const int OrientacionVolteoHorizontal = 2;
+    private const int OrientacionRotar180 = 3;
+    private const int OrientacionVolteoVertical = 4;
+    private const int OrientacionTransponer = 5;
+    private const int OrientacionRotar90 = 6;
+    private const int OrientacionTransversal = 7;
+    private const int OrientacionRotar270 = 8;
+
+    /// <summary>Orientación del EXIF de un JPEG, o «normal» si no se puede leer.</summary>
+    private static int LeerOrientacionExif(byte[] datos)
+    {
+        try
+        {
+            using var flujo = new MemoryStream(datos);
+            var exif = new Android.Media.ExifInterface(flujo);
+            return exif.GetAttributeInt(
+                Android.Media.ExifInterface.TagOrientation,
+                OrientacionNormal);
+        }
+        catch (Exception)
+        {
+            return OrientacionNormal;
+        }
+    }
+
+    /// <summary>Re-encoda el JPEG con la orientación del EXIF aplicada y 2000 px como máximo.</summary>
+    private static async Task<byte[]> ReencodificarJpegAsync(byte[] datos, int orientacion)
+        => await Task.Run(() =>
+        {
+            var medidas = new Android.Graphics.BitmapFactory.Options { InJustDecodeBounds = true };
+            using (var flujo = new MemoryStream(datos))
+            {
+                _ = Android.Graphics.BitmapFactory.DecodeStream(flujo, null, medidas);
+            }
+
+            var muestra = 1;
+            while (Math.Max(medidas.OutWidth, medidas.OutHeight) / (muestra * 2) >= 2000)
+            {
+                muestra *= 2;
+            }
+
+            Android.Graphics.Bitmap? original = null;
+            Android.Graphics.Bitmap? girado = null;
+            try
+            {
+                using var flujo = new MemoryStream(datos);
+                original = Android.Graphics.BitmapFactory.DecodeStream(
+                    flujo,
+                    null,
+                    new Android.Graphics.BitmapFactory.Options { InSampleSize = muestra })
+                    ?? throw new InvalidOperationException("No se pudo decodificar la foto.");
+
+                var matriz = new Android.Graphics.Matrix();
+                switch (orientacion)
+                {
+                    case OrientacionVolteoHorizontal:
+                        matriz.SetScale(-1, 1);
+                        break;
+                    case OrientacionRotar180:
+                        matriz.SetRotate(180);
+                        break;
+                    case OrientacionVolteoVertical:
+                        matriz.SetRotate(180);
+                        matriz.PostScale(-1, 1);
+                        break;
+                    case OrientacionTransponer:
+                        matriz.SetRotate(90);
+                        matriz.PostScale(-1, 1);
+                        break;
+                    case OrientacionRotar90:
+                        matriz.SetRotate(90);
+                        break;
+                    case OrientacionTransversal:
+                        matriz.SetRotate(-90);
+                        matriz.PostScale(-1, 1);
+                        break;
+                    case OrientacionRotar270:
+                        matriz.SetRotate(-90);
+                        break;
+                }
+
+                girado = Android.Graphics.Bitmap.CreateBitmap(original, 0, 0, original.Width, original.Height, matriz, true);
+
+                using var salida = new MemoryStream();
+                if (!girado.Compress(Android.Graphics.Bitmap.CompressFormat.Jpeg!, 85, salida))
+                {
+                    throw new InvalidOperationException("No se pudo volver a comprimir la foto.");
+                }
+
+                return salida.ToArray();
+            }
+            finally
+            {
+                girado?.Dispose();
+                original?.Dispose();
+            }
+        });
+#endif
 }

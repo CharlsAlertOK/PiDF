@@ -111,6 +111,9 @@ internal sealed class FirmasSheet : ContentPage
             Content = contenido,
         };
 
+        // Absorbe los toques dentro del diálogo para que no burbujeen al fondo y lo cierren.
+        marco.GestureRecognizers.Add(new TapGestureRecognizer());
+
         var fondo = new Grid
         {
             Padding = new Thickness(14),
@@ -227,7 +230,16 @@ internal sealed class FirmasSheet : ContentPage
         }
 
         _cerrando = true;
-        await Navigation.PopModalAsync(true).ConfigureAwait(true);
-        _elegida.TrySetResult(indice);
+        try
+        {
+            if (Navigation.ModalStack.Count > 0)
+            {
+                await Navigation.PopModalAsync(true).ConfigureAwait(true);
+            }
+        }
+        finally
+        {
+            _elegida.TrySetResult(indice);
+        }
     }
 }

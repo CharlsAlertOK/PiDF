@@ -86,7 +86,7 @@ internal static class Program
             return Fail("Falta el archivo de entrada.");
         }
 
-        using var document = PdfiumDocument.LoadFile(positional[0]);
+        using var document = PdfiumDocument.LoadFile(positional[0], CommandLine.Value(args, "--password"));
         Console.WriteLine($"Archivo:  {positional[0]}");
         Console.WriteLine($"Páginas:  {document.PageCount}");
 
@@ -106,13 +106,13 @@ internal static class Program
         var positional = CommandLine.Positional(args);
         if (positional.Count < 2)
         {
-            return Fail("Uso: pidf render <entrada.pdf> <salida.png> [--page N] [--dpi N]");
+            return Fail("Uso: pidf render <entrada.pdf> <salida.png> [--page N] [--dpi N] [--password clave]");
         }
 
         var pageIndex = CommandLine.Integer(args, "--page", 1) - 1;
         var dpi = CommandLine.Double(args, "--dpi", 96);
 
-        using var document = PdfiumDocument.LoadFile(positional[0]);
+        using var document = PdfiumDocument.LoadFile(positional[0], CommandLine.Value(args, "--password"));
         if (pageIndex < 0 || pageIndex >= document.PageCount)
         {
             return Fail($"La página {pageIndex + 1} no existe (el documento tiene {document.PageCount}).");
@@ -137,13 +137,13 @@ internal static class Program
         var positional = CommandLine.Positional(args);
         if (positional.Count < 1)
         {
-            return Fail("Uso: pidf text <entrada.pdf> [--page N] [--out archivo.txt]");
+            return Fail("Uso: pidf text <entrada.pdf> [--page N] [--out archivo.txt] [--password clave]");
         }
 
         var pageNumber = (int)CommandLine.Double(args, "--page", 0);
         var destination = CommandLine.Value(args, "--out");
 
-        using var document = PdfiumDocument.Load(File.ReadAllBytes(positional[0]));
+        using var document = PdfiumDocument.Load(File.ReadAllBytes(positional[0]), CommandLine.Value(args, "--password"));
         var pages = pageNumber > 0
             ? new[] { pageNumber - 1 }
             : Enumerable.Range(0, document.PageCount).ToArray();
@@ -182,14 +182,14 @@ internal static class Program
         var positional = CommandLine.Positional(args);
         if (positional.Count < 2)
         {
-            return Fail("Uso: pidf find <entrada.pdf> \"texto\" [--case] [--whole]");
+            return Fail("Uso: pidf find <entrada.pdf> \"texto\" [--case] [--whole] [--password clave]");
         }
 
         var query = positional[1];
         var matchCase = CommandLine.HasFlag(args, "--case");
         var wholeWord = CommandLine.HasFlag(args, "--whole");
 
-        using var document = PdfiumDocument.Load(File.ReadAllBytes(positional[0]));
+        using var document = PdfiumDocument.Load(File.ReadAllBytes(positional[0]), CommandLine.Value(args, "--password"));
 
         var hits = new List<PdfSearchHit>();
         for (var pageIndex = 0; pageIndex < document.PageCount; pageIndex++)
@@ -234,14 +234,14 @@ internal static class Program
         var positional = CommandLine.Positional(args);
         if (positional.Count < 1)
         {
-            return Fail("Uso: pidf diagnose <entrada.pdf> [--page N] [--size 4x6]");
+            return Fail("Uso: pidf diagnose <entrada.pdf> [--page N] [--size 4x6] [--password clave]");
         }
 
         var pageNumber = (int)CommandLine.Double(args, "--page", 0);
         var labelSize = CommandLine.ParseLabelSize(args, LabelSize.FourBySix);
         var options = new LabelDetectionOptions { LabelSize = labelSize };
 
-        using var document = PdfiumDocument.Load(File.ReadAllBytes(positional[0]));
+        using var document = PdfiumDocument.Load(File.ReadAllBytes(positional[0]), CommandLine.Value(args, "--password"));
         var pages = pageNumber > 0
             ? new[] { pageNumber - 1 }
             : Enumerable.Range(0, document.PageCount).ToArray();
@@ -303,7 +303,7 @@ internal static class Program
         var positional = CommandLine.Positional(args);
         if (positional.Count < 1)
         {
-            return Fail("Uso: pidf labels <entrada.pdf> [--out carpeta] [--size 4x6] [--png] [--separate] [--no-rotate] [--printer nombre] [--print]");
+            return Fail("Uso: pidf labels <entrada.pdf> [--out carpeta] [--size 4x6] [--png] [--separate] [--no-rotate] [--printer nombre] [--print] [--password clave]");
         }
 
         var input = positional[0];
@@ -317,11 +317,12 @@ internal static class Program
         var print = CommandLine.HasFlag(args, "--print");
         var printerName = CommandLine.Value(args, "--printer");
         var rotate = !CommandLine.HasFlag(args, "--no-rotate");
-        var exportOptions = new LabelExportOptions { LabelSize = labelSize, RotateToFitLabel = rotate };
+        var password = CommandLine.Value(args, "--password");
+        var exportOptions = new LabelExportOptions { LabelSize = labelSize, RotateToFitLabel = rotate, Password = password };
 
         var source = File.ReadAllBytes(input);
 
-        using var document = PdfiumDocument.Load(source);
+        using var document = PdfiumDocument.Load(source, password);
         var options = new LabelDetectionOptions { LabelSize = labelSize, Margin = margin };
         var detected = LabelDetector.DetectDocument(document, options, cancellationToken: CancellationToken.None);
         var labels = LabelDetector.Order(detected.Where(label => label.Confidence >= minimumConfidence)).ToList();

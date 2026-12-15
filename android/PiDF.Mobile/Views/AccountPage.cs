@@ -55,6 +55,9 @@ public sealed class AccountPage : ContentPage
     private SupabaseClient? _cliente;
     private CloudPrintService? _servicio;
 
+    /// <summary>Una sola operación de sesión a la vez: restaurar y entrar no deben pisarse.</summary>
+    private readonly SemaphoreSlim _sesion = new(1, 1);
+
     public AccountPage()
     {
         Title = "Cuenta";
@@ -189,8 +192,19 @@ public sealed class AccountPage : ContentPage
         return grid;
     }
 
+    protected override void OnDisappearing()
+    {
+        base.OnDisappearing();
+
+        // El cliente es de esta página: al salir se libera.
+        _cliente?.Dispose();
+        _cliente = null;
+        _servicio = null;
+    }
+
     private async Task RestaurarAsync()
     {
+        await _sesion.WaitAsync();
         try
         {
             var token = await SecureStorage.Default.GetAsync(Nube.ClaveToken);
@@ -201,6 +215,7 @@ public sealed class AccountPage : ContentPage
             }
 
             _estado.Text = "Continuando la sesión…";
+            _cliente?.Dispose();
             _cliente = Nube.CrearCliente();
             var sesion = await _cliente.ResumeAsync(token, CancellationToken.None);
             await CompletarSesionAsync(sesion);
@@ -211,6 +226,10 @@ public sealed class AccountPage : ContentPage
             _cliente = null;
             _estado.Text = $"No se pudo continuar la sesión: {exception.Message}";
         }
+        finally
+        {
+            _sesion.Release();
+        }
     }
 
     private async Task EntrarAsync()
@@ -220,9 +239,11 @@ public sealed class AccountPage : ContentPage
             return;
         }
 
+        await _sesion.WaitAsync();
         try
         {
             _estado.Text = "Entrando…";
+            _cliente?.Dispose();
             _cliente = Nube.CrearCliente();
             var sesion = await _cliente.SignInAsync(_correo.Text.Trim(), _clave.Text, CancellationToken.None);
             _clave.Text = string.Empty;
@@ -231,6 +252,10 @@ public sealed class AccountPage : ContentPage
         catch (Exception exception)
         {
             _estado.Text = $"No se pudo entrar: {exception.Message}";
+        }
+        finally
+        {
+            _sesion.Release();
         }
     }
 
@@ -248,9 +273,11 @@ public sealed class AccountPage : ContentPage
             return;
         }
 
+        await _sesion.WaitAsync();
         try
         {
             _estado.Text = "Creando la cuenta…";
+            _cliente?.Dispose();
             _cliente = Nube.CrearCliente();
             var sesion = await _cliente.SignUpAsync(_correo.Text.Trim(), _clave.Text, CancellationToken.None);
             _clave.Text = string.Empty;
@@ -268,6 +295,10 @@ public sealed class AccountPage : ContentPage
         catch (Exception exception)
         {
             _estado.Text = $"No se pudo crear la cuenta: {exception.Message}";
+        }
+        finally
+        {
+            _sesion.Release();
         }
     }
 
@@ -289,15 +320,19 @@ public sealed class AccountPage : ContentPage
             return;
         }
 
+        await _sesion.WaitAsync();
+        SupabaseClient? cliente = null;
         try
         {
             _estado.Text = "Enviando el código…";
-            var cliente = Nube.CrearCliente();
+            cliente = Nube.CrearCliente();
             await cliente.RequestPasswordResetCodeAsync(correo.Trim(), CancellationToken.None);
 
             var codigo = await DisplayPromptAsync("Código del correo", "Escribe el código que acaba de llegar.", "Seguir", "Cancelar", "código", 20);
             if (string.IsNullOrWhiteSpace(codigo))
             {
+                cliente.Dispose();
+                cliente = null;
                 return;
             }
 
@@ -306,6 +341,8 @@ public sealed class AccountPage : ContentPage
             var nueva = await DisplayPromptAsync("Contraseña nueva", "Escribe la nueva contraseña.", "Cambiar", "Cancelar", "contraseña nueva", 60);
             if (string.IsNullOrWhiteSpace(nueva))
             {
+                cliente.Dispose();
+                cliente = null;
                 return;
             }
 
@@ -313,12 +350,18 @@ public sealed class AccountPage : ContentPage
 
             _cliente?.Dispose();
             _cliente = cliente;
+            cliente = null;
             await CompletarSesionAsync(sesion);
             _estado.Text = "Contraseña cambiada. Ya estás dentro.";
         }
         catch (Exception exception)
         {
+            cliente?.Dispose();
             _estado.Text = $"No se pudo recuperar la contraseña: {exception.Message}";
+        }
+        finally
+        {
+            _sesion.Release();
         }
     }
 
@@ -730,7 +773,7 @@ public sealed class AccountPage : ContentPage
             if (etiqueta)
             {
                 _estado.Text = "Buscando etiquetas 4×6 en el documento…";
-                aEnviar.AddRange(Nube.RecortarEtiquetas(archivo.FileName, bytes));
+                aEnviar.AddRange(await Task.Run(() => Nube.RecortarEtiquetas(archivo.FileName, bytes)));
             }
 
             if (aEnviar.Count == 0)
@@ -905,6 +948,7 @@ public sealed class AccountPage : ContentPage
         _impresoras.Items.Clear();
         _impresoras.SelectedIndex = -1;
         _listaImpresoras.Clear();
+        _disponibles.Clear();
         _historial.Clear();
         _listaDispositivos.Clear();
         _resumenHistorial.Text = string.Empty;

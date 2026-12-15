@@ -21,6 +21,7 @@ public sealed partial class LabelAssistantViewModel : ObservableObject, IDisposa
     private const double PreviewDpi = 120;
 
     private readonly byte[] _source;
+    private readonly string? _password;
     private readonly AppSettings _settings;
     private readonly SemaphoreSlim _documentGate = new(1, 1);
 
@@ -52,9 +53,10 @@ public sealed partial class LabelAssistantViewModel : ObservableObject, IDisposa
     [ObservableProperty]
     private bool _hasResults;
 
-    public LabelAssistantViewModel(byte[] source, string documentName, AppSettings settings)
+    public LabelAssistantViewModel(byte[] source, string documentName, AppSettings settings, string? password = null)
     {
         _source = source;
+        _password = password;
         _settings = settings;
         DocumentName = documentName;
 
@@ -183,7 +185,7 @@ public sealed partial class LabelAssistantViewModel : ObservableObject, IDisposa
         try
         {
             _document?.Dispose();
-            _document = PdfiumDocument.Load(_source);
+            _document = PdfiumDocument.Load(_source, _password);
 
             var found = LabelDetector.DetectDocument(_document, settings, cancellationToken: cancellationToken);
             return LabelDetector.Deduplicate(found);
@@ -282,6 +284,10 @@ public sealed partial class LabelAssistantViewModel : ObservableObject, IDisposa
     private List<LabelCandidate> SelectedCandidates()
         => Labels.Where(item => item.IsSelected).Select(item => item.Candidate).ToList();
 
+    /// <summary>Opciones de exportación con la contraseña del documento, si lo abrió con una.</summary>
+    private LabelExportOptions Opciones()
+        => new() { LabelSize = SelectedSize.Size, Password = _password };
+
     [RelayCommand]
     private async Task PrintSelected()
     {
@@ -300,7 +306,7 @@ public sealed partial class LabelAssistantViewModel : ObservableObject, IDisposa
             var pdf = LabelExtractor.CreateDocument(
                 _source,
                 candidates,
-                new LabelExportOptions { LabelSize = SelectedSize.Size });
+                Opciones());
 
             var result = await Task.Run(() => PdfPrinter.Print(
                 pdf,
@@ -361,7 +367,7 @@ public sealed partial class LabelAssistantViewModel : ObservableObject, IDisposa
             var pdf = LabelExtractor.CreateDocument(
                 _source,
                 candidates,
-                new LabelExportOptions { LabelSize = SelectedSize.Size });
+                Opciones());
 
             await File.WriteAllBytesAsync(dialog.FileName, pdf).ConfigureAwait(true);
             Status = $"Guardado: {dialog.FileName}";
@@ -402,7 +408,7 @@ public sealed partial class LabelAssistantViewModel : ObservableObject, IDisposa
             var pdf = LabelExtractor.CreateDocument(
                 _source,
                 candidates,
-                new LabelExportOptions { LabelSize = SelectedSize.Size });
+                Opciones());
 
             var prefix = Path.GetFileNameWithoutExtension(DocumentName);
             var paths = await Task.Run(
@@ -448,7 +454,7 @@ public sealed partial class LabelAssistantViewModel : ObservableObject, IDisposa
             var pdf = LabelExtractor.CreateDocument(
                 _source,
                 [item.Candidate],
-                new LabelExportOptions { LabelSize = SelectedSize.Size });
+                Opciones());
 
             File.WriteAllBytes(dialog.FileName, pdf);
             Status = $"Guardado: {dialog.FileName}";

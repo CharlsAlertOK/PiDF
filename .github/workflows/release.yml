@@ -139,10 +139,23 @@ jobs:
           if (-not [string]::IsNullOrWhiteSpace($env:KEYSTORE_BASE64)) {
             $keystore = Join-Path $env:RUNNER_TEMP 'pidf-android.keystore'
             [System.IO.File]::WriteAllBytes($keystore, [Convert]::FromBase64String($env:KEYSTORE_BASE64))
+
+            # El alias se lee del propio almacén (puede no llamarse «pidf»).
+            $alias = 'pidf'
+            $keytool = Get-Command keytool -ErrorAction SilentlyContinue
+            if ($keytool) {
+              $salida = & keytool -list -keystore $keystore -storepass $env:KEYSTORE_PASSWORD 2>&1
+              $linea = $salida | Select-String -Pattern '^([^,]+),\s.*PrivateKeyEntry' | Select-Object -First 1
+              if ($linea -and $linea.Matches.Count -gt 0) {
+                $alias = $linea.Matches[0].Groups[1].Value.Trim()
+              }
+            }
+            Write-Host "Firmando el APK con el alias $alias."
+
             $arguments += @(
               '-p:AndroidKeyStore=true',
               "-p:AndroidSigningKeyStore=$keystore",
-              '-p:AndroidSigningKeyAlias=pidf',
+              "-p:AndroidSigningKeyAlias=$alias",
               "-p:AndroidSigningKeyPass=$env:KEYSTORE_PASSWORD",
               "-p:AndroidSigningStorePass=$env:KEYSTORE_PASSWORD"
             )

@@ -1,8 +1,9 @@
 ﻿# πDF para Android (y después iOS)
 
-Aplicación móvil de πDF. La primera entrega es **la nube y el visor básico**; el
-editor completo llega después. Está pensada desde el principio para poder sacar la
-versión de iPhone sin reescribir nada.
+Aplicación móvil de πDF. Hoy incluye el visor con zoom, la nube y casi todas las
+herramientas de edición y seguridad del escritorio; lo que falta está en la lista de
+comprobación al final. Está pensada desde el principio para poder sacar la versión de
+iPhone sin reescribir nada.
 
 ## Por qué MAUI y no Flutter o Kotlin
 
@@ -39,6 +40,12 @@ verlo, sin cuenta y sin conexión; lo demás son opciones al lado.
    si no hay ninguna, se dice en vez de fallar. Si la impresora es de etiquetas,
    antes se recortan las 4×6 en el móvil, sin perder calidad.
 8. **Historial**: ver qué se ha impreso, descargar los archivos y borrar.
+9. **Editar el documento**: girar, mover, borrar, extraer, dividir, unir e insertar
+   páginas; añadir una página en blanco; anotar (resaltar, recuadro, flecha, lápiz y
+   nota); escribir texto; tapar y **redactar** zonas de verdad; **recortar** la hoja;
+   rellenar y aplanar formularios (y pasar sus datos a FDF); proteger con contraseña
+   AES-256; marca de agua, numeración y comprimir. El visor se dibuja nítido a la
+   resolución de la pantalla y tiene **zoom con pellizco o doble toque**.
 
 El móvil **envía**, no imprime: la impresión la hace el PC que esté como servidor.
 
@@ -46,7 +53,7 @@ El móvil **envía**, no imprime: la impresión la hace el PC que esté como ser
 
 | Necesidad | En Android |
 |---|---|
-| PDFium | `libpdfium.so` por arquitectura (`arm64-v8a`, `x86_64` para el emulador) |
+| PDFium | `libpdfium.so` por arquitectura (`arm64-v8a`, `x86_64` para el emulador y `armeabi-v7a` para móviles antiguos de 32 bits) |
 | Archivos | Selector del sistema (`FilePicker` de MAUI) |
 | Ajustes y sesión | `Preferences` de MAUI (token de renovación cifrado con el llavero de Android) |
 | Notificaciones | Opcional: aviso de trabajos pendientes |
@@ -135,8 +142,12 @@ android/
 - [x] Recortar una zona de la hoja con dos toques (recorte vectorial, sin rasterizar).
 - [x] Crear un PDF tamaño carta a partir de fotos, sin cuenta.
 - [x] Guardar el token de renovación de forma segura (`SecureStorage`).
-- [ ] Restablecer la contraseña con código por correo (pendiente de la clave SMTP).
-- [ ] OCR, formularios y compartir impresoras desde el móvil.
+- [x] Visor nítido a la resolución de la pantalla y zoom con pellizco y doble toque.
+- [x] Redactar zonas de verdad (borra el contenido y avisa de cuántos objetos quitó).
+- [x] Formularios: rellenar, aplanar e importar/exportar FDF.
+- [x] Proteger con contraseña AES-256, marca de agua, numeración y comprimir.
+- [x] Restablecer la contraseña con código por correo.
+- [ ] OCR y compartir impresoras desde el móvil.
 
 Las notas de todas las funciones y el diseño de la nube están en
 [../docs/funciones.md](../docs/funciones.md) y [../docs/nube.md](../docs/nube.md).

@@ -37,7 +37,18 @@ internal static class Nube
     /// <summary>Cliente con la sesión guardada, o null si no hay o ya no vale.</summary>
     public static async Task<SupabaseClient?> ConSesionAsync()
     {
-        var token = await SecureStorage.Default.GetAsync(ClaveToken);
+        string? token;
+        try
+        {
+            // Tras restaurar una copia de seguridad de Android el almacén seguro
+            // puede fallar: sin token se trata como sesión cerrada.
+            token = await SecureStorage.Default.GetAsync(ClaveToken);
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+
         if (string.IsNullOrWhiteSpace(token))
         {
             return null;
@@ -47,13 +58,34 @@ internal static class Nube
 
         try
         {
-            await cliente.ResumeAsync(token, CancellationToken.None);
+            var sesion = await cliente.ResumeAsync(token, CancellationToken.None);
+
+            // Supabase rota el token de refresco al retomarlo: si no se guarda el
+            // nuevo, la próxima vez la sesión ya no vale.
+            await GuardarTokenAsync(sesion.RefreshToken);
+
+            // Cada renovación posterior también rota el token: se guarda al vuelo.
+            cliente.SessionRefreshed += async (_, renovada) => await GuardarTokenAsync(renovada.RefreshToken);
+
             return cliente;
         }
         catch (Exception)
         {
             cliente.Dispose();
             return null;
+        }
+    }
+
+    /// <summary>Guarda el token de refresco. Si el almacén falla, la sesión sigue en memoria.</summary>
+    private static async Task GuardarTokenAsync(string token)
+    {
+        try
+        {
+            await SecureStorage.Default.SetAsync(ClaveToken, token);
+        }
+        catch (Exception)
+        {
+            // Sin guardar el token nuevo habrá que volver a entrar la próxima vez.
         }
     }
 
@@ -204,13 +236,13 @@ internal static class Nube
     /// perder calidad (el recorte es vectorial). Así al PC solo le llega lo que hay que
     /// imprimir y el resultado es idéntico al que se ve aquí.
     /// </summary>
-    public static List<(string Nombre, byte[] Contenido)> RecortarEtiquetas(string nombre, byte[] contenido)
+    public static List<(string Nombre, byte[] Contenido)> RecortarEtiquetas(string nombre, byte[] contenido, string? password = null)
     {
         var resultado = new List<(string Nombre, byte[] Contenido)>();
 
         try
         {
-            using var documento = PdfiumDocument.Load(contenido);
+            using var documento = PdfiumDocument.Load(contenido, password);
 
             var detectadas = LabelDetector
                 .Order(LabelDetector.DetectDocument(
@@ -227,7 +259,12 @@ internal static class Nube
             var recortadas = LabelExtractor.CreateSeparateDocuments(
                 contenido,
                 detectadas,
-                new LabelExportOptions { LabelSize = LabelSize.FourBySix, RotateToFitLabel = true });
+                new LabelExportOptions
+                {
+                    LabelSize = LabelSize.FourBySix,
+                    RotateToFitLabel = true,
+                    Password = password,
+                });
 
             var baseNombre = System.IO.Path.GetFileNameWithoutExtension(nombre);
             for (var i = 0; i < recortadas.Count; i++)

@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-  <application android:allowBackup="true"
+  <!-- allowBackup="false": la copia de seguridad de Android dejaba SecureStorage
+       inservible al restaurarla (el almacén cifrado queda huérfano y la sesión
+       de la nube ya no se puede recuperar). -->
+  <application android:allowBackup="false"
                android:icon="@mipmap/appicon"
                android:roundIcon="@mipmap/appicon_round"
                android:supportsRtl="true" />

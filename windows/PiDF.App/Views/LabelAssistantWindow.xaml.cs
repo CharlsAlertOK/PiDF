@@ -6,11 +6,11 @@ namespace PiDF.App.Views;
 /// <summary>Asistente para detectar, revisar e imprimir etiquetas.</summary>
 public partial class LabelAssistantWindow : Window
 {
-    public LabelAssistantWindow(byte[] source, string documentName, Settings.AppSettings settings)
+    public LabelAssistantWindow(byte[] source, string documentName, Settings.AppSettings settings, string? password = null)
     {
         InitializeComponent();
 
-        DataContext = new LabelAssistantViewModel(source, documentName, settings);
+        DataContext = new LabelAssistantViewModel(source, documentName, settings, password);
 
         this.ClampToWorkArea();
         Loaded += OnLoaded;

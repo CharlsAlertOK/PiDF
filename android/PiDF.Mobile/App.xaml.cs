@@ -29,6 +29,17 @@ public partial class App : Application
     /// </summary>
     public async Task AbrirPdfAsync(string nombre, byte[] contenido, bool ofrecerImprimir = false)
     {
+        // Primero el historial (usa PDFium en segundo plano) y después el visor,
+        // que renderiza al aparecer: así el motor no se toca en dos hilos a la vez.
+        try
+        {
+            await Recientes.GuardarAsync(nombre, contenido);
+        }
+        catch (Exception)
+        {
+            // Sin historial se puede seguir viendo el documento.
+        }
+
         ViewerPage? visor = null;
 
         for (var intento = 0; intento < 20; intento++)
@@ -57,15 +68,6 @@ public partial class App : Application
         if (visor is null)
         {
             return;
-        }
-
-        try
-        {
-            await Recientes.GuardarAsync(nombre, contenido);
-        }
-        catch (Exception)
-        {
-            // Sin historial se puede seguir viendo el documento.
         }
 
         if (!ofrecerImprimir)

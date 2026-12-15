@@ -17,7 +17,13 @@ namespace PiDF.Mobile.Views;
 public sealed class ViewerPage : ContentPage
 {
     private const int MaximoPaginas = 40;
-    private const int AnchoMaximo = 1600;
+
+    /// <summary>Ancho máximo de render en píxeles físicos (no DIPs): evita gastar memoria
+    /// de más en pantallas enormes sin perder nitidez en las normales.</summary>
+    private const int AnchoMaximo = 2000;
+
+    private const double ZoomMinimo = 1.0;
+    private const double ZoomMaximo = 4.0;
     private const string ClaveFirma = "pidf.firma";
     private const string ClaveFirmas = "pidf.firmas";
 
@@ -84,6 +90,31 @@ public sealed class ViewerPage : ContentPage
     };
 
     private readonly List<Point> _arrastrePuntos = [];
+    private readonly SemaphoreSlim _render = new(1, 1);
+    private bool _cargado;
+
+    // Zoom de todo el documento (pellizco o doble toque). Las páginas se redimensionan
+    // para que el ScrollView siga midiendo bien el contenido al ampliar.
+    private double _zoom = 1.0;
+    private readonly List<(double Ancho, double Alto)> _tamanosBase = [];
+    private DateTime _ultimoToque = DateTime.MinValue;
+    private Point _ultimoToquePunto;
+    private int _toqueMarca;
+    private CancellationTokenSource? _zoomAviso;
+
+    /// <summary>Aviso breve del nivel de zoom, sobre el documento.</summary>
+    private readonly Label _zoomIndicador = new()
+    {
+        TextColor = Colors.White,
+        BackgroundColor = Color.FromArgb("#D91B2128"),
+        FontSize = 13,
+        Padding = new Thickness(14, 5),
+        Margin = new Thickness(0, 56, 0, 0),
+        HorizontalOptions = LayoutOptions.Center,
+        VerticalOptions = LayoutOptions.Start,
+        InputTransparent = true,
+        IsVisible = false,
+    };
 
     public ViewerPage(string nombre, byte[] contenido)
     {
@@ -99,6 +130,7 @@ public sealed class ViewerPage : ContentPage
 
         _lienzo = new ScrollView
         {
+            Orientation = ScrollOrientation.Both,
             Content = new VerticalStackLayout
             {
                 Padding = 12,
@@ -127,6 +159,7 @@ public sealed class ViewerPage : ContentPage
 
         raiz.Add(_barraSuperior, 0, 0);
         raiz.Add(_lienzo, 0, 1);
+        raiz.Add(_zoomIndicador, 0, 1);
         raiz.Add(_barraInferior, 0, 2);
 
         Content = raiz;
@@ -463,6 +496,15 @@ public sealed class ViewerPage : ContentPage
             case "Compartir el PDF":
                 await ShareAsync(_contenido, _nombre);
                 break;
+            case "Buscar":
+                await SearchAsync();
+                break;
+            case "Girar":
+                await GirarAsync();
+                break;
+            case "Extraer":
+                await ExtractAsync();
+                break;
             case "Anotar":
                 await ChooseAnnotationAsync();
                 break;
@@ -550,8 +592,10 @@ public sealed class ViewerPage : ContentPage
 
             var nombre = $"{Path.GetFileNameWithoutExtension(_nombre)}-etiquetas.pdf";
 
-            await Navigation.PushAsync(new ViewerPage(nombre, soloEtiquetas));
+            // Primero los recientes y después el visor: así el motor no se usa
+            // en dos hilos a la vez (el visor renderiza al aparecer).
             await Recientes.GuardarAsync(nombre, soloEtiquetas);
+            await Navigation.PushAsync(new ViewerPage(nombre, soloEtiquetas));
 
             _estado.Text = etiquetas.Count == 1
                 ? "1 etiqueta extraída. Puedes imprimirla desde Más → Imprimir en el PC."
@@ -626,7 +670,9 @@ public sealed class ViewerPage : ContentPage
             var aEnviar = new List<(string Nombre, byte[] Contenido)>();
             if (esEtiqueta)
             {
-                aEnviar.AddRange(Nube.RecortarEtiquetas(_nombre, _contenido));
+                // La detección de etiquetas es pesada: fuera del hilo de la interfaz.
+                var clave = _clave;
+                aEnviar.AddRange(await Task.Run(() => Nube.RecortarEtiquetas(_nombre, _contenido, clave)));
             }
 
             if (aEnviar.Count == 0)
@@ -678,7 +724,7 @@ public sealed class ViewerPage : ContentPage
             await Task.Yield();
 
             IReadOnlyList<PdfSearchHit> coincidencias;
-            using (var documento = PdfiumDocument.Load(_contenido))
+            using (var documento = PdfiumDocument.Load(_contenido, _clave))
             {
                 coincidencias = documento.Search(consulta);
             }
@@ -772,7 +818,7 @@ public sealed class ViewerPage : ContentPage
     {
         try
         {
-            var parte = PdfPageOperations.Extract(_contenido, [_paginaActual]);
+            var parte = PdfPageOperations.Extract(_contenido, [_paginaActual], _clave);
             var nombre = $"{Path.GetFileNameWithoutExtension(_nombre)}-pagina{_paginaActual + 1}.pdf";
             await ShareAsync(parte, nombre);
             _estado.Text = string.Create(
@@ -782,6 +828,26 @@ public sealed class ViewerPage : ContentPage
         catch (Exception exception)
         {
             _estado.Text = $"No se pudo extraer: {exception.Message}";
+        }
+    }
+
+    /// <summary>Gira la página actual un cuarto de vuelta en el sentido de las agujas del reloj.</summary>
+    private async Task GirarAsync()
+    {
+        try
+        {
+            _estado.Text = "Girando…";
+            await Task.Yield();
+
+            _contenido = PdfPageOperations.Rotate(_contenido, _paginaActual, 1, _clave);
+            _pintadas.Clear();
+
+            await RenderAsync();
+            _estado.Text = $"Página {_paginaActual + 1} girada 90°. Comparte el PDF para guardar el cambio.";
+        }
+        catch (Exception exception)
+        {
+            _estado.Text = $"No se pudo girar: {exception.Message}";
         }
     }
 
@@ -859,7 +925,7 @@ public sealed class ViewerPage : ContentPage
                     indices.Add(i);
                 }
 
-                var parte = PdfPageOperations.Extract(_contenido, indices);
+                var parte = PdfPageOperations.Extract(_contenido, indices, _clave);
                 var sufijo = primero == ultimo
                     ? string.Create(CultureInfo.CurrentCulture, $"pagina{primero + 1:00}")
                     : string.Create(CultureInfo.CurrentCulture, $"{primero + 1:00}-{ultimo + 1:00}");
@@ -931,7 +997,8 @@ public sealed class ViewerPage : ContentPage
 
         if (confirmar)
         {
-            Apply("Borrando…", () => PdfPageOperations.Delete(_contenido, [_paginaActual]));
+            _pintadas.Clear();
+            Apply("Borrando…", () => PdfPageOperations.Delete(_contenido, [_paginaActual], _clave));
         }
     }
 
@@ -1058,7 +1125,7 @@ public sealed class ViewerPage : ContentPage
             using var memoria = new MemoryStream();
             await origen.CopyToAsync(memoria);
 
-            _contenido = DocumentTools.Merge([_contenido, memoria.ToArray()]);
+            _contenido = DocumentTools.Merge([_contenido, memoria.ToArray()], _clave);
             _nombre = $"{Path.GetFileNameWithoutExtension(_nombre)}+{Path.GetFileNameWithoutExtension(elegido.FileName)}.pdf";
             Title = _nombre;
             await RenderAsync();
@@ -1206,6 +1273,63 @@ public sealed class ViewerPage : ContentPage
     private bool HerramientaDeToque
         => _modoEdicion is "texto" or "firma" || _pendiente == AnnotationKind.Note;
 
+    /// <summary>Aplica el zoom actual a todas las páginas (ancho y alto en DIPs).</summary>
+    private void AplicarZoom()
+    {
+        for (var i = 0; i < _imagenes.Count && i < _tamanosBase.Count; i++)
+        {
+            _imagenes[i].WidthRequest = _tamanosBase[i].Ancho * _zoom;
+            _imagenes[i].HeightRequest = _tamanosBase[i].Alto * _zoom;
+        }
+    }
+
+    /// <summary>Muestra un aviso breve con el nivel de zoom, que se apaga solo.</summary>
+    private void MostrarZoom()
+    {
+        _zoomIndicador.Text = $"Zoom {(int)Math.Round(_zoom * 100)} %";
+        _zoomIndicador.IsVisible = true;
+
+        _zoomAviso?.Cancel();
+        _zoomAviso = new CancellationTokenSource();
+        _ = OcultarZoomAsync(_zoomAviso.Token);
+    }
+
+    private async Task OcultarZoomAsync(CancellationToken token)
+    {
+        try
+        {
+            await Task.Delay(1100, token);
+            _zoomIndicador.IsVisible = false;
+        }
+        catch (TaskCanceledException)
+        {
+            // Otro cambio de zoom ha renovado el aviso.
+        }
+    }
+
+    /// <summary>Cambia el nivel de zoom y conserva la posición de lectura en proporción.</summary>
+    private async Task CambiarZoomAsync(double nuevoZoom)
+    {
+        nuevoZoom = Math.Clamp(nuevoZoom, ZoomMinimo, ZoomMaximo);
+        if (Math.Abs(nuevoZoom - _zoom) < 0.01)
+        {
+            return;
+        }
+
+        var anterior = _zoom;
+        var ratio = nuevoZoom / anterior;
+
+        _zoom = nuevoZoom;
+        AplicarZoom();
+        MostrarZoom();
+
+        // Lo que se estaba viendo sigue en la misma proporción de la pantalla.
+        if (_lienzo is not null)
+        {
+            await _lienzo.ScrollToAsync(_lienzo.ScrollX * ratio, _lienzo.ScrollY * ratio, false);
+        }
+    }
+
     /// <summary>
     /// Toque y arrastre sobre la página. Se engancha al evento nativo porque MAUI no
     /// da la posición del dedo al arrastrar. Con herramienta se queda el gesto, para
@@ -1218,6 +1342,21 @@ public sealed class ViewerPage : ContentPage
         Android.Views.View? vista = null;
         var inicio = default(Point);
 
+        // Android da las coordenadas del toque en píxeles físicos, pero las imágenes
+        // se miden en DIPs: se convierten aquí para que las cuentas cuadren en
+        // cualquier densidad de pantalla. Con zoom, además se normalizan al tamaño
+        // base de la página, para que las herramientas sigan apuntando al mismo sitio.
+        var densidad = Math.Max(0.1, DeviceDisplay.MainDisplayInfo.Density);
+        var pellizcoBase = 0.0;
+        var zoomInicial = 1.0;
+
+        double DistanciaEntreDedos(Android.Views.MotionEvent evento)
+        {
+            var dx = evento.GetX(1) - evento.GetX(0);
+            var dy = evento.GetY(1) - evento.GetY(0);
+            return Math.Sqrt((dx * dx) + (dy * dy));
+        }
+
         void AlTocar(object? sender, Android.Views.View.TouchEventArgs args)
         {
             var evento = args.Event;
@@ -1226,12 +1365,22 @@ public sealed class ViewerPage : ContentPage
                 return;
             }
 
-            var x = evento.GetX();
-            var y = evento.GetY();
+            var x = evento.GetX() / densidad / _zoom;
+            var y = evento.GetY() / densidad / _zoom;
 
             switch (evento.ActionMasked)
             {
                 case Android.Views.MotionEventActions.Down:
+                    // Pellizco directo (dos dedos ya apoyados): arranca el zoom.
+                    if (!HayHerramientaActiva && evento.PointerCount >= 2)
+                    {
+                        pellizcoBase = DistanciaEntreDedos(evento);
+                        zoomInicial = _zoom;
+                        vista?.Parent?.RequestDisallowInterceptTouchEvent(true);
+                        args.Handled = true;
+                        break;
+                    }
+
                     inicio = new Point(x, y);
                     _arrastrePuntos.Clear();
                     _arrastrePuntos.Add(inicio);
@@ -1247,7 +1396,35 @@ public sealed class ViewerPage : ContentPage
                     args.Handled = true;
                     break;
 
+                case Android.Views.MotionEventActions.PointerDown:
+                    // Al apoyar el segundo dedo (sin herramienta) arranca el pellizco.
+                    if (!HayHerramientaActiva && evento.PointerCount >= 2)
+                    {
+                        pellizcoBase = DistanciaEntreDedos(evento);
+                        zoomInicial = _zoom;
+                        vista?.Parent?.RequestDisallowInterceptTouchEvent(true);
+                        args.Handled = true;
+                    }
+
+                    break;
+
                 case Android.Views.MotionEventActions.Move:
+                    // Pellizco en curso: el zoom sigue a la distancia entre los dedos.
+                    if (!HayHerramientaActiva && pellizcoBase > 0 && evento.PointerCount >= 2)
+                    {
+                        var factor = DistanciaEntreDedos(evento) / pellizcoBase;
+                        var nuevoZoom = Math.Clamp(zoomInicial * factor, ZoomMinimo, ZoomMaximo);
+                        if (Math.Abs(nuevoZoom - _zoom) > 0.005)
+                        {
+                            _zoom = nuevoZoom;
+                            AplicarZoom();
+                            MostrarZoom();
+                        }
+
+                        args.Handled = true;
+                        break;
+                    }
+
                     if (HayHerramientaActiva)
                     {
                         _arrastrePuntos.Add(new Point(x, y));
@@ -1262,19 +1439,68 @@ public sealed class ViewerPage : ContentPage
                     _arrastrePuntos.Clear();
                     args.Handled = true;
 
+                    // Al levantar el último dedo termina el pellizco y el ScrollView
+                    // vuelve a poder desplazar.
+                    if (pellizcoBase > 0 && evento.PointerCount <= 1)
+                    {
+                        pellizcoBase = 0;
+                        vista?.Parent?.RequestDisallowInterceptTouchEvent(false);
+                    }
+
                     var corto = Math.Abs(x - inicio.X) < 18 && Math.Abs(y - inicio.Y) < 18;
 
-                    // Un toque corto coloca las herramientas que van a un punto
-                    // (texto, nota, firma) y, sin herramienta, saca la barra o abre
-                    // la nota que haya debajo.
-                    if (!HayHerramientaActiva || (corto && HerramientaDeToque))
+                    // Sin herramienta: doble toque cambia el zoom y el toque simple
+                    // (confirmado tras un instante) saca la barra o abre la nota.
+                    if (!HayHerramientaActiva)
                     {
-                        if (corto)
+                        if (!corto)
                         {
-                            MainThread.BeginInvokeOnMainThread(async () =>
-                                await OnToqueAsync(pageIndex, fin, anchoPintado, altoPintado));
+                            break;
                         }
 
+                        var ahora = DateTime.UtcNow;
+                        var esDobleToque = (ahora - _ultimoToque) < TimeSpan.FromMilliseconds(300)
+                            && Math.Abs(x - _ultimoToquePunto.X) < 40
+                            && Math.Abs(y - _ultimoToquePunto.Y) < 40;
+
+                        _ultimoToque = ahora;
+                        _ultimoToquePunto = fin;
+
+                        if (esDobleToque)
+                        {
+                            _ultimoToque = DateTime.MinValue;
+                            _toqueMarca++;
+                            MainThread.BeginInvokeOnMainThread(async () =>
+                                await CambiarZoomAsync(Math.Abs(_zoom - 1.0) < 0.05 ? 2.5 : 1.0));
+                            break;
+                        }
+
+                        // El toque simple se confirma solo si no llega un segundo toque.
+                        var marca = ++_toqueMarca;
+                        _ = Task.Run(async () =>
+                        {
+                            try
+                            {
+                                await Task.Delay(320);
+                                if (Volatile.Read(ref _toqueMarca) == marca)
+                                {
+                                    MainThread.BeginInvokeOnMainThread(async () =>
+                                        await OnToqueAsync(pageIndex, fin, anchoPintado, altoPintado));
+                                }
+                            }
+                            catch (Exception)
+                            {
+                                // Un toque que ya no se puede atender no debe romper nada.
+                            }
+                        });
+                        break;
+                    }
+
+                    // Con herramienta: toque corto para las de un punto, arrastre para el resto.
+                    if (corto && HerramientaDeToque)
+                    {
+                        MainThread.BeginInvokeOnMainThread(async () =>
+                            await OnToqueAsync(pageIndex, fin, anchoPintado, altoPintado));
                         break;
                     }
 
@@ -1282,7 +1508,21 @@ public sealed class ViewerPage : ContentPage
                         await OnArrastreAsync(pageIndex, inicio, fin, puntos, anchoPintado, altoPintado));
                     break;
 
+                case Android.Views.MotionEventActions.PointerUp:
+                    // Queda un solo dedo: se acaba el pellizco y el ScrollView puede
+                    // volver a desplazar con él.
+                    if (pellizcoBase > 0 && evento.PointerCount <= 1)
+                    {
+                        pellizcoBase = 0;
+                        vista?.Parent?.RequestDisallowInterceptTouchEvent(false);
+                    }
+
+                    args.Handled = true;
+                    break;
+
                 case Android.Views.MotionEventActions.Cancel:
+                    pellizcoBase = 0;
+                    vista?.Parent?.RequestDisallowInterceptTouchEvent(false);
                     _arrastrePuntos.Clear();
                     args.Handled = true;
                     break;
@@ -1373,7 +1613,102 @@ public sealed class ViewerPage : ContentPage
 
         if (_pendiente is { } tipo && tipo != AnnotationKind.Note)
         {
+            if (tipo == AnnotationKind.Ink)
+            {
+                // El lápiz sigue los puntos del dedo; un toque sin recorrido se
+                // convierte en un trazo mínimo con las dos esquinas del gesto.
+                var trazo = puntos.Count > 1 ? puntos : new List<Point> { inicio, fin };
+                await PlaceInkAsync(pageIndex, trazo, anchoPintado, altoPintado);
+                return;
+            }
+
             await PlaceAnnotationAsync(pageIndex, null, anchoPintado, altoPintado, zona);
+        }
+    }
+
+    /// <summary>Dibuja los trazos del lápiz como una anotación de tinta real en la página.</summary>
+    private async Task PlaceInkAsync(
+        int pageIndex,
+        IReadOnlyList<Point> puntos,
+        int anchoPintado,
+        int altoPintado)
+    {
+        if (puntos.Count < 2 || anchoPintado <= 0 || altoPintado <= 0)
+        {
+            return;
+        }
+
+        try
+        {
+            _estado.Text = "Dibujando…";
+            await Task.Yield();
+
+            const string color = "#C2185B";
+
+            byte[] actualizado;
+            IReadOnlyList<Annotation> anotaciones;
+
+            using (var documento = PdfiumDocument.Load(_contenido, _clave))
+            {
+                using var pagina = documento.LoadPage(pageIndex);
+
+                // El trazo viaja en coordenadas de la vista (DIPs, cero arriba):
+                // InkGeometry se encarga de pasarlas al PDF (cero abajo).
+                var trazos = new List<IReadOnlyList<InkPoint>>
+                {
+                    puntos.Select(punto => new InkPoint(punto.X, punto.Y)).ToList(),
+                };
+
+                var minX = double.MaxValue;
+                var maxX = double.MinValue;
+                var minY = double.MaxValue;
+                var maxY = double.MinValue;
+
+                foreach (var punto in puntos)
+                {
+                    var x = punto.X / anchoPintado * pagina.Width;
+                    var y = (1 - (punto.Y / altoPintado)) * pagina.Height;
+                    minX = Math.Min(minX, x);
+                    maxX = Math.Max(maxX, x);
+                    minY = Math.Min(minY, y);
+                    maxY = Math.Max(maxY, y);
+                }
+
+                var margen = 2.0;
+                var izquierda = Math.Clamp(minX - margen, 0, Math.Max(0, pagina.Width - margen));
+                var abajo = Math.Clamp(minY - margen, 0, Math.Max(0, pagina.Height - margen));
+                var derecha = Math.Min(pagina.Width, Math.Max(maxX + margen, izquierda + 2));
+                var arriba = Math.Min(pagina.Height, Math.Max(maxY + margen, abajo + 2));
+
+                anotaciones = InkGeometry.Build(
+                    pageIndex,
+                    trazos,
+                    izquierda,
+                    abajo,
+                    derecha - izquierda,
+                    arriba - abajo,
+                    color);
+
+                if (AnnotationBridge.Apply(documento, anotaciones) == 0)
+                {
+                    throw new InvalidOperationException("el motor no aceptó el trazo.");
+                }
+
+                actualizado = documento.SaveBytes();
+            }
+
+            _contenido = actualizado;
+            foreach (var anotacion in anotaciones)
+            {
+                _pintadas.Add(new Pintada(pageIndex, anotacion.Rect, anotacion.Color, anotacion.Points));
+            }
+
+            await RenderAsync();
+            _estado.Text = $"Trazo dibujado en la página {pageIndex + 1}. Puedes seguir dibujando.";
+        }
+        catch (Exception exception)
+        {
+            _estado.Text = $"No se pudo dibujar: {exception.Message}";
         }
     }
 
@@ -1694,10 +2029,12 @@ public sealed class ViewerPage : ContentPage
 
             if (zona is { } z)
             {
+                // ZonaArrastrada da fracciones con el cero abajo; EditArea las
+                // espera con el cero arriba, así que se invierte la Y.
                 izquierda = z.Izquierda * pagina.Width;
                 derecha = z.Derecha * pagina.Width;
-                abajo = z.Abajo * pagina.Height;
-                arriba = z.Arriba * pagina.Height;
+                arriba = (1 - z.Arriba) * pagina.Height;
+                abajo = (1 - z.Abajo) * pagina.Height;
             }
             else
             {
@@ -1819,12 +2156,14 @@ public sealed class ViewerPage : ContentPage
                 altoPagina = pagina.Height;
             }
 
+            // Los porcentajes vienen con el cero arriba; RedactionArea trabaja en
+            // coordenadas PDF (cero abajo), así que se invierte la Y.
             var area = new RedactionArea(
                 pageIndex,
                 izquierda / 100 * anchoPagina,
-                arriba / 100 * altoPagina,
+                (100 - abajo) / 100 * altoPagina,
                 derecha / 100 * anchoPagina,
-                abajo / 100 * altoPagina);
+                (100 - arriba) / 100 * altoPagina);
 
             var contenido = _contenido;
             var clave = _clave;
@@ -2814,11 +3153,20 @@ public sealed class ViewerPage : ContentPage
         base.OnAppearing();
         PantallaCompleta(true);
 
+        // Solo se dibuja la primera vez: al volver de un menú, una firma o un
+        // formulario no hace falta renderizar de nuevo (y dos renderizados a la
+        // vez duplicaban páginas).
+        if (_cargado)
+        {
+            return;
+        }
+
         try
         {
             await RenderAsync();
+            _cargado = true;
         }
-        catch (PdfiumException) when (_clave is null)
+        catch (PdfiumException exception) when (exception.IsPasswordError && _clave is null)
         {
             var clave = await DisplayPromptAsync(
                 "Documento protegido",
@@ -2837,10 +3185,11 @@ public sealed class ViewerPage : ContentPage
             try
             {
                 await RenderAsync();
+                _cargado = true;
             }
-            catch (Exception exception)
+            catch (Exception error)
             {
-                _estado.Text = $"No se pudo abrir «{_nombre}»: {exception.Message}";
+                _estado.Text = $"No se pudo abrir «{_nombre}»: {error.Message}";
             }
         }
         catch (Exception exception)
@@ -2851,16 +3200,37 @@ public sealed class ViewerPage : ContentPage
 
     private async Task RenderAsync()
     {
+        // Un solo renderizado a la vez: así un cambio hecho a medias no se mezcla
+        // con el anterior y las páginas no salen duplicadas.
+        await _render.WaitAsync();
+        try
+        {
+            await RenderInternoAsync();
+        }
+        finally
+        {
+            _render.Release();
+        }
+    }
+
+    private async Task RenderInternoAsync()
+    {
         _paginas.Clear();
         _imagenes.Clear();
+        _tamanosBase.Clear();
         _estado.Text = "Abriendo…";
         await Task.Yield();
 
         using var documento = PdfiumDocument.Load(_contenido, _clave);
 
         var info = DeviceDisplay.MainDisplayInfo;
-        var ancho = (int)Math.Min(AnchoMaximo, info.Width / Math.Max(1, info.Density));
-        ancho = Math.Max(320, ancho - 24);
+        var densidad = Math.Max(0.1, info.Density);
+
+        // Se dibuja a la resolución física de la pantalla: antes se hacía en DIPs y
+        // Android estiraba el mapa de bits, por eso el texto salía desenfocado.
+        var anchoDips = Math.Max(240.0, info.Width - 24);
+        var anchoPx = (int)Math.Min(AnchoMaximo, anchoDips * densidad);
+        anchoDips = anchoPx / densidad;
 
         _totalPaginas = documento.PageCount;
         _paginaActual = Math.Clamp(_paginaActual, 0, Math.Max(0, _totalPaginas - 1));
@@ -2873,38 +3243,44 @@ public sealed class ViewerPage : ContentPage
             _estado.Text = string.Create(CultureInfo.CurrentCulture, $"Página {i + 1} de {_totalPaginas}…");
 
             using var pagina = documento.LoadPage(i);
-            var alto = (int)Math.Max(1, pagina.Height * (ancho / pagina.Width));
+            var altoPx = (int)Math.Max(1, pagina.Height * (anchoPx / pagina.Width));
+            var altoDips = altoPx / densidad;
 
-            var buffer = new byte[ancho * alto * 4];
-            pagina.RenderPage(buffer, ancho, alto, ancho * 4);
+            var buffer = new byte[anchoPx * altoPx * 4];
+            pagina.RenderPage(buffer, anchoPx, altoPx, anchoPx * 4);
 
             // PDFium escribe la anotación pero no genera su apariencia, así que el
             // visor la pinta aquí para que el usuario vea lo que acaba de añadir.
-            PaintAnnotations(buffer, ancho, alto, pagina.Width, pagina.Height, i);
+            PaintAnnotations(buffer, anchoPx, altoPx, pagina.Width, pagina.Height, i);
 
             using var memoria = new MemoryStream(buffer.Length / 2);
-            PngWriter.WriteFromBgra(memoria, buffer, ancho, alto, ancho * 4);
+            PngWriter.WriteFromBgra(memoria, buffer, anchoPx, altoPx, anchoPx * 4);
             var png = memoria.ToArray();
 
             var imagen = new Image
             {
                 Source = ImageSource.FromStream(() => new MemoryStream(png)),
                 Aspect = Aspect.Fill,
-                HorizontalOptions = LayoutOptions.Fill,
-                HeightRequest = alto,
+                HorizontalOptions = LayoutOptions.Start,
+                WidthRequest = anchoDips,
+                HeightRequest = altoDips,
             };
 
             var indicePagina = i;
-            var anchoPintado = ancho;
-            var altoPintado = alto;
+            var anchoPintado = (int)Math.Round(anchoDips);
+            var altoPintado = (int)Math.Round(altoDips);
             EngancharArrastre(imagen, indicePagina, anchoPintado, altoPintado);
 
+            _tamanosBase.Add((anchoDips, altoDips));
             _paginas.Add(imagen);
             _imagenes.Add(imagen);
 
             // Deja respirar a la interfaz entre página y página.
             await Task.Yield();
         }
+
+        // Si el usuario estaba ampliando, el nuevo render conserva el zoom.
+        AplicarZoom();
 
         _estado.Text = _totalPaginas > MaximoPaginas
             ? string.Create(CultureInfo.CurrentCulture, $"{_totalPaginas} páginas en el documento (se muestran las {MaximoPaginas} primeras)")

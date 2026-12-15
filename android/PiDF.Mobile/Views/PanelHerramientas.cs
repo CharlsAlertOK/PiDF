@@ -58,6 +58,9 @@ internal sealed class PanelHerramientas : ContentPage
             },
         };
 
+        // Absorbe los toques dentro del diálogo para que no burbujeen al fondo y lo cierren.
+        marco.GestureRecognizers.Add(new TapGestureRecognizer());
+
         var fondo = new Grid
         {
             Padding = new Thickness(14),
@@ -219,8 +222,17 @@ internal sealed class PanelHerramientas : ContentPage
         // Se cierra primero y se resuelve después: así quien espera puede abrir
         // otro panel sin que se pisen las dos navegaciones modales.
         _cerrando = true;
-        await Navigation.PopModalAsync(true).ConfigureAwait(true);
-        _elegida.TrySetResult(nombre);
+        try
+        {
+            if (Navigation.ModalStack.Count > 0)
+            {
+                await Navigation.PopModalAsync(true).ConfigureAwait(true);
+            }
+        }
+        finally
+        {
+            _elegida.TrySetResult(nombre);
+        }
     }
 }
 

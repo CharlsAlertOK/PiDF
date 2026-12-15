@@ -389,9 +389,18 @@ public sealed unsafe class PdfiumPage : IDisposable
         for (var i = 0; i < total; i++)
         {
             var annot = PdfiumNative.FPDFPage_GetAnnot(_page, i);
-            if (annot != 0)
+            if (annot == 0)
+            {
+                continue;
+            }
+
+            try
             {
                 tipos.Add(PdfiumNative.FPDFAnnot_GetSubtype(annot));
+            }
+            finally
+            {
+                PdfiumNative.FPDFPage_CloseAnnot(annot);
             }
         }
 
@@ -417,26 +426,38 @@ public sealed unsafe class PdfiumPage : IDisposable
         for (var index = 0; index < total; index++)
         {
             var annot = PdfiumNative.FPDFPage_GetAnnot(_page, index);
-            if (annot == 0 || PdfiumNative.FPDFAnnot_GetSubtype(annot) != WidgetSubtype)
+            if (annot == 0)
             {
                 continue;
             }
 
-            var name = ReadEntry(annot, "T");
-            if (name.Length == 0)
+            try
             {
-                continue;
+                if (PdfiumNative.FPDFAnnot_GetSubtype(annot) != WidgetSubtype)
+                {
+                    continue;
+                }
+
+                var name = ReadEntry(annot, "T");
+                if (name.Length == 0)
+                {
+                    continue;
+                }
+
+                var kind = KindFromType(ReadEntry(annot, "FT"));
+                var value = ReadEntry(annot, "V");
+
+                if (kind == PdfFormFieldKind.CheckBox && value.Length == 0)
+                {
+                    value = ReadEntry(annot, "AS");
+                }
+
+                fields.Add(new PdfFormField(Index, name, kind, value));
             }
-
-            var kind = KindFromType(ReadEntry(annot, "FT"));
-            var value = ReadEntry(annot, "V");
-
-            if (kind == PdfFormFieldKind.CheckBox && value.Length == 0)
+            finally
             {
-                value = ReadEntry(annot, "AS");
+                PdfiumNative.FPDFPage_CloseAnnot(annot);
             }
-
-            fields.Add(new PdfFormField(Index, name, kind, value));
         }
 
         return fields;
@@ -460,27 +481,39 @@ public sealed unsafe class PdfiumPage : IDisposable
         for (var index = 0; index < total; index++)
         {
             var annot = PdfiumNative.FPDFPage_GetAnnot(_page, index);
-            if (annot == 0 || PdfiumNative.FPDFAnnot_GetSubtype(annot) != WidgetSubtype)
+            if (annot == 0)
             {
                 continue;
             }
 
-            if (!string.Equals(ReadEntry(annot, "T"), name, StringComparison.Ordinal))
+            try
             {
-                continue;
+                if (PdfiumNative.FPDFAnnot_GetSubtype(annot) != WidgetSubtype)
+                {
+                    continue;
+                }
+
+                if (!string.Equals(ReadEntry(annot, "T"), name, StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                var isButton = ReadEntry(annot, "FT") == "Btn";
+                var final = isButton ? NormalizeCheckBoxValue(value) : value;
+
+                if (WriteEntry(annot, "V", final))
+                {
+                    updated++;
+                }
+
+                if (isButton)
+                {
+                    _ = WriteEntry(annot, "AS", final);
+                }
             }
-
-            var isButton = ReadEntry(annot, "FT") == "Btn";
-            var final = isButton ? NormalizeCheckBoxValue(value) : value;
-
-            if (WriteEntry(annot, "V", final))
+            finally
             {
-                updated++;
-            }
-
-            if (isButton)
-            {
-                _ = WriteEntry(annot, "AS", final);
+                PdfiumNative.FPDFPage_CloseAnnot(annot);
             }
         }
 
@@ -561,62 +594,69 @@ public sealed unsafe class PdfiumPage : IDisposable
             return false;
         }
 
-        var rect = new FsRectF
+        try
         {
-            Left = (float)spec.Left,
-            Top = (float)spec.Top,
-            Right = (float)spec.Right,
-            Bottom = (float)spec.Bottom,
-        };
-
-        _ = PdfiumNative.FPDFAnnot_SetRect(annot, &rect);
-        _ = PdfiumNative.FPDFAnnot_SetColor(annot, PdfiumNative.AnnotColor, spec.Red, spec.Green, spec.Blue, spec.Alpha);
-
-        if (spec.BorderWidth > 0)
-        {
-            _ = PdfiumNative.FPDFAnnot_SetBorder(annot, 0, 0, (float)spec.BorderWidth);
-        }
-
-        if (spec.Filled)
-        {
-            _ = PdfiumNative.FPDFAnnot_SetColor(
-                annot, PdfiumNative.AnnotInteriorColor, spec.Red, spec.Green, spec.Blue, spec.Alpha);
-        }
-
-        if (spec.Ink is { Count: > 0 } trazo)
-        {
-            var puntos = new FsPointF[trazo.Count];
-            for (var i = 0; i < trazo.Count; i++)
+            var rect = new FsRectF
             {
-                puntos[i] = new FsPointF { X = (float)trazo[i].X, Y = (float)trazo[i].Y };
+                Left = (float)spec.Left,
+                Top = (float)spec.Top,
+                Right = (float)spec.Right,
+                Bottom = (float)spec.Bottom,
+            };
+
+            _ = PdfiumNative.FPDFAnnot_SetRect(annot, &rect);
+            _ = PdfiumNative.FPDFAnnot_SetColor(annot, PdfiumNative.AnnotColor, spec.Red, spec.Green, spec.Blue, spec.Alpha);
+
+            if (spec.BorderWidth > 0)
+            {
+                _ = PdfiumNative.FPDFAnnot_SetBorder(annot, 0, 0, (float)spec.BorderWidth);
             }
 
-            fixed (FsPointF* puntero = puntos)
+            if (spec.Filled)
             {
-                _ = PdfiumNative.FPDFAnnot_AddInkStroke(annot, puntero, (nuint)puntos.Length);
+                _ = PdfiumNative.FPDFAnnot_SetColor(
+                    annot, PdfiumNative.AnnotInteriorColor, spec.Red, spec.Green, spec.Blue, spec.Alpha);
             }
-        }
 
-        if (!string.IsNullOrWhiteSpace(spec.Contents))
+            if (spec.Ink is { Count: > 0 } trazo)
+            {
+                var puntos = new FsPointF[trazo.Count];
+                for (var i = 0; i < trazo.Count; i++)
+                {
+                    puntos[i] = new FsPointF { X = (float)trazo[i].X, Y = (float)trazo[i].Y };
+                }
+
+                fixed (FsPointF* puntero = puntos)
+                {
+                    _ = PdfiumNative.FPDFAnnot_AddInkStroke(annot, puntero, (nuint)puntos.Length);
+                }
+            }
+
+            if (!string.IsNullOrWhiteSpace(spec.Contents))
+            {
+                fixed (char* texto = spec.Contents)
+                {
+                    _ = PdfiumNative.FPDFAnnot_SetStringValue(annot, "Contents", (nint)texto);
+                }
+            }
+
+            if (!string.IsNullOrWhiteSpace(spec.Author))
+            {
+                fixed (char* autor = spec.Author)
+                {
+                    // /T es el campo estándar del autor de una anotación: los visores lo muestran
+                    // en el panel de comentarios. Es la misma llamada que ya usa /V en los
+                    // formularios, que está probada.
+                    _ = PdfiumNative.FPDFAnnot_SetStringValue(annot, "T", (nint)autor);
+                }
+            }
+
+            return true;
+        }
+        finally
         {
-            fixed (char* texto = spec.Contents)
-            {
-                _ = PdfiumNative.FPDFAnnot_SetStringValue(annot, "Contents", (nint)texto);
-            }
+            PdfiumNative.FPDFPage_CloseAnnot(annot);
         }
-
-        if (!string.IsNullOrWhiteSpace(spec.Author))
-        {
-            fixed (char* autor = spec.Author)
-            {
-                // /T es el campo estándar del autor de una anotación: los visores lo muestran
-                // en el panel de comentarios. Es la misma llamada que ya usa /V en los
-                // formularios, que está probada.
-                _ = PdfiumNative.FPDFAnnot_SetStringValue(annot, "T", (nint)autor);
-            }
-        }
-
-        return true;
     }
 
 

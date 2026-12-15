@@ -37,14 +37,19 @@
     <ProjectReference Include="..\..\windows\PiDF.PdfWrite\PiDF.PdfWrite.csproj" />
   </ItemGroup>
 
-  <!-- PDFium nativo por arquitectura (lo baja build/fetch-pdfium-android.ps1).
-       x86_64 para el emulador y arm64-v8a para los móviles reales. -->
+  <!-- PDFium nativo por arquitectura (lo baja build/fetch-pdfium-android.ps1):
+       x86_64 para el emulador, arm64-v8a para los móviles actuales y
+       armeabi-v7a para los móviles antiguos de 32 bits. -->
   <ItemGroup Condition="Exists('..\..\third_party\pdfium-android\x86_64\libpdfium.so')">
     <AndroidNativeLibrary Include="..\..\third_party\pdfium-android\x86_64\libpdfium.so" Abi="x86_64" />
   </ItemGroup>
 
   <ItemGroup Condition="Exists('..\..\third_party\pdfium-android\arm64-v8a\libpdfium.so')">
     <AndroidNativeLibrary Include="..\..\third_party\pdfium-android\arm64-v8a\libpdfium.so" Abi="arm64-v8a" />
+  </ItemGroup>
+
+  <ItemGroup Condition="Exists('..\..\third_party\pdfium-android\armeabi-v7a\libpdfium.so')">
+    <AndroidNativeLibrary Include="..\..\third_party\pdfium-android\armeabi-v7a\libpdfium.so" Abi="armeabi-v7a" />
   </ItemGroup>
 
 </Project>
