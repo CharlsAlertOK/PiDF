@@ -4,6 +4,9 @@
 (function () {
   'use strict';
 
+  var T = window.T || function (es) { return es; };
+  var LOCALE = window.PiDFlocale || 'es-ES';
+
   var barra = document.getElementById('barra');
   if (barra) {
     var pintar = function () { barra.classList.toggle('pegada', window.scrollY > 8); };
@@ -13,7 +16,7 @@
 
   var aviso = document.getElementById('aviso-admin');
   if (!window.supabase || !window.PIDF_SUPABASE_URL) {
-    aviso.textContent = 'No se pudo cargar la librería de Supabase.';
+    aviso.textContent = T('No se pudo cargar la librería de Supabase.', 'Could not load the Supabase library.');
     return;
   }
 
@@ -24,20 +27,20 @@
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   };
   var fecha = function (v) {
-    return v ? new Date(v).toLocaleString('es-ES', { dateStyle: 'short', timeStyle: 'short' }) : '—';
+    return v ? new Date(v).toLocaleString(LOCALE, { dateStyle: 'short', timeStyle: 'short' }) : '—';
   };
   var dia = function (v) {
-    return v ? new Date(v).toLocaleDateString('es-ES') : '—';
+    return v ? new Date(v).toLocaleDateString(LOCALE) : '—';
   };
   var dolares = function (centimos) {
     return ((Number(centimos) || 0) / 100).toLocaleString('en-US', { style: 'currency', currency: 'USD' });
   };
   var chipEstado = function (estado) {
     var mapa = {
-      paid: ['ok', 'Pagado'], pending: ['alerta', 'Pendiente'], refunded: ['', 'Devuelto'], cancelled: ['mal', 'Cancelado'],
-      requested: ['alerta', 'Solicitada'], approved: ['alerta', 'Aprobada'], rejected: ['mal', 'Rechazada'], done: ['ok', 'Hecha'],
-      open: ['alerta', 'Abierto'], answered: ['ok', 'Respondido'], closed: ['', 'Cerrado'],
-      pro: ['ok', 'Pro'], free: ['', 'Gratis'], active: ['ok', 'Activa']
+      paid: ['ok', T('Pagado', 'Paid')], pending: ['alerta', T('Pendiente', 'Pending')], refunded: ['', T('Devuelto', 'Refunded')], cancelled: ['mal', T('Cancelado', 'Cancelled')],
+      requested: ['alerta', T('Solicitada', 'Requested')], approved: ['alerta', T('Aprobada', 'Approved')], rejected: ['mal', T('Rechazada', 'Rejected')], done: ['ok', T('Hecha', 'Done')],
+      open: ['alerta', T('Abierto', 'Open')], answered: ['ok', T('Respondido', 'Answered')], closed: ['', T('Cerrado', 'Closed')],
+      pro: ['ok', 'Pro'], free: ['', T('Gratis', 'Free')], active: ['ok', T('Activa', 'Active')]
     };
     var par = mapa[estado] || ['', estado];
     return '<span class="chip ' + par[0] + '">' + esc(par[1]) + '</span>';
@@ -69,7 +72,7 @@
     esAdmin = !permiso.error && permiso.data === true;
 
     if (!esAdmin) {
-      aviso.textContent = 'Esta cuenta no tiene permiso de administración. Entra con la cuenta del dueño.';
+      aviso.textContent = T('Esta cuenta no tiene permiso de administración. Entra con la cuenta del dueño.', 'This account has no admin permission. Sign in with the owner account.');
       aviso.style.color = '#f87171';
       return;
     }
@@ -116,14 +119,14 @@
 
     var d = datos.data || {};
     var tarjetas = [
-      ['Usuarios', d.usuarios, ''],
-      ['Con licencia', d.pro, 'destacada'],
-      ['Ingresos', dolares(d.ingresos_centimos), ''],
-      ['Tickets abiertos', d.tickets_abiertos, ''],
-      ['Pedidos pendientes', d.pedidos_pendientes, ''],
-      ['Devoluciones', d.devoluciones_abiertas, ''],
-      ['Dispositivos', d.dispositivos, ''],
-      ['Envíos a la nube', d.envios, '']
+      [T('Usuarios', 'Users'), d.usuarios, ''],
+      [T('Con licencia', 'Licensed'), d.pro, 'destacada'],
+      [T('Ingresos', 'Revenue'), dolares(d.ingresos_centimos), ''],
+      [T('Tickets abiertos', 'Open tickets'), d.tickets_abiertos, ''],
+      [T('Pedidos pendientes', 'Pending orders'), d.pedidos_pendientes, ''],
+      [T('Devoluciones', 'Refunds'), d.devoluciones_abiertas, ''],
+      [T('Dispositivos', 'Devices'), d.dispositivos, ''],
+      [T('Envíos a la nube', 'Cloud jobs'), d.envios, '']
     ];
 
     caja.innerHTML = tarjetas.map(function (t) {
@@ -137,7 +140,7 @@
       ? ultimos.data.map(function (t) {
           return '<tr><td>' + esc(t.subject) + '</td><td>' + esc(t.email) + '</td><td>' + chipEstado(t.status) + '</td><td>' + fecha(t.created_at) + '</td></tr>';
         }).join('')
-      : vacio(4, 'Sin tickets.');
+      : vacio(4, T('Sin tickets.', 'No tickets.'));
   }
 
   // ---------------------------------------------------------------- usuarios
@@ -152,19 +155,19 @@
     }
 
     if (!res.data || !res.data.length) {
-      cuerpo.innerHTML = vacio(7, 'Todavía no hay usuarios.');
+      cuerpo.innerHTML = vacio(7, T('Todavía no hay usuarios.', 'No users yet.'));
       return;
     }
 
     cuerpo.innerHTML = res.data.map(function (u) {
       var botones = u.plan === 'pro'
-        ? '<button class="boton mini" data-pro="0" data-email="' + esc(u.email) + '">Quitar pro</button>'
-        : '<button class="boton mini principal" data-pro="1" data-email="' + esc(u.email) + '">Dar pro</button>';
+        ? '<button class="boton mini" data-pro="0" data-email="' + esc(u.email) + '">' + T('Quitar pro', 'Remove pro') + '</button>'
+        : '<button class="boton mini principal" data-pro="1" data-email="' + esc(u.email) + '">' + T('Dar pro', 'Grant pro') + '</button>';
       return '<tr>' +
         '<td>' + esc(u.email) + '</td>' +
         '<td>' + dia(u.creado) + '</td>' +
         '<td>' + fecha(u.ultimo_acceso) + '</td>' +
-        '<td>' + (u.confirmado ? '<span class="chip ok">Sí</span>' : '<span class="chip alerta">No</span>') + '</td>' +
+        '<td>' + (u.confirmado ? '<span class="chip ok">' + T('Sí', 'Yes') + '</span>' : '<span class="chip alerta">No</span>') + '</td>' +
         '<td>' + chipEstado(u.plan) + '</td>' +
         '<td>' + esc(u.dispositivos) + '</td>' +
         '<td><div class="acciones-fila">' + botones + '</div></td>' +
@@ -175,7 +178,7 @@
       boton.addEventListener('click', async function () {
         var dar = boton.dataset.pro === '1';
         var correo = boton.dataset.email;
-        if (!window.confirm((dar ? '¿Dar licencia pro a ' : '¿Quitar la licencia pro a ') + correo + '?')) return;
+        if (!window.confirm((dar ? T('¿Dar licencia pro a ', 'Grant a pro licence to ') : T('¿Quitar la licencia pro a ', 'Remove the pro licence from ')) + correo + '?')) return;
 
         boton.disabled = true;
         var r = await cliente.rpc('admin_set_license', {
@@ -203,18 +206,18 @@
     if (res.error) { cuerpo.innerHTML = vacio(7, res.error.message); return; }
 
     if (!res.data || !res.data.length) {
-      cuerpo.innerHTML = vacio(7, 'Sin pedidos todavía. Crea el primero arriba.');
+      cuerpo.innerHTML = vacio(7, T('Sin pedidos todavía. Crea el primero arriba.', 'No orders yet. Create the first one above.'));
       return;
     }
 
     cuerpo.innerHTML = res.data.map(function (p) {
       var acciones = '';
       if (p.status === 'pending') {
-        acciones += '<button class="boton mini principal" data-pagar="' + p.id + '" data-email="' + esc(p.email) + '">Marcar pagado</button>';
-        acciones += '<button class="boton mini" data-cancelar="' + p.id + '">Cancelar</button>';
+        acciones += '<button class="boton mini principal" data-pagar="' + p.id + '" data-email="' + esc(p.email) + '">' + T('Marcar pagado', 'Mark paid') + '</button>';
+        acciones += '<button class="boton mini" data-cancelar="' + p.id + '">' + T('Cancelar', 'Cancel') + '</button>';
       }
       if (p.status === 'paid') {
-        acciones += '<button class="boton mini" data-devolver="' + p.id + '" data-email="' + esc(p.email) + '" data-importe="' + p.amount_cents + '">Devolver</button>';
+        acciones += '<button class="boton mini" data-devolver="' + p.id + '" data-email="' + esc(p.email) + '" data-importe="' + p.amount_cents + '">' + T('Devolver', 'Refund') + '</button>';
       }
       return '<tr>' +
         '<td>' + esc(p.invoice_number || '—') + '</td>' +
@@ -237,7 +240,7 @@
 
         if (!r.error) {
           await cliente.rpc('admin_log', { p_action: 'pedido pagado', p_detail: b.dataset.email + ' · ' + numero });
-          decir('Pedido marcado como pagado y factura ' + numero + ' creada.');
+          decir(T('Pedido marcado como pagado y factura ', 'Order marked as paid and invoice ') + numero + T(' creada.', ' created.'));
         } else {
           decir(r.error.message, true);
         }
@@ -251,7 +254,7 @@
       b.addEventListener('click', async function () {
         var r = await cliente.from('orders').update({ status: 'cancelled' }).eq('id', b.dataset.cancelar);
         if (r.error) { decir(r.error.message, true); return; }
-        decir('Pedido cancelado.');
+        decir(T('Pedido cancelado.', 'Order cancelled.'));
         cargados.pedidos = false;
         await cargarPedidos();
       });
@@ -259,14 +262,15 @@
 
     cuerpo.querySelectorAll('[data-devolver]').forEach(function (b) {
       b.addEventListener('click', async function () {
-        if (!window.confirm('¿Registrar una devolución de ' + dolares(b.dataset.importe) + ' para ' + b.dataset.email + '?')) return;
-        var motivo = window.prompt('Motivo de la devolución:', 'Solicitud del cliente') || 'Solicitud del cliente';
+        if (!window.confirm(T('¿Registrar una devolución de ', 'Record a refund of ') + dolares(b.dataset.importe) + T(' para ', ' for ') + b.dataset.email + '?')) return;
+        var porDefecto = T('Solicitud del cliente', 'Customer request');
+        var motivo = window.prompt(T('Motivo de la devolución:', 'Refund reason:'), porDefecto) || porDefecto;
         var r = await cliente.from('refunds').insert({
           order_id: b.dataset.devolver, email: b.dataset.email,
           amount_cents: Number(b.dataset.importe), reason: motivo, status: 'requested'
         });
         if (r.error) { decir(r.error.message, true); return; }
-        decir('Devolución registrada. Apruébala en la pestaña Devoluciones.');
+        decir(T('Devolución registrada. Apruébala en la pestaña Devoluciones.', 'Refund recorded. Approve it in the Refunds tab.'));
         cargados.devoluciones = false;
       });
     });
@@ -283,17 +287,17 @@
     if (res.error) { cuerpo.innerHTML = vacio(6, res.error.message); return; }
 
     if (!res.data || !res.data.length) {
-      cuerpo.innerHTML = vacio(6, 'Sin devoluciones.');
+      cuerpo.innerHTML = vacio(6, T('Sin devoluciones.', 'No refunds.'));
       return;
     }
 
     cuerpo.innerHTML = res.data.map(function (d) {
       var acciones = '';
       if (d.status === 'requested') {
-        acciones = '<button class="boton mini principal" data-aprobar="' + d.id + '">Aprobar</button>' +
-                   '<button class="boton mini" data-rechazar="' + d.id + '">Rechazar</button>';
+        acciones = '<button class="boton mini principal" data-aprobar="' + d.id + '">' + T('Aprobar', 'Approve') + '</button>' +
+                   '<button class="boton mini" data-rechazar="' + d.id + '">' + T('Rechazar', 'Reject') + '</button>';
       } else if (d.status === 'approved') {
-        acciones = '<button class="boton mini" data-hecha="' + d.id + '">Marcar devuelta</button>';
+        acciones = '<button class="boton mini" data-hecha="' + d.id + '">' + T('Marcar devuelta', 'Mark refunded') + '</button>';
       }
       return '<tr><td>' + esc(d.email) + '</td><td>' + dolares(d.amount_cents) + '</td><td>' + esc(d.reason) +
         '</td><td>' + chipEstado(d.status) + '</td><td>' + dia(d.created_at) + '</td>' +
@@ -309,13 +313,13 @@
     };
 
     cuerpo.querySelectorAll('[data-aprobar]').forEach(function (b) {
-      b.addEventListener('click', function () { cambiar(b.dataset.aprobar, 'approved', 'Devolución aprobada.'); });
+      b.addEventListener('click', function () { cambiar(b.dataset.aprobar, 'approved', T('Devolución aprobada.', 'Refund approved.')); });
     });
     cuerpo.querySelectorAll('[data-rechazar]').forEach(function (b) {
-      b.addEventListener('click', function () { cambiar(b.dataset.rechazar, 'rejected', 'Devolución rechazada.'); });
+      b.addEventListener('click', function () { cambiar(b.dataset.rechazar, 'rejected', T('Devolución rechazada.', 'Refund rejected.')); });
     });
     cuerpo.querySelectorAll('[data-hecha]').forEach(function (b) {
-      b.addEventListener('click', function () { cambiar(b.dataset.hecha, 'done', 'Devolución completada.'); });
+      b.addEventListener('click', function () { cambiar(b.dataset.hecha, 'done', T('Devolución completada.', 'Refund completed.')); });
     });
   }
 
@@ -332,14 +336,14 @@
     if (res.error) { cuerpo.innerHTML = vacio(7, res.error.message); return; }
 
     if (!res.data || !res.data.length) {
-      cuerpo.innerHTML = vacio(7, 'Sin tickets. Los clientes los crean desde su panel.');
+      cuerpo.innerHTML = vacio(7, T('Sin tickets. Los clientes los crean desde su panel.', 'No tickets. Customers create them from their panel.'));
       return;
     }
 
     cuerpo.innerHTML = res.data.map(function (t) {
       return '<tr><td>' + esc(t.subject) + '</td><td>' + esc(t.email) + '</td><td>' + esc(t.category) +
         '</td><td>' + esc(t.priority) + '</td><td>' + chipEstado(t.status) + '</td><td>' + dia(t.created_at) + '</td>' +
-        '<td><button class="boton mini" data-ticket="' + t.id + '">Abrir</button></td></tr>';
+        '<td><button class="boton mini" data-ticket="' + t.id + '">' + T('Abrir', 'Open') + '</button></td></tr>';
     }).join('');
 
     cuerpo.querySelectorAll('[data-ticket]').forEach(function (b) {
@@ -366,7 +370,7 @@
 
     document.getElementById('ticket-conversacion').innerHTML = lista.map(function (m) {
       return '<div class="mensaje ' + (m.author === 'staff' ? 'staff' : '') + '"><b>' +
-        (m.author === 'staff' ? 'Soporte πDF' : esc(m.author_email || 'Cliente')) + ' · ' + fecha(m.created_at) +
+        (m.author === 'staff' ? T('Soporte πDF', 'πDF Support') : esc(m.author_email || T('Cliente', 'Customer'))) + ' · ' + fecha(m.created_at) +
         '</b>' + esc(m.body) + '</div>';
     }).join('');
 
@@ -393,7 +397,7 @@
     await cliente.rpc('admin_log', { p_action: 'respuesta a ticket', p_detail: ticketAbierto });
 
     document.getElementById('respuesta').value = '';
-    decir('Respuesta guardada. El cliente la verá en su panel.');
+    decir(T('Respuesta guardada. El cliente la verá en su panel.', 'Reply saved. The customer will see it in their panel.'));
     cargados.soporte = false;
     await cargarTickets();
     await abrirTicket(ticketAbierto);
@@ -402,7 +406,7 @@
   document.getElementById('cerrar-ticket').addEventListener('click', async function () {
     if (!ticketAbierto) return;
     await cliente.from('tickets').update({ status: 'closed', updated_at: new Date().toISOString() }).eq('id', ticketAbierto);
-    decir('Ticket cerrado.');
+    decir(T('Ticket cerrado.', 'Ticket closed.'));
     document.getElementById('caja-ticket').hidden = true;
     ticketAbierto = null;
     cargados.soporte = false;
@@ -420,23 +424,23 @@
     if (res.error) { cuerpo.innerHTML = vacio(5, res.error.message); return; }
 
     if (!res.data || !res.data.length) {
-      cuerpo.innerHTML = vacio(5, 'Sin versiones registradas.');
+      cuerpo.innerHTML = vacio(5, T('Sin versiones registradas.', 'No releases recorded.'));
       return;
     }
 
     cuerpo.innerHTML = res.data.map(function (v) {
       return '<tr><td>' + esc(v.version) + '</td><td>' + esc(v.channel) + '</td>' +
-        '<td>' + (v.published ? '<span class="chip ok">Publicada</span>' : '<span class="chip">Borrador</span>') + '</td>' +
+        '<td>' + (v.published ? '<span class="chip ok">' + T('Publicada', 'Published') + '</span>' : '<span class="chip">' + T('Borrador', 'Draft') + '</span>') + '</td>' +
         '<td>' + dia(v.created_at) + '</td>' +
         '<td><div class="acciones-fila"><button class="boton mini" data-publicar="' + v.id + '" data-estado="' + (v.published ? '0' : '1') + '">' +
-        (v.published ? 'Ocultar' : 'Publicar') + '</button></div></td></tr>';
+        (v.published ? T('Ocultar', 'Hide') : T('Publicar', 'Publish')) + '</button></div></td></tr>';
     }).join('');
 
     cuerpo.querySelectorAll('[data-publicar]').forEach(function (b) {
       b.addEventListener('click', async function () {
         var r = await cliente.from('releases').update({ published: b.dataset.estado === '1' }).eq('id', b.dataset.publicar);
         if (r.error) { decir(r.error.message, true); return; }
-        decir('Versión actualizada.');
+        decir(T('Versión actualizada.', 'Release updated.'));
         cargados.versiones = false;
         await cargarVersiones();
       });
@@ -456,7 +460,7 @@
           return '<tr><td>' + fecha(a.created_at) + '</td><td>' + esc(a.admin_email) + '</td><td>' +
             esc(a.action) + '</td><td>' + esc(a.detail) + '</td></tr>';
         }).join('')
-      : vacio(4, 'Sin movimientos.');
+      : vacio(4, T('Sin movimientos.', 'No activity.'));
   }
 
   // ---------------------------------------------------------------- formularios fijos
@@ -467,7 +471,7 @@
 
     var correo = document.getElementById('pedido-email').value.trim();
     if (!correo) return;
-    var concepto = document.getElementById('pedido-concepto').value.trim() || 'Licencia de la nube';
+    var concepto = document.getElementById('pedido-concepto').value.trim() || T('Licencia de la nube', 'Cloud licence');
     var importe = Math.round(Number(document.getElementById('pedido-importe').value || 0) * 100);
     var estado = document.getElementById('pedido-estado').value;
     var notas = document.getElementById('pedido-notas').value.trim();
@@ -481,9 +485,9 @@
     });
 
     if (r.error) { decir(r.error.message, true); return; }
-    decir(numero ? 'Pedido añadido con la factura ' + numero + '.' : 'Pedido añadido.');
+    decir(numero ? T('Pedido añadido con la factura ', 'Order added with invoice ') + numero + '.' : T('Pedido añadido.', 'Order added.'));
     evento.target.reset();
-    document.getElementById('pedido-concepto').value = 'Licencia de la nube';
+    document.getElementById('pedido-concepto').value = T('Licencia de la nube', 'Cloud licence');
     document.getElementById('pedido-importe').value = '0';
     cargados.pedidos = false;
     cargados.resumen = false;
@@ -508,7 +512,7 @@
     });
 
     if (r.error) { decir(r.error.message, true); return; }
-    decir('Versión guardada como borrador. Publícala cuando los binarios estén subidos.');
+    decir(T('Versión guardada como borrador. Publícala cuando los binarios estén subidos.', 'Release saved as draft. Publish it once the binaries are uploaded.'));
     evento.target.reset();
     cargados.versiones = false;
     await cargarVersiones();

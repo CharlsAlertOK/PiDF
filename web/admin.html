@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>πDF · consola de administración</title>
+<title data-es="πDF · consola de administración" data-en="πDF · admin console">πDF · consola de administración</title>
 <meta name="robots" content="noindex" />
 <meta name="theme-color" content="#07080c" />
 <meta name="author" content="Tech Solutions LLC" />
@@ -19,10 +19,11 @@
   <div>
     <a class="marca" href="index.html"><span class="pi">π</span>πDF</a>
     <nav>
-      <span class="chip">Consola</span>
-      <a href="panel.html" class="oculto-movil">Mi cuenta</a>
-      <a href="index.html" class="oculto-movil">Web</a>
-      <button class="boton pequeno" id="salir" type="button">Cerrar sesión</button>
+      <span class="chip" data-es="Consola" data-en="Admin">Consola</span>
+      <a href="panel.html" class="oculto-movil" data-es="Mi cuenta" data-en="My account">Mi cuenta</a>
+      <a href="index.html" class="oculto-movil" data-es="Web" data-en="Website">Web</a>
+      <button class="idioma" id="cambiar-idioma" type="button"><span data-idioma="es">ES</span><span class="barra-idioma">/</span><span data-idioma="en">EN</span></button>
+      <button class="boton pequeno" id="salir" type="button" data-es="Cerrar sesión" data-en="Sign out">Cerrar sesión</button>
     </nav>
   </div>
 </header>
@@ -31,13 +32,13 @@
 
   <div class="cabecera-panel">
     <div>
-      <span class="etiqueta"><span class="punto"></span>Administración</span>
-      <h1>Consola de πDF</h1>
-      <p class="quien" id="admin-email">Comprobando permisos…</p>
+      <span class="etiqueta" data-es-html="&lt;span class=&quot;punto&quot;&gt;&lt;/span&gt;Administración" data-en-html="&lt;span class=&quot;punto&quot;&gt;&lt;/span&gt;Administration"><span class="punto"></span>Administración</span>
+      <h1 data-es="Consola de πDF" data-en="πDF console">Consola de πDF</h1>
+      <p class="quien" id="admin-email" data-es="Comprobando permisos…" data-en="Checking permissions…">Comprobando permisos…</p>
     </div>
     <a class="boton" href="https://github.com/CharlsAlertOK/PiDF/releases/new" target="_blank" rel="noopener">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 8 5-5 5 5"/><path d="M5 21h14"/></svg>
-      Subir una versión a GitHub
+      <span data-es="Subir una versión a GitHub" data-en="Upload a release to GitHub">Subir una versión a GitHub</span>
     </a>
   </div>
 
@@ -45,23 +46,23 @@
 
   <div id="zona-admin" hidden>
     <div class="pestanas" id="pestanas">
-      <button class="pestana activa" data-panel="resumen" type="button">Resumen</button>
-      <button class="pestana" data-panel="usuarios" type="button">Usuarios y licencias</button>
-      <button class="pestana" data-panel="pedidos" type="button">Pedidos y facturas</button>
-      <button class="pestana" data-panel="devoluciones" type="button">Devoluciones</button>
-      <button class="pestana" data-panel="soporte" type="button">Soporte</button>
-      <button class="pestana" data-panel="versiones" type="button">Versiones</button>
-      <button class="pestana" data-panel="auditoria" type="button">Auditoría</button>
+      <button class="pestana activa" data-panel="resumen" type="button" data-es="Resumen" data-en="Overview">Resumen</button>
+      <button class="pestana" data-panel="usuarios" type="button" data-es="Usuarios y licencias" data-en="Users and licences">Usuarios y licencias</button>
+      <button class="pestana" data-panel="pedidos" type="button" data-es="Pedidos y facturas" data-en="Orders and invoices">Pedidos y facturas</button>
+      <button class="pestana" data-panel="devoluciones" type="button" data-es="Devoluciones" data-en="Refunds">Devoluciones</button>
+      <button class="pestana" data-panel="soporte" type="button" data-es="Soporte" data-en="Support">Soporte</button>
+      <button class="pestana" data-panel="versiones" type="button" data-es="Versiones" data-en="Releases">Versiones</button>
+      <button class="pestana" data-panel="auditoria" type="button" data-es="Auditoría" data-en="Audit log">Auditoría</button>
     </div>
 
     <!-- resumen -->
     <section class="panel-admin activo" id="panel-resumen">
       <div class="metricas" id="metricas"></div>
       <div class="tabla-envoltura">
-        <h2 style="font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--texto-3);margin-bottom:14px">Últimos tickets</h2>
+        <h2 style="font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--texto-3);margin-bottom:14px" data-es="Últimos tickets" data-en="Latest tickets">Últimos tickets</h2>
         <table class="datos">
-          <thead><tr><th>Asunto</th><th>Correo</th><th>Estado</th><th>Fecha</th></tr></thead>
-          <tbody id="resumen-tickets"><tr><td colspan="4" class="vacio">Sin tickets.</td></tr></tbody>
+          <thead><tr><th data-es="Asunto" data-en="Subject">Asunto</th><th data-es="Correo" data-en="Email">Correo</th><th data-es="Estado" data-en="Status">Estado</th><th data-es="Fecha" data-en="Date">Fecha</th></tr></thead>
+          <tbody id="resumen-tickets"><tr><td colspan="4" class="vacio" data-es="Sin tickets." data-en="No tickets.">Sin tickets.</td></tr></tbody>
         </table>
       </div>
     </section>
@@ -70,12 +71,12 @@
     <section class="panel-admin" id="panel-usuarios">
       <div class="tabla-envoltura">
         <table class="datos">
-          <thead><tr><th>Correo</th><th>Alta</th><th>Último acceso</th><th>Correo</th><th>Plan</th><th>Disp.</th><th>Acciones</th></tr></thead>
-          <tbody id="tabla-usuarios"><tr><td colspan="7" class="vacio">Cargando…</td></tr></tbody>
+          <thead><tr><th data-es="Correo" data-en="Email">Correo</th><th data-es="Alta" data-en="Signed up">Alta</th><th data-es="Último acceso" data-en="Last sign-in">Último acceso</th><th data-es="Correo" data-en="Email">Correo</th><th>Plan</th><th data-es="Disp." data-en="Devices">Disp.</th><th data-es="Acciones" data-en="Actions">Acciones</th></tr></thead>
+          <tbody id="tabla-usuarios"><tr><td colspan="7" class="vacio" data-es="Cargando…" data-en="Loading…">Cargando…</td></tr></tbody>
         </table>
       </div>
       <p class="vacio" style="margin-top:14px">
-        «Dar pro» activa la licencia sin caducidad. «Quitar» la deja en gratuito. Todo queda en la auditoría.
+        <span data-es="«Dar pro» activa la licencia sin caducidad. «Quitar» la deja en gratuito. Todo queda en la auditoría." data-en="“Grant pro” enables the licence with no expiry. “Remove” sets it back to free. Everything is recorded in the audit log.">«Dar pro» activa la licencia sin caducidad. «Quitar» la deja en gratuito. Todo queda en la auditoría.</span>
       </p>
     </section>
 
@@ -83,38 +84,38 @@
     <section class="panel-admin" id="panel-pedidos">
       <form class="admin-form" id="form-pedido">
         <div>
-          <label for="pedido-email">Correo del cliente</label>
-          <input id="pedido-email" type="email" placeholder="cliente@ejemplo.com" required />
+          <label for="pedido-email" data-es="Correo del cliente" data-en="Customer email">Correo del cliente</label>
+          <input id="pedido-email" type="email" placeholder="cliente@ejemplo.com" data-es-ph="cliente@ejemplo.com" data-en-ph="client@example.com" required />
         </div>
         <div>
-          <label for="pedido-concepto">Concepto</label>
+          <label for="pedido-concepto" data-es="Concepto" data-en="Concept">Concepto</label>
           <input id="pedido-concepto" type="text" value="Licencia de la nube" />
         </div>
         <div>
-          <label for="pedido-importe">Importe (US$)</label>
+          <label for="pedido-importe" data-es="Importe (US$)" data-en="Amount (US$)">Importe (US$)</label>
           <input id="pedido-importe" type="number" step="0.01" min="0" value="0" />
         </div>
         <div>
-          <label for="pedido-estado">Estado</label>
+          <label for="pedido-estado" data-es="Estado" data-en="Status">Estado</label>
           <select id="pedido-estado">
-            <option value="pending">Pendiente</option>
-            <option value="paid">Pagado</option>
-            <option value="cancelled">Cancelado</option>
+            <option value="pending" data-es="Pendiente" data-en="Pending">Pendiente</option>
+            <option value="paid" data-es="Pagado" data-en="Paid">Pagado</option>
+            <option value="cancelled" data-es="Cancelado" data-en="Cancelled">Cancelado</option>
           </select>
         </div>
         <div class="ancho">
-          <label for="pedido-notas">Notas</label>
-          <input id="pedido-notas" type="text" placeholder="Detalles del pago, referencia de la transferencia…" />
+          <label for="pedido-notas" data-es="Notas" data-en="Notes">Notas</label>
+          <input id="pedido-notas" type="text" placeholder="Detalles del pago, referencia de la transferencia…" data-es-ph="Detalles del pago, referencia de la transferencia…" data-en-ph="Payment details, transfer reference…" />
         </div>
         <div class="ancho">
-          <button class="boton principal" type="submit">Añadir pedido</button>
+          <button class="boton principal" type="submit" data-es="Añadir pedido" data-en="Add order">Añadir pedido</button>
         </div>
       </form>
 
       <div class="tabla-envoltura">
         <table class="datos">
-          <thead><tr><th>Factura</th><th>Cliente</th><th>Concepto</th><th>Importe</th><th>Estado</th><th>Fecha</th><th>Acciones</th></tr></thead>
-          <tbody id="tabla-pedidos"><tr><td colspan="7" class="vacio">Cargando…</td></tr></tbody>
+          <thead><tr><th data-es="Factura" data-en="Invoice">Factura</th><th data-es="Cliente" data-en="Customer">Cliente</th><th data-es="Concepto" data-en="Concept">Concepto</th><th data-es="Importe" data-en="Amount">Importe</th><th data-es="Estado" data-en="Status">Estado</th><th data-es="Fecha" data-en="Date">Fecha</th><th data-es="Acciones" data-en="Actions">Acciones</th></tr></thead>
+          <tbody id="tabla-pedidos"><tr><td colspan="7" class="vacio" data-es="Cargando…" data-en="Loading…">Cargando…</td></tr></tbody>
         </table>
       </div>
     </section>
@@ -123,11 +124,11 @@
     <section class="panel-admin" id="panel-devoluciones">
       <div class="tabla-envoltura">
         <table class="datos">
-          <thead><tr><th>Cliente</th><th>Importe</th><th>Motivo</th><th>Estado</th><th>Fecha</th><th>Acciones</th></tr></thead>
-          <tbody id="tabla-devoluciones"><tr><td colspan="6" class="vacio">Cargando…</td></tr></tbody>
+          <thead><tr><th data-es="Cliente" data-en="Customer">Cliente</th><th data-es="Importe" data-en="Amount">Importe</th><th data-es="Motivo" data-en="Reason">Motivo</th><th data-es="Estado" data-en="Status">Estado</th><th data-es="Fecha" data-en="Date">Fecha</th><th data-es="Acciones" data-en="Actions">Acciones</th></tr></thead>
+          <tbody id="tabla-devoluciones"><tr><td colspan="6" class="vacio" data-es="Cargando…" data-en="Loading…">Cargando…</td></tr></tbody>
         </table>
       </div>
-      <p class="vacio" style="margin-top:14px">
+      <p class="vacio" style="margin-top:14px" data-es="Aprobar una devolución marca el pedido original como devuelto y deja el rastro en la auditoría. El abono real se hace en el medio de pago que usó el cliente." data-en="Approving a refund marks the original order as refunded and records it in the audit log. The actual credit is issued through the payment method the customer used.">
         Aprobar una devolución marca el pedido original como devuelto y deja el rastro en la auditoría.
         El abono real se hace en el medio de pago que usó el cliente.
       </p>
@@ -137,8 +138,8 @@
     <section class="panel-admin" id="panel-soporte">
       <div class="tabla-envoltura" style="margin-bottom:18px">
         <table class="datos">
-          <thead><tr><th>Asunto</th><th>Correo</th><th>Categoría</th><th>Prioridad</th><th>Estado</th><th>Fecha</th><th></th></tr></thead>
-          <tbody id="tabla-tickets"><tr><td colspan="7" class="vacio">Cargando…</td></tr></tbody>
+          <thead><tr><th data-es="Asunto" data-en="Subject">Asunto</th><th data-es="Correo" data-en="Email">Correo</th><th data-es="Categoría" data-en="Category">Categoría</th><th data-es="Prioridad" data-en="Priority">Prioridad</th><th data-es="Estado" data-en="Status">Estado</th><th data-es="Fecha" data-en="Date">Fecha</th><th></th></tr></thead>
+          <tbody id="tabla-tickets"><tr><td colspan="7" class="vacio" data-es="Cargando…" data-en="Loading…">Cargando…</td></tr></tbody>
         </table>
       </div>
 
@@ -148,13 +149,13 @@
         <div class="conversacion" id="ticket-conversacion"></div>
         <form class="admin-form" id="form-respuesta" style="grid-template-columns:1fr">
           <div>
-            <label for="respuesta">Respuesta para el cliente</label>
-            <textarea id="respuesta" placeholder="Escribe la respuesta…" required></textarea>
+            <label for="respuesta" data-es="Respuesta para el cliente" data-en="Reply to the customer">Respuesta para el cliente</label>
+            <textarea id="respuesta" placeholder="Escribe la respuesta…" data-es-ph="Escribe la respuesta…" data-en-ph="Write the reply…" required></textarea>
           </div>
           <div class="acciones-fila">
-            <button class="boton principal" type="submit">Enviar respuesta</button>
-            <button class="boton" type="button" id="cerrar-ticket">Cerrar el ticket</button>
-            <button class="boton" type="button" id="cerrar-caja">Ocultar</button>
+            <button class="boton principal" type="submit" data-es="Enviar respuesta" data-en="Send reply">Enviar respuesta</button>
+            <button class="boton" type="button" id="cerrar-ticket" data-es="Cerrar el ticket" data-en="Close the ticket">Cerrar el ticket</button>
+            <button class="boton" type="button" id="cerrar-caja" data-es="Ocultar" data-en="Hide">Ocultar</button>
           </div>
         </form>
       </div>
@@ -164,44 +165,44 @@
     <section class="panel-admin" id="panel-versiones">
       <form class="admin-form" id="form-version">
         <div>
-          <label for="version-numero">Versión</label>
+          <label for="version-numero" data-es="Versión" data-en="Version">Versión</label>
           <input id="version-numero" type="text" placeholder="0.2.0" required />
         </div>
         <div>
-          <label for="version-canal">Canal</label>
+          <label for="version-canal" data-es="Canal" data-en="Channel">Canal</label>
           <select id="version-canal">
-            <option value="stable">Estable</option>
+            <option value="stable" data-es="Estable" data-en="Stable">Estable</option>
             <option value="beta">Beta</option>
           </select>
         </div>
         <div>
-          <label for="version-win">Enlace Windows x64</label>
+          <label for="version-win" data-es="Enlace Windows x64" data-en="Windows x64 link">Enlace Windows x64</label>
           <input id="version-win" type="url" placeholder="https://github.com/…/piDF-win-x64.zip" />
         </div>
         <div>
-          <label for="version-arm">Enlace Windows ARM64</label>
+          <label for="version-arm" data-es="Enlace Windows ARM64" data-en="Windows ARM64 link">Enlace Windows ARM64</label>
           <input id="version-arm" type="url" placeholder="https://github.com/…/piDF-win-arm64.zip" />
         </div>
         <div>
-          <label for="version-apk">Enlace Android</label>
+          <label for="version-apk" data-es="Enlace Android" data-en="Android link">Enlace Android</label>
           <input id="version-apk" type="url" placeholder="https://github.com/…/app.apk" />
         </div>
         <div class="ancho">
-          <label for="version-notas">Novedades</label>
-          <textarea id="version-notas" placeholder="Una línea por cambio…"></textarea>
+          <label for="version-notas" data-es="Novedades" data-en="What's new">Novedades</label>
+          <textarea id="version-notas" placeholder="Una línea por cambio…" data-es-ph="Una línea por cambio…" data-en-ph="One line per change…"></textarea>
         </div>
         <div class="ancho">
-          <button class="boton principal" type="submit">Guardar versión</button>
+          <button class="boton principal" type="submit" data-es="Guardar versión" data-en="Save release">Guardar versión</button>
         </div>
       </form>
 
       <div class="tabla-envoltura">
         <table class="datos">
-          <thead><tr><th>Versión</th><th>Canal</th><th>Estado</th><th>Publicada</th><th>Acciones</th></tr></thead>
-          <tbody id="tabla-versiones"><tr><td colspan="5" class="vacio">Cargando…</td></tr></tbody>
+          <thead><tr><th data-es="Versión" data-en="Version">Versión</th><th data-es="Canal" data-en="Channel">Canal</th><th data-es="Estado" data-en="Status">Estado</th><th data-es="Publicada" data-en="Published">Publicada</th><th data-es="Acciones" data-en="Actions">Acciones</th></tr></thead>
+          <tbody id="tabla-versiones"><tr><td colspan="5" class="vacio" data-es="Cargando…" data-en="Loading…">Cargando…</td></tr></tbody>
         </table>
       </div>
-      <p class="vacio" style="margin-top:14px">
+      <p class="vacio" style="margin-top:14px" data-es="Los binarios se suben a GitHub Releases (gratis y sin límite de tamaño); aquí se decide qué versión se anuncia en la web. «Publicar» la hace visible en la portada." data-en="Binaries are uploaded to GitHub Releases (free, no size limit); here you decide which version is announced on the website. “Publish” makes it visible on the home page.">
         Los binarios se suben a GitHub Releases (gratis y sin límite de tamaño); aquí se decide qué
         versión se anuncia en la web. «Publicar» la hace visible en la portada.
       </p>
@@ -211,8 +212,8 @@
     <section class="panel-admin" id="panel-auditoria">
       <div class="tabla-envoltura">
         <table class="datos">
-          <thead><tr><th>Cuándo</th><th>Quién</th><th>Acción</th><th>Detalle</th></tr></thead>
-          <tbody id="tabla-auditoria"><tr><td colspan="4" class="vacio">Cargando…</td></tr></tbody>
+          <thead><tr><th data-es="Cuándo" data-en="When">Cuándo</th><th data-es="Quién" data-en="Who">Quién</th><th data-es="Acción" data-en="Action">Acción</th><th data-es="Detalle" data-en="Detail">Detalle</th></tr></thead>
+          <tbody id="tabla-auditoria"><tr><td colspan="4" class="vacio" data-es="Cargando…" data-en="Loading…">Cargando…</td></tr></tbody>
         </table>
       </div>
     </section>
@@ -224,19 +225,20 @@
   <div>
     <div>
       <a class="marca" href="index.html" style="margin-bottom:10px"><span class="pi">π</span>πDF</a>
-      <p style="max-width:340px;font-size:13.5px">Consola interna. Solo para cuentas con permiso de administración.</p>
+      <p style="max-width:340px;font-size:13.5px" data-es="Consola interna. Solo para cuentas con permiso de administración." data-en="Internal console. Only for accounts with admin permission.">Consola interna. Solo para cuentas con permiso de administración.</p>
       <p style="font-size:12.5px;color:#6E7781;margin-top:8px">© 2026 Tech Solutions LLC</p>
     </div>
     <nav>
-      <a href="panel.html">Mi cuenta</a>
-      <a href="index.html">Web</a>
-      <a href="https://github.com/CharlsAlertOK/PiDF" target="_blank" rel="noopener">Código</a>
+      <a href="panel.html" data-es="Mi cuenta" data-en="My account">Mi cuenta</a>
+      <a href="index.html" data-es="Web" data-en="Website">Web</a>
+      <a href="https://github.com/CharlsAlertOK/PiDF" target="_blank" rel="noopener" data-es="Código" data-en="Code">Código</a>
     </nav>
   </div>
 </footer>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 <script src="config.js"></script>
+<script src="i18n.js"></script>
 <script src="admin.js"></script>
 </body>
 </html>

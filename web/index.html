@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>πDF · editor de PDF libre para Windows y Android</title>
-<meta name="description" content="πDF es un editor de PDF libre y gratuito para Windows y Android: organiza páginas, anota, firma, detecta etiquetas 4×6 e imprime en tus impresoras, también a distancia desde el móvil." />
+<title data-es="πDF · editor de PDF libre para Windows y Android" data-en="πDF · free PDF editor for Windows and Android">πDF · editor de PDF libre para Windows y Android</title>
+<meta name="description" content="πDF es un editor de PDF libre y gratuito para Windows y Android: organiza páginas, anota, firma, detecta etiquetas 4×6 e imprime en tus impresoras, también a distancia desde el móvil." data-es-content="πDF es un editor de PDF libre y gratuito para Windows y Android: organiza páginas, anota, firma, detecta etiquetas 4×6 e imprime en tus impresoras, también a distancia desde el móvil." data-en-content="πDF is a free and open-source PDF editor for Windows and Android: organize pages, annotate, sign, detect 4×6 labels and print on your printers, also remotely from your phone." />
 <meta name="theme-color" content="#07080c" />
 <meta name="author" content="Tech Solutions LLC" />
 <meta name="copyright" content="© 2026 Tech Solutions LLC" />
 <meta name="dcterms.rightsHolder" content="Tech Solutions LLC" />
-<meta property="og:title" content="πDF · editor de PDF libre" />
-<meta property="og:description" content="Editar, firmar e imprimir sin pagar. Etiquetas 4×6 y impresión remota desde el móvil." />
+<meta property="og:title" content="πDF · editor de PDF libre" data-es-content="πDF · editor de PDF libre" data-en-content="πDF · free PDF editor" />
+<meta property="og:description" content="Editar, firmar e imprimir sin pagar. Etiquetas 4×6 y impresión remota desde el móvil." data-es-content="Editar, firmar e imprimir sin pagar. Etiquetas 4×6 y impresión remota desde el móvil." data-en-content="Edit, sign and print for free. 4×6 labels and remote printing from your phone." />
 <meta property="og:type" content="website" />
 <meta property="og:url" content="https://pidf.app/" />
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%238b5cf6'/%3E%3Ctext x='32' y='46' font-family='Georgia,serif' font-size='42' fill='%230a0b10' text-anchor='middle'%3E%CF%80%3C/text%3E%3C/svg%3E" />
@@ -24,11 +24,12 @@
   <div>
     <a class="marca" href="index.html"><span class="pi">π</span>πDF</a>
     <nav>
-      <a href="#funciones" class="oculto-movil">Funciones</a>
-      <a href="#etiquetas" class="oculto-movil">Etiquetas</a>
-      <a href="#planes" class="oculto-movil">Precio</a>
-      <a href="#cuenta">Mi cuenta</a>
-      <a class="boton principal pequeno" href="#descargar">Descargar</a>
+      <a href="#funciones" class="oculto-movil" data-es="Funciones" data-en="Features">Funciones</a>
+      <a href="#etiquetas" class="oculto-movil" data-es="Etiquetas" data-en="Labels">Etiquetas</a>
+      <a href="#planes" class="oculto-movil" data-es="Precio" data-en="Pricing">Precio</a>
+      <a href="#cuenta" data-es="Mi cuenta" data-en="My account">Mi cuenta</a>
+      <button class="idioma" id="cambiar-idioma" type="button"><span data-idioma="es">ES</span><span class="barra-idioma">/</span><span data-idioma="en">EN</span></button>
+      <a class="boton principal pequeno" href="#descargar" data-es="Descargar" data-en="Download">Descargar</a>
     </nav>
   </div>
 </header>
@@ -37,9 +38,9 @@
 
   <section class="hero">
     <div class="revelar">
-      <span class="etiqueta"><span class="punto"></span>Libre y gratis · GPL-3.0</span>
-      <h1>Tu PDF, <span class="degradado-texto">tuyo</span>.<br />Editar, firmar e imprimir sin pagar.</h1>
-      <p class="entrada">
+      <span class="etiqueta" data-es-html="&lt;span class=&quot;punto&quot;&gt;&lt;/span&gt;Libre y gratis · GPL-3.0" data-en-html="&lt;span class=&quot;punto&quot;&gt;&lt;/span&gt;Free and open source · GPL-3.0"><span class="punto"></span>Libre y gratis · GPL-3.0</span>
+      <h1 data-es-html="Tu PDF, &lt;span class=&quot;degradado-texto&quot;&gt;tuyo&lt;/span&gt;.&lt;br /&gt;Editar, firmar e imprimir sin pagar." data-en-html="Your PDF, &lt;span class=&quot;degradado-texto&quot;&gt;yours&lt;/span&gt;.&lt;br /&gt;Edit, sign and print for free.">Tu PDF, <span class="degradado-texto">tuyo</span>.<br />Editar, firmar e imprimir sin pagar.</h1>
+      <p class="entrada" data-es="πDF abre, organiza, anota y firma tus documentos en Windows y Android. Rellena formularios, protege con contraseña, pasa OCR y, cuando lo necesitas, recorta una etiqueta 4×6 o manda el trabajo desde el móvil a las impresoras de tu PC." data-en="πDF opens, organizes, annotates and signs your documents on Windows and Android. Fill in forms, password-protect files, run OCR and, when you need it, crop a 4×6 label or send the job from your phone to your PC's printers.">
         πDF abre, organiza, anota y firma tus documentos en Windows y Android. Rellena
         formularios, protege con contraseña, pasa OCR y, cuando lo necesitas, recorta una
         etiqueta 4×6 o manda el trabajo desde el móvil a las impresoras de tu PC.
@@ -47,17 +48,17 @@
       <div class="acciones">
         <a class="boton principal" href="#descargar">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 12 5 5 5-5"/><path d="M5 21h14"/></svg>
-          Descargar gratis
+          <span data-es="Descargar gratis" data-en="Download free">Descargar gratis</span>
         </a>
         <a class="boton" href="#como-funciona">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5"/><path d="M9 13h6"/><path d="M9 17h4"/></svg>
-          Ver cómo funciona
+          <span data-es="Ver cómo funciona" data-en="See how it works">Ver cómo funciona</span>
         </a>
       </div>
       <div class="datos">
-        <div><strong>0 $</strong><span>sin límites</span></div>
-        <div><strong>2</strong><span>plataformas</span></div>
-        <div><strong>4×6</strong><span>etiquetas solas</span></div>
+        <div><strong>0 $</strong><span data-es="sin límites" data-en="no limits">sin límites</span></div>
+        <div><strong>2</strong><span data-es="plataformas" data-en="platforms">plataformas</span></div>
+        <div><strong>4×6</strong><span data-es="etiquetas solas" data-en="labels only">etiquetas solas</span></div>
       </div>
     </div>
 
@@ -79,9 +80,9 @@
 
   <section class="seccion" id="descargar">
     <div class="encabezado revelar">
-      <span class="etiqueta">Elige tu plataforma</span>
-      <h2>Descarga, abre y a trabajar</h2>
-      <p>Sin registro para editar. La cuenta solo hace falta si quieres usar la nube.</p>
+      <span class="etiqueta" data-es="Elige tu plataforma" data-en="Choose your platform">Elige tu plataforma</span>
+      <h2 data-es="Descarga, abre y a trabajar" data-en="Download, open and get to work">Descarga, abre y a trabajar</h2>
+      <p data-es="Sin registro para editar. La cuenta solo hace falta si quieres usar la nube." data-en="No sign-up needed to edit. You only need an account for the cloud.">Sin registro para editar. La cuenta solo hace falta si quieres usar la nube.</p>
     </div>
 
     <div class="plataformas">
@@ -92,9 +93,9 @@
         </div>
         <h3>Windows</h3>
         <ul class="requisitos">
-          <li>Windows 10 u 11 de 64 bits, también ARM64</li>
-          <li>No hace falta instalar nada más</li>
-          <li>Control total de tus impresoras y del recorte</li>
+          <li data-es="Windows 10 u 11 de 64 bits, también ARM64" data-en="Windows 10 or 11, 64-bit, ARM64 included">Windows 10 u 11 de 64 bits, también ARM64</li>
+          <li data-es="No hace falta instalar nada más" data-en="Nothing else to install">No hace falta instalar nada más</li>
+          <li data-es="Control total de tus impresoras y del recorte" data-en="Full control of your printers and cropping">Control total de tus impresoras y del recorte</li>
         </ul>
         <div class="descargas">
           <a class="boton principal" href="https://apps.microsoft.com/search?query=piDF">
@@ -102,7 +103,7 @@
             Microsoft Store
           </a>
         </div>
-        <p class="estado-demo" style="margin-top:16px">
+        <p class="estado-demo" style="margin-top:16px" data-es-html="&lt;strong&gt;En revisión.&lt;/strong&gt; La ficha de la Store todavía no está publicada. Mientras tanto puedes &lt;a href=&quot;https://github.com/CharlsAlertOK/PiDF/releases&quot;&gt;bajar la versión de desarrollo&lt;/a&gt; (x64 y ARM64, sin instalar nada). Si Smart App Control se queja, permite la app: el binario aún no tiene firma con reputación." data-en-html="&lt;strong&gt;Under review.&lt;/strong&gt; The Store listing is not published yet. In the meantime you can &lt;a href=&quot;https://github.com/CharlsAlertOK/PiDF/releases&quot;&gt;download the development build&lt;/a&gt; (x64 and ARM64, portable). If Smart App Control complains, allow the app: the binary has no trusted signature yet.">
           <strong>En revisión.</strong> La ficha de la Store todavía no está publicada. Mientras
           tanto puedes <a href="https://github.com/CharlsAlertOK/PiDF/releases">bajar la versión de
           desarrollo</a> (x64 y ARM64, sin instalar nada). Si Smart App Control se queja, permite la
@@ -117,9 +118,9 @@
         </div>
         <h3>Android</h3>
         <ul class="requisitos">
-          <li>Android 8.0 o superior</li>
-          <li>APK firmado por πDF</li>
-          <li>Enviar a las impresoras de tu PC desde el móvil</li>
+          <li data-es="Android 8.0 o superior" data-en="Android 8.0 or newer">Android 8.0 o superior</li>
+          <li data-es="APK firmado por πDF" data-en="APK signed by πDF">APK firmado por πDF</li>
+          <li data-es="Enviar a las impresoras de tu PC desde el móvil" data-en="Send to your PC's printers from your phone">Enviar a las impresoras de tu PC desde el móvil</li>
         </ul>
         <div class="descargas">
           <a class="boton principal" href="https://play.google.com/store/search?q=piDF&amp;c=apps">
@@ -127,7 +128,7 @@
             Google Play
           </a>
         </div>
-        <p class="estado-demo" style="margin-top:16px">
+        <p class="estado-demo" style="margin-top:16px" data-es-html="&lt;strong&gt;En revisión.&lt;/strong&gt; El APK está en la cola de Google Play. Mientras tanto puedes &lt;a href=&quot;https://github.com/CharlsAlertOK/PiDF/releases&quot;&gt;bajar el APK firmado&lt;/a&gt; y instalarlo aceptando el aviso de «apps desconocidas»." data-en-html="&lt;strong&gt;Under review.&lt;/strong&gt; The APK is in the Google Play queue. In the meantime you can &lt;a href=&quot;https://github.com/CharlsAlertOK/PiDF/releases&quot;&gt;download the signed APK&lt;/a&gt; and install it accepting the “unknown apps” warning.">
           <strong>En revisión.</strong> El APK está en la cola de Google Play. Mientras tanto puedes
           <a href="https://github.com/CharlsAlertOK/PiDF/releases">bajar el APK firmado</a> y
           instalarlo aceptando el aviso de «apps desconocidas».
@@ -135,71 +136,71 @@
       </article>
     </div>
     <p class="estado-demo" style="margin-top:22px;max-width:760px">
-      Las tiendas traen las actualizaciones solas y quitan los avisos de Windows. Hasta que las
-      fichas estén publicadas, los botones llevan a la búsqueda de cada tienda.
+      <span data-es="Las tiendas traen las actualizaciones solas y quitan los avisos de Windows. Hasta que las fichas estén publicadas, los botones llevan a la búsqueda de cada tienda." data-en="Stores bring automatic updates and remove the Windows warnings. Until the listings are published, the buttons lead to each store's search.">Las tiendas traen las actualizaciones solas y quitan los avisos de Windows. Hasta que las
+      fichas estén publicadas, los botones llevan a la búsqueda de cada tienda.</span>
     </p>
   </section>
 
   <section class="seccion" id="funciones">
     <div class="encabezado revelar">
-      <span class="etiqueta">Lo que hace</span>
-      <h2>Un editor completo, no un visor</h2>
-      <p>Todo lo de abajo es gratis y funciona sin conexión.</p>
+      <span class="etiqueta" data-es="Lo que hace" data-en="What it does">Lo que hace</span>
+      <h2 data-es="Un editor completo, no un visor" data-en="A complete editor, not just a viewer">Un editor completo, no un visor</h2>
+      <p data-es="Todo lo de abajo es gratis y funciona sin conexión." data-en="Everything below is free and works offline.">Todo lo de abajo es gratis y funciona sin conexión.</p>
     </div>
 
     <div class="funciones">
       <article class="funcion revelar">
         <div class="icono"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16"/><path d="M4 12h10"/><path d="M4 19h13"/></svg></div>
-        <h3>Organizar páginas</h3>
-        <p>Gira, borra, extrae, une varios PDF y divide por rangos sin salir del programa.</p>
+        <h3 data-es="Organizar páginas" data-en="Organize pages">Organizar páginas</h3>
+        <p data-es="Gira, borra, extrae, une varios PDF y divide por rangos sin salir del programa." data-en="Rotate, delete, extract, merge several PDFs and split by ranges without leaving the app.">Gira, borra, extrae, une varios PDF y divide por rangos sin salir del programa.</p>
       </article>
       <article class="funcion revelar">
         <div class="icono"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3 21 4-1 11-11a2.1 2.1 0 0 0-3-3L4 17z"/><path d="m14 5 3 3"/></svg></div>
-        <h3>Anotar de verdad</h3>
-        <p>Resaltar, subrayar, tachar, recuadros, flechas, lápiz y notas. Se guardan en el PDF.</p>
+        <h3 data-es="Anotar de verdad" data-en="Annotate for real">Anotar de verdad</h3>
+        <p data-es="Resaltar, subrayar, tachar, recuadros, flechas, lápiz y notas. Se guardan en el PDF." data-en="Highlight, underline, strike out, boxes, arrows, pencil and notes. They are saved inside the PDF.">Resaltar, subrayar, tachar, recuadros, flechas, lápiz y notas. Se guardan en el PDF.</p>
       </article>
       <article class="funcion revelar">
         <div class="icono"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20c3-3 5-8 5-12 0-2 1-3 3-3s3 1 3 3c0 4 2 9 5 12"/><path d="M6 20h12"/></svg></div>
-        <h3>Firmar documentos</h3>
-        <p>Estampa un sello con tu nombre y la fecha, o dibuja tu firma y colócala donde toque.</p>
+        <h3 data-es="Firmar documentos" data-en="Sign documents">Firmar documentos</h3>
+        <p data-es="Estampa un sello con tu nombre y la fecha, o dibuja tu firma y colócala donde toque." data-en="Stamp a seal with your name and date, or draw your signature and place it anywhere.">Estampa un sello con tu nombre y la fecha, o dibuja tu firma y colócala donde toque.</p>
       </article>
       <article class="funcion revelar">
         <div class="icono"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9V6a2 2 0 0 1 2-2h3"/><path d="M21 9V6a2 2 0 0 0-2-2h-3"/><path d="M3 15v3a2 2 0 0 0 2 2h3"/><path d="M21 15v3a2 2 0 0 1-2 2h-3"/><path d="M7 12h10"/></svg></div>
-        <h3>Etiquetas 4×6</h3>
-        <p>Detecta la etiqueta dentro de una hoja grande, la recorta sola y la imprime a su tamaño.</p>
+        <h3 data-es="Etiquetas 4×6" data-en="4×6 labels">Etiquetas 4×6</h3>
+        <p data-es="Detecta la etiqueta dentro de una hoja grande, la recorta sola y la imprime a su tamaño." data-en="Finds the label inside a full sheet, crops it automatically and prints it at its exact size.">Detecta la etiqueta dentro de una hoja grande, la recorta sola y la imprime a su tamaño.</p>
       </article>
       <article class="funcion revelar">
         <div class="icono"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 8V4h10v4"/><rect x="4" y="8" width="16" height="8" rx="2"/><path d="M7 16h10v4H7z"/></svg></div>
-        <h3>Impresión remota</h3>
-        <p>Manda a imprimir desde el móvil a las impresoras de tu PC, aunque esté apagado: el trabajo espera.</p>
+        <h3 data-es="Impresión remota" data-en="Remote printing">Impresión remota</h3>
+        <p data-es="Manda a imprimir desde el móvil a las impresoras de tu PC, aunque esté apagado: el trabajo espera." data-en="Print from your phone to your PC's printers even when it is off: the job waits in the queue.">Manda a imprimir desde el móvil a las impresoras de tu PC, aunque esté apagado: el trabajo espera.</p>
       </article>
       <article class="funcion revelar">
         <div class="icono"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16v16H4z"/><path d="m8 12 2.5 2.5L16 9"/></svg></div>
-        <h3>Exportar y buscar</h3>
-        <p>Busca texto dentro del documento y saca páginas a PNG o a texto plano cuando lo necesites.</p>
+        <h3 data-es="Exportar y buscar" data-en="Export and search">Exportar y buscar</h3>
+        <p data-es="Busca texto dentro del documento y saca páginas a PNG o a texto plano cuando lo necesites." data-en="Search text inside the document and export pages to PNG or plain text whenever you need.">Busca texto dentro del documento y saca páginas a PNG o a texto plano cuando lo necesites.</p>
       </article>
       <article class="funcion revelar">
         <div class="icono"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4"/><path d="M12 11v6"/><path d="M9 14h6"/></svg></div>
-        <h3>Empezar en blanco</h3>
-        <p>Crea un PDF desde cero, añade páginas en blanco, mete imágenes como páginas y pásalas por OCR para tener texto de verdad.</p>
+        <h3 data-es="Empezar en blanco" data-en="Start from blank">Empezar en blanco</h3>
+        <p data-es="Crea un PDF desde cero, añade páginas en blanco, mete imágenes como páginas y pásalas por OCR para tener texto de verdad." data-en="Create a PDF from scratch, add blank pages, turn images into pages and run OCR to get real, searchable text.">Crea un PDF desde cero, añade páginas en blanco, mete imágenes como páginas y pásalas por OCR para tener texto de verdad.</p>
       </article>
       <article class="funcion revelar">
         <div class="icono"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6"/></svg></div>
-        <h3>Cuenta y equipos</h3>
-        <p>Entra o crea la cuenta desde el avatar de arriba, mira qué equipos tienen la sesión abierta, compra la licencia y ciérralas cuando quieras.</p>
+        <h3 data-es="Cuenta y equipos" data-en="Account and devices">Cuenta y equipos</h3>
+        <p data-es="Entra o crea la cuenta desde el avatar de arriba, mira qué equipos tienen la sesión abierta, compra la licencia y ciérralas cuando quieras." data-en="Sign in or create an account from the avatar above, see which devices have an open session, buy the licence and close them whenever you want.">Entra o crea la cuenta desde el avatar de arriba, mira qué equipos tienen la sesión abierta, compra la licencia y ciérralas cuando quieras.</p>
       </article>
       <article class="funcion revelar">
         <div class="icono"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17h18"/><path d="M6 17V9a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v8"/><path d="M12 7V3"/></svg></div>
-        <h3>Vive en la bandeja</h3>
-        <p>Al cerrar sigue en la bandeja del sistema y mantiene el servidor de impresión disponible para el móvil y los demás equipos.</p>
+        <h3 data-es="Vive en la bandeja" data-en="Lives in the tray">Vive en la bandeja</h3>
+        <p data-es="Al cerrar sigue en la bandeja del sistema y mantiene el servidor de impresión disponible para el móvil y los demás equipos." data-en="When closed it stays in the system tray and keeps the print server available for your phone and other devices.">Al cerrar sigue en la bandeja del sistema y mantiene el servidor de impresión disponible para el móvil y los demás equipos.</p>
       </article>
     </div>
   </section>
   <section class="seccion" id="como-funciona">
     <div class="encabezado revelar">
-      <span class="etiqueta">En movimiento</span>
-      <h2>Tres cosas que hace πDF, en tres segundos</h2>
-      <p>Sin instalar nada más y sin subir tus documentos a ningún sitio.</p>
+      <span class="etiqueta" data-es="En movimiento" data-en="In motion">En movimiento</span>
+      <h2 data-es="Tres cosas que hace πDF, en tres segundos" data-en="Three things πDF does, in three seconds">Tres cosas que hace πDF, en tres segundos</h2>
+      <p data-es="Sin instalar nada más y sin subir tus documentos a ningún sitio." data-en="Nothing else to install and your documents never leave your devices.">Sin instalar nada más y sin subir tus documentos a ningún sitio.</p>
     </div>
 
     <style>
@@ -249,8 +250,8 @@
 
     <div class="anim revelar">
       <article>
-        <h3>Del móvil a tu impresora</h3>
-        <p>Envías el PDF desde el teléfono y sale en el PC que tiene la impresora.</p>
+        <h3 data-es="Del móvil a tu impresora" data-en="From your phone to your printer">Del móvil a tu impresora</h3>
+        <p data-es="Envías el PDF desde el teléfono y sale en el PC que tiene la impresora." data-en="You send the PDF from your phone and it comes out on the PC that has the printer.">Envías el PDF desde el teléfono y sale en el PC que tiene la impresora.</p>
         <div class="lienzo">
           <div class="dispositivo movil"></div>
           <div class="punto"></div>
@@ -260,8 +261,8 @@
       </article>
 
       <article>
-        <h3>La etiqueta 4×6, recortada</h3>
-        <p>Detecta la etiqueta dentro de la hoja grande y la separa sola.</p>
+        <h3 data-es="La etiqueta 4×6, recortada" data-en="The 4×6 label, cropped">La etiqueta 4×6, recortada</h3>
+        <p data-es="Detecta la etiqueta dentro de la hoja grande y la separa sola." data-en="Finds the label inside the big sheet and cuts it out for you.">Detecta la etiqueta dentro de la hoja grande y la separa sola.</p>
         <div class="lienzo">
           <div class="hoja"></div>
           <div class="recorte"></div>
@@ -269,8 +270,8 @@
       </article>
 
       <article>
-        <h3>Firma con el dedo</h3>
-        <p>Dibujas la firma una vez, la guardas con nombre y la colocas donde toques.</p>
+        <h3 data-es="Firma con el dedo" data-en="Sign with your finger">Firma con el dedo</h3>
+        <p data-es="Dibujas la firma una vez, la guardas con nombre y la colocas donde toques." data-en="Draw your signature once, save it with a name and place it wherever you tap.">Dibujas la firma una vez, la guardas con nombre y la colocas donde toques.</p>
         <div class="lienzo">
           <svg class="firma" viewBox="0 0 150 60" aria-hidden="true">
             <path d="M6 44c14 0 12-28 24-28s10 28 22 28 10-30 22-30 10 26 22 26 12-14 24-14" />
@@ -278,8 +279,8 @@
         </div>
       </article>
       <article>
-        <h3>Tu impresora, para otra cuenta</h3>
-        <p>Invitas a alguien y esa persona imprime en tu impresora sin tenerla instalada.</p>
+        <h3 data-es="Tu impresora, para otra cuenta" data-en="Your printer, for another account">Tu impresora, para otra cuenta</h3>
+        <p data-es="Invitas a alguien y esa persona imprime en tu impresora sin tenerla instalada." data-en="You invite someone and they print on your printer without having it installed.">Invitas a alguien y esa persona imprime en tu impresora sin tenerla instalada.</p>
         <div class="lienzo">
           <div class="invitado"></div>
           <div class="punto-inv"></div>
@@ -293,17 +294,17 @@
   <section class="seccion" id="etiquetas">
     <div class="demo">
       <div class="texto revelar">
-        <span class="etiqueta">El problema de siempre</span>
-        <h2>La etiqueta viene en una hoja grande. πDF la recorta por ti.</h2>
-        <p>
+        <span class="etiqueta" data-es="El problema de siempre" data-en="The usual problem">El problema de siempre</span>
+        <h2 data-es="La etiqueta viene en una hoja grande. πDF la recorta por ti." data-en="The label comes on a big sheet. πDF crops it for you.">La etiqueta viene en una hoja grande. πDF la recorta por ti.</h2>
+        <p data-es="Te llega un PDF tamaño carta con una etiqueta 4×6 pegada en una esquina. En vez de mover reglas y recortar a mano, πDF reconoce el borde de la etiqueta y te deja imprimir solo esa parte." data-en="You get a letter-size PDF with a 4×6 label stuck in a corner. Instead of moving rulers and cutting by hand, πDF recognises the label's edge and lets you print just that part.">
           Te llega un PDF tamaño carta con una etiqueta 4×6 pegada en una esquina. En vez de
           mover reglas y recortar a mano, πDF reconoce el borde de la etiqueta y te deja
           imprimir solo esa parte.
         </p>
         <ol class="pasos">
-          <li><strong>Abre el PDF</strong> y pulsa «Detectar etiqueta». El marco se ajusta solo.</li>
-          <li><strong>Elige el destino</strong>: tu impresora de etiquetas, ya recordada.</li>
-          <li><strong>Imprime o guarda</strong> solo el recorte, o hazlo con todas las etiquetas del documento de una vez.</li>
+          <li><strong data-es="Abre el PDF" data-en="Open the PDF">Abre el PDF</strong> <span data-es="y pulsa «Detectar etiqueta». El marco se ajusta solo." data-en="and press “Detect label”. The frame fits itself.">y pulsa «Detectar etiqueta». El marco se ajusta solo.</span></li>
+          <li><strong data-es="Elige el destino" data-en="Pick the destination">Elige el destino</strong><span data-es=": tu impresora de etiquetas, ya recordada." data-en=": your label printer, already remembered.">: tu impresora de etiquetas, ya recordada.</span></li>
+          <li><strong data-es="Imprime o guarda" data-en="Print or save">Imprime o guarda</strong> <span data-es="solo el recorte, o hazlo con todas las etiquetas del documento de una vez." data-en="just the crop, or do it with every label in the document at once.">solo el recorte, o hazlo con todas las etiquetas del documento de una vez.</span></li>
         </ol>
       </div>
 
@@ -321,13 +322,13 @@
           </div>
         </div>
         <div class="controles">
-          <button class="boton principal" id="detectar">Detectar la etiqueta</button>
-          <button class="boton" id="enviar" disabled>Enviar a la impresora 4×6</button>
+          <button class="boton principal" id="detectar" data-es="Detectar la etiqueta" data-en="Detect the label">Detectar la etiqueta</button>
+          <button class="boton" id="enviar" disabled data-es="Enviar a la impresora 4×6" data-en="Send to the 4×6 printer">Enviar a la impresora 4×6</button>
         </div>
-        <p class="estado-demo" id="estado-demo">Pulsa «Detectar la etiqueta» para verlo.</p>
+        <p class="estado-demo" id="estado-demo" data-es="Pulsa «Detectar la etiqueta» para verlo." data-en="Press “Detect the label” to see it.">Pulsa «Detectar la etiqueta» para verlo.</p>
         <div class="impresora" id="impresora">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 8V4h10v4"/><rect x="4" y="8" width="16" height="8" rx="2"/><path d="M7 16h10v4H7z"/></svg>
-          <span>Trabajo enviado a <b>Etiquetas 4×6</b> · 1 página de 10,2 × 15,2 cm</span>
+          <span><span data-es="Trabajo enviado a" data-en="Job sent to">Trabajo enviado a</span> <b data-es="Etiquetas 4×6" data-en="4×6 Labels">Etiquetas 4×6</b> <span data-es="· 1 página de 10,2 × 15,2 cm" data-en="· 1 page, 10.2 × 15.2 cm">· 1 página de 10,2 × 15,2 cm</span></span>
         </div>
       </div>
     </div>
@@ -336,38 +337,38 @@
   <section class="seccion">
     <div class="demo reves">
       <div class="texto revelar">
-        <span class="etiqueta">Anotar y firmar</span>
-        <h2>Marca lo importante y firma sin salir del PDF</h2>
-        <p>
+        <span class="etiqueta" data-es="Anotar y firmar" data-en="Annotate and sign">Anotar y firmar</span>
+        <h2 data-es="Marca lo importante y firma sin salir del PDF" data-en="Mark what matters and sign without leaving the PDF">Marca lo importante y firma sin salir del PDF</h2>
+        <p data-es="Resalta, subraya, tacha, dibuja un recuadro o una flecha, escribe una nota o estampa tu firma. Todo se guarda dentro del propio archivo, así que el que lo recibe lo ve igual." data-en="Highlight, underline, strike out, draw a box or an arrow, write a note or stamp your signature. Everything is saved inside the file itself, so whoever receives it sees the same.">
           Resalta, subraya, tacha, dibuja un recuadro o una flecha, escribe una nota o
           estampa tu firma. Todo se guarda dentro del propio archivo, así que el que lo
           recibe lo ve igual.
         </p>
         <ol class="pasos">
-          <li><strong>Elige la herramienta</strong> en la barra del editor.</li>
-          <li><strong>Toca la página</strong> en Windows o en el móvil: la marca queda ahí.</li>
-          <li><strong>Guarda</strong> y comparte el PDF con las anotaciones dentro.</li>
+          <li><strong data-es="Elige la herramienta" data-en="Pick the tool">Elige la herramienta</strong> <span data-es="en la barra del editor." data-en="from the editor bar.">en la barra del editor.</span></li>
+          <li><strong data-es="Toca la página" data-en="Tap the page">Toca la página</strong> <span data-es="en Windows o en el móvil: la marca queda ahí." data-en="on Windows or on your phone: the mark stays there.">en Windows o en el móvil: la marca queda ahí.</span></li>
+          <li><strong data-es="Guarda" data-en="Save">Guarda</strong> <span data-es="y comparte el PDF con las anotaciones dentro." data-en="and share the PDF with the annotations inside.">y comparte el PDF con las anotaciones dentro.</span></li>
         </ol>
         <div class="controles" style="margin-top:26px">
-          <button class="boton pequeno" type="button" data-marca="resalte">Resaltar</button>
-          <button class="boton pequeno" type="button" data-marca="subrayado">Subrayar</button>
-          <button class="boton pequeno" type="button" data-marca="firma">Firmar</button>
+          <button class="boton pequeno" type="button" data-marca="resalte" data-es="Resaltar" data-en="Highlight">Resaltar</button>
+          <button class="boton pequeno" type="button" data-marca="subrayado" data-es="Subrayar" data-en="Underline">Subrayar</button>
+          <button class="boton pequeno" type="button" data-marca="firma" data-es="Firmar" data-en="Sign">Firmar</button>
         </div>
       </div>
 
       <div class="escenario revelar">
         <div class="lienzo">
           <div class="hoja doc-demo">
-            <h4>Acuerdo de ejemplo</h4>
-            <p>Las partes acuerdan entregar el pedido en un plazo de <span class="resalte">siete días naturales</span> desde la confirmación.</p>
-            <p>El importe total asciende a <span class="subrayado">1.240,00 $</span> y se abonará mediante transferencia.</p>
-            <p style="color:#8a92a0;font-size:11.5px">Firmado por las partes en la fecha indicada.</p>
+            <h4 data-es="Acuerdo de ejemplo" data-en="Sample agreement">Acuerdo de ejemplo</h4>
+            <p><span data-es="Las partes acuerdan entregar el pedido en un plazo de" data-en="The parties agree to deliver the order within">Las partes acuerdan entregar el pedido en un plazo de</span> <span class="resalte" data-es="siete días naturales" data-en="seven calendar days">siete días naturales</span> <span data-es="desde la confirmación." data-en="of confirmation.">desde la confirmación.</span></p>
+            <p><span data-es="El importe total asciende a" data-en="The total amount is">El importe total asciende a</span> <span class="subrayado" data-es="1.240,00 $" data-en="$1,240.00">1.240,00 $</span> <span data-es="y se abonará mediante transferencia." data-en="and is payable by bank transfer.">y se abonará mediante transferencia.</span></p>
+            <p style="color:#8a92a0;font-size:11.5px" data-es="Firmado por las partes en la fecha indicada." data-en="Signed by the parties on the date shown.">Firmado por las partes en la fecha indicada.</p>
             <svg class="firma-svg" viewBox="0 0 200 70" aria-hidden="true">
               <path d="M8 52c14-26 22-30 26-22s2 24 10 24 14-18 22-26 10-2 8 8-4 16 2 16 14-10 22-16 16-6 18 0-6 14 0 16 16-4 24-10 14-8 18-4" />
             </svg>
           </div>
         </div>
-        <p class="estado-demo" id="estado-doc">Pulsa «Resaltar», «Subrayar» o «Firmar» para verlo.</p>
+        <p class="estado-demo" id="estado-doc" data-es="Pulsa «Resaltar», «Subrayar» o «Firmar» para verlo." data-en="Press “Highlight”, “Underline” or “Sign” to see it.">Pulsa «Resaltar», «Subrayar» o «Firmar» para verlo.</p>
       </div>
     </div>
   </section>
@@ -375,34 +376,34 @@
   <section class="seccion">
     <div class="demo">
       <div class="texto revelar">
-        <span class="etiqueta">Cuando no estás en casa</span>
-        <h2>Imprime desde el móvil en tu impresora de siempre</h2>
-        <p>
+        <span class="etiqueta" data-es="Cuando no estás en casa" data-en="When you are away from home">Cuando no estás en casa</span>
+        <h2 data-es="Imprime desde el móvil en tu impresora de siempre" data-en="Print from your phone on your usual printer">Imprime desde el móvil en tu impresora de siempre</h2>
+        <p data-es="El móvil manda el PDF a tu cuenta; el πDF de tu PC lo recoge y lo imprime. Si el ordenador está apagado, el trabajo se queda esperando en la cola hasta que vuelvas." data-en="Your phone sends the PDF to your account; πDF on your PC picks it up and prints it. If the computer is off, the job waits in the queue until you get back.">
           El móvil manda el PDF a tu cuenta; el πDF de tu PC lo recoge y lo imprime. Si el
           ordenador está apagado, el trabajo se queda esperando en la cola hasta que vuelvas.
         </p>
         <ol class="pasos">
-          <li><strong>Comparte el PDF</strong> desde cualquier app y elige πDF.</li>
-          <li><strong>Escoge la impresora</strong> de tu equipo y las copias.</li>
-          <li><strong>Listo</strong>: el PC lo imprime al encenderse y tú ves el estado en el historial.</li>
+          <li><strong data-es="Comparte el PDF" data-en="Share the PDF">Comparte el PDF</strong> <span data-es="desde cualquier app y elige πDF." data-en="from any app and choose πDF.">desde cualquier app y elige πDF.</span></li>
+          <li><strong data-es="Escoge la impresora" data-en="Choose the printer">Escoge la impresora</strong> <span data-es="de tu equipo y las copias." data-en="on your computer and the copies.">de tu equipo y las copias.</span></li>
+          <li><strong data-es="Listo" data-en="Done">Listo</strong><span data-es=": el PC lo imprime al encenderse y tú ves el estado en el historial." data-en=": the PC prints it when it powers on and you track it in the history.">: el PC lo imprime al encenderse y tú ves el estado en el historial.</span></li>
         </ol>
       </div>
 
       <div class="diagrama revelar">
         <div class="nodo">
           <div class="caja"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/></svg></div>
-          <span>Tu móvil</span>
+          <span data-es="Tu móvil" data-en="Your phone">Tu móvil</span>
         </div>
         <div class="flecha"></div>
         <div class="nodo">
           <div class="caja"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19a4.5 4.5 0 0 0 .5-9 6 6 0 0 0-11.6 1.6A3.5 3.5 0 0 0 7 19z"/></svg></div>
           <span>πDF Cloud</span>
-          <span class="insignia">cola</span>
+          <span class="insignia" data-es="cola" data-en="queue">cola</span>
         </div>
         <div class="flecha"></div>
         <div class="nodo">
           <div class="caja"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/></svg></div>
-          <span>Tu PC</span>
+          <span data-es="Tu PC" data-en="Your PC">Tu PC</span>
         </div>
       </div>
     </div>
@@ -410,119 +411,115 @@
 
   <section class="seccion" id="planes">
     <div class="encabezado revelar">
-      <span class="etiqueta">Precio</span>
-      <h2>El editor es gratis. La nube, si la usas.</h2>
-      <p>Sin suscripción obligatoria, sin marca de agua y sin «versión de prueba». Precios en dólares (USD); el impuesto que corresponda a tu país se calcula al pagar.</p>
+      <span class="etiqueta" data-es="Precio" data-en="Pricing">Precio</span>
+      <h2 data-es="El editor es gratis. La nube, si la usas." data-en="The editor is free. The cloud only if you use it.">El editor es gratis. La nube, si la usas.</h2>
+      <p data-es="Sin suscripción obligatoria, sin marca de agua y sin «versión de prueba». Precios en dólares (USD); el impuesto que corresponda a tu país se calcula al pagar." data-en="No mandatory subscription, no watermarks, no “trial version”. Prices in US dollars (USD); any applicable tax is calculated at checkout.">Sin suscripción obligatoria, sin marca de agua y sin «versión de prueba». Precios en dólares (USD); el impuesto que corresponda a tu país se calcula al pagar.</p>
     </div>
 
     <div class="planes">
       <article class="plan revelar">
-        <h3>Gratis</h3>
-        <div class="precio"><strong>0 $</strong><span>para siempre</span></div>
-        <p class="nota">Todo el programa, con todas las funciones de edición.</p>
+        <h3 data-es="Gratis" data-en="Free">Gratis</h3>
+        <div class="precio"><strong>0 $</strong><span data-es="para siempre" data-en="forever">para siempre</span></div>
+        <p class="nota" data-es="Todo el programa, con todas las funciones de edición." data-en="The whole program, with every editing feature.">Todo el programa, con todas las funciones de edición.</p>
         <ul>
-          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 13 4 4L19 7"/></svg> Abrir, ver, buscar y miniaturas</li>
-          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 13 4 4L19 7"/></svg> Organizar páginas: girar, borrar, unir, dividir</li>
-          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 13 4 4L19 7"/></svg> Anotar, firmar y exportar a PNG o texto</li>
-          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 13 4 4L19 7"/></svg> Detectar y recortar etiquetas 4×6</li>
-          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 13 4 4L19 7"/></svg> Imprimir en las impresoras de tu equipo</li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 13 4 4L19 7"/></svg> <span data-es="Abrir, ver, buscar y miniaturas" data-en="Open, view, search and thumbnails">Abrir, ver, buscar y miniaturas</span></li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 13 4 4L19 7"/></svg> <span data-es="Organizar páginas: girar, borrar, unir, dividir" data-en="Organize pages: rotate, delete, merge, split">Organizar páginas: girar, borrar, unir, dividir</span></li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 13 4 4L19 7"/></svg> <span data-es="Anotar, firmar y exportar a PNG o texto" data-en="Annotate, sign and export to PNG or text">Anotar, firmar y exportar a PNG o texto</span></li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 13 4 4L19 7"/></svg> <span data-es="Detectar y recortar etiquetas 4×6" data-en="Detect and crop 4×6 labels">Detectar y recortar etiquetas 4×6</span></li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 13 4 4L19 7"/></svg> <span data-es="Imprimir en las impresoras de tu equipo" data-en="Print on your computer's printers">Imprimir en las impresoras de tu equipo</span></li>
         </ul>
-        <a class="boton" href="#descargar">Descargar</a>
+        <a class="boton" href="#descargar" data-es="Descargar" data-en="Download">Descargar</a>
       </article>
 
       <article class="plan revelar">
-        <h3>Puntos</h3>
-        <div class="precio"><strong>1,99 $</strong><span>al mes</span></div>
-        <p class="nota">Para imprimir a distancia de vez en cuando. 100 puntos al mes, o 19,99 $ al año.</p>
+        <h3 data-es="Puntos" data-en="Points">Puntos</h3>
+        <div class="precio"><strong data-es="1,99 $" data-en="$1.99">1,99 $</strong><span data-es="al mes" data-en="per month">al mes</span></div>
+        <p class="nota" data-es="Para imprimir a distancia de vez en cuando. 100 puntos al mes, o 19,99 $ al año." data-en="For remote printing now and then. 100 points a month, or $19.99 a year.">Para imprimir a distancia de vez en cuando. 100 puntos al mes, o 19,99 $ al año.</p>
         <ul>
-          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 13 4 4L19 7"/></svg> Imprimir a distancia desde el móvil</li>
-          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 13 4 4L19 7"/></svg> Compartir impresoras con otras cuentas</li>
-          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 13 4 4L19 7"/></svg> Historial de 30 días con descarga</li>
-          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 13 4 4L19 7"/></svg> Todos los equipos que quieras con la misma cuenta</li>
-          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 13 4 4L19 7"/></svg> Ver y cerrar las sesiones abiertas</li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 13 4 4L19 7"/></svg> <span data-es="Imprimir a distancia desde el móvil" data-en="Print remotely from your phone">Imprimir a distancia desde el móvil</span></li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 13 4 4L19 7"/></svg> <span data-es="Compartir impresoras con otras cuentas" data-en="Share printers with other accounts">Compartir impresoras con otras cuentas</span></li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 13 4 4L19 7"/></svg> <span data-es="Historial de 30 días con descarga" data-en="30-day history with downloads">Historial de 30 días con descarga</span></li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 13 4 4L19 7"/></svg> <span data-es="Todos los equipos que quieras con la misma cuenta" data-en="As many devices as you like on the same account">Todos los equipos que quieras con la misma cuenta</span></li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 13 4 4L19 7"/></svg> <span data-es="Ver y cerrar las sesiones abiertas" data-en="See and close open sessions">Ver y cerrar las sesiones abiertas</span></li>
         </ul>
-        <p class="nota">1 punto por trabajo y 1 más por cada 10 páginas. También hay 300 puntos sueltos por 4,99 $, sin suscripción.</p>
-        <a class="boton" href="#cuenta">Crear cuenta</a>
+        <p class="nota" data-es="1 punto por trabajo y 1 más por cada 10 páginas. También hay 300 puntos sueltos por 4,99 $, sin suscripción." data-en="1 point per job and 1 more per 10 pages. There is also a one-time pack of 300 points for $4.99, no subscription.">1 punto por trabajo y 1 más por cada 10 páginas. También hay 300 puntos sueltos por 4,99 $, sin suscripción.</p>
+        <a class="boton" href="#cuenta" data-es="Crear cuenta" data-en="Create account">Crear cuenta</a>
       </article>
 
       <article class="plan destacado revelar">
-        <h3>Ilimitado</h3>
-        <div class="precio"><strong>3,99 $</strong><span>al mes</span></div>
-        <p class="nota">Para quien imprime a menudo. Sin contar puntos. También 29,99 $ al año (2,50 $/mes).</p>
+        <h3 data-es="Ilimitado" data-en="Unlimited">Ilimitado</h3>
+        <div class="precio"><strong data-es="3,99 $" data-en="$3.99">3,99 $</strong><span data-es="al mes" data-en="per month">al mes</span></div>
+        <p class="nota" data-es="Para quien imprime a menudo. Sin contar puntos. También 29,99 $ al año (2,50 $/mes)." data-en="For frequent printing. No point counting. Also $29.99 a year ($2.50/month).">Para quien imprime a menudo. Sin contar puntos. También 29,99 $ al año (2,50 $/mes).</p>
         <ul>
-          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 13 4 4L19 7"/></svg> Todo lo del plan de puntos, sin contar</li>
-          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 13 4 4L19 7"/></svg> Uso razonable: hasta 2.000 páginas al mes</li>
-          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 13 4 4L19 7"/></svg> Compra desde la web o desde la propia app</li>
-          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 13 4 4L19 7"/></svg> Dispositivos ilimitados con control de sesiones</li>
-          <li class="no"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12"/><path d="M18 6 6 18"/></svg> No afecta a editar: eso ya es gratis</li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 13 4 4L19 7"/></svg> <span data-es="Todo lo del plan de puntos, sin contar" data-en="Everything in the Points plan, uncounted">Todo lo del plan de puntos, sin contar</span></li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 13 4 4L19 7"/></svg> <span data-es="Uso razonable: hasta 2.000 páginas al mes" data-en="Fair use: up to 2,000 pages a month">Uso razonable: hasta 2.000 páginas al mes</span></li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 13 4 4L19 7"/></svg> <span data-es="Compra desde la web o desde la propia app" data-en="Buy from the website or from the app itself">Compra desde la web o desde la propia app</span></li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 13 4 4L19 7"/></svg> <span data-es="Dispositivos ilimitados con control de sesiones" data-en="Unlimited devices with session control">Dispositivos ilimitados con control de sesiones</span></li>
+          <li class="no"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12"/><path d="M18 6 6 18"/></svg> <span data-es="No afecta a editar: eso ya es gratis" data-en="Does not affect editing: that is already free">No afecta a editar: eso ya es gratis</span></li>
         </ul>
-        <a class="boton principal" href="#cuenta">Crear cuenta</a>
+        <a class="boton principal" href="#cuenta" data-es="Crear cuenta" data-en="Create account">Crear cuenta</a>
       </article>
     </div>
   </section>
 
   <section class="seccion ajustada">
     <div class="encabezado revelar">
-      <span class="etiqueta">Hoja de ruta</span>
-      <h2>Lo que viene y lo que falta</h2>
-      <p>Preferimos decirlo claro: esto todavía no está hecho.</p>
+      <span class="etiqueta" data-es="Hoja de ruta" data-en="Roadmap">Hoja de ruta</span>
+      <h2 data-es="Lo que viene y lo que falta" data-en="What is coming and what is missing">Lo que viene y lo que falta</h2>
+      <p data-es="Preferimos decirlo claro: esto todavía no está hecho." data-en="We prefer to say it plainly: this is not done yet.">Preferimos decirlo claro: esto todavía no está hecho.</p>
     </div>
     <div class="ruta">
       <article class="revelar">
-        <header><span class="marca-estado curso">En curso</span></header>
-        <h3>Instalador firmado para Windows</h3>
-        <p>MSIX en la Microsoft Store, que firma Microsoft y quita los avisos de SmartScreen y Smart App Control.</p>
+        <header><span class="marca-estado curso" data-es="En curso" data-en="In progress">En curso</span></header>
+        <h3 data-es="Instalador firmado para Windows" data-en="Signed installer for Windows">Instalador firmado para Windows</h3>
+        <p data-es="MSIX en la Microsoft Store, que firma Microsoft y quita los avisos de SmartScreen y Smart App Control." data-en="MSIX in the Microsoft Store, signed by Microsoft, which removes the SmartScreen and Smart App Control warnings.">MSIX en la Microsoft Store, que firma Microsoft y quita los avisos de SmartScreen y Smart App Control.</p>
       </article>
       <article class="revelar">
-        <header><span class="marca-estado">Planeado</span></header>
-        <h3>Lo mismo en Android</h3>
-        <p>El móvil ya organiza páginas, anota, firma, recorta etiquetas, rellena formularios, redacta y protege con contraseña. Falta llevarle la edición de imágenes y enlaces, el OCR y la firma con certificado.</p>
+        <header><span class="marca-estado" data-es="Planeado" data-en="Planned">Planeado</span></header>
+        <h3 data-es="Lo mismo en Android" data-en="The same on Android">Lo mismo en Android</h3>
+        <p data-es="El móvil ya organiza páginas, anota, firma, recorta etiquetas, rellena formularios, redacta y protege con contraseña. Falta llevarle la edición de imágenes y enlaces, el OCR y la firma con certificado." data-en="The phone already organizes pages, annotates, signs, crops labels, fills forms, redacts and password-protects. Still to come: image and link editing, OCR and certificate signing.">El móvil ya organiza páginas, anota, firma, recorta etiquetas, rellena formularios, redacta y protege con contraseña. Falta llevarle la edición de imágenes y enlaces, el OCR y la firma con certificado.</p>
       </article>
       <article class="revelar">
-        <header><span class="marca-estado">Planeado</span></header>
-        <h3>Reducir el peso del archivo</h3>
-        <p>Al limpiar un PDF se quitan datos y objetos de sobra. Lo siguiente es recortar también las fuentes incrustadas que ya nadie usa.</p>
+        <header><span class="marca-estado" data-es="Planeado" data-en="Planned">Planeado</span></header>
+        <h3 data-es="Reducir el peso del archivo" data-en="Shrink the file size">Reducir el peso del archivo</h3>
+        <p data-es="Al limpiar un PDF se quitan datos y objetos de sobra. Lo siguiente es recortar también las fuentes incrustadas que ya nadie usa." data-en="Cleaning a PDF removes spare data and objects. The next step is also subsetting embedded fonts nobody uses.">Al limpiar un PDF se quitan datos y objetos de sobra. Lo siguiente es recortar también las fuentes incrustadas que ya nadie usa.</p>
       </article>
     </div>
   </section>
 
   <section class="seccion ajustada">
     <div class="encabezado revelar">
-      <span class="etiqueta">Dudas</span>
-      <h2>Preguntas frecuentes</h2>
+      <span class="etiqueta" data-es="Dudas" data-en="Questions">Dudas</span>
+      <h2 data-es="Preguntas frecuentes" data-en="Frequently asked questions">Preguntas frecuentes</h2>
     </div>
     <div class="preguntas revelar">
       <details>
-        <summary>¿De verdad es gratis?</summary>
-        <p>Sí. πDF es software libre con licencia GPL-3.0: puedes usarlo, copiarlo y modificarlo. No hay versión «pro» del editor ni marca de agua. Lo único que puede pedir licencia es el servicio de nube, porque son servidores que hay que mantener.</p>
+        <summary data-es="¿De verdad es gratis?" data-en="Is it really free?">¿De verdad es gratis?</summary>
+        <p data-es="Sí. πDF es software libre con licencia GPL-3.0: puedes usarlo, copiarlo y modificarlo. No hay versión «pro» del editor ni marca de agua. Lo único que puede pedir licencia es el servicio de nube, porque son servidores que hay que mantener." data-en="Yes. πDF is free software under GPL-3.0: you can use, copy and modify it. There is no “pro” version of the editor and no watermark. Only the cloud service may require a licence, because servers cost money to run.">Sí. πDF es software libre con licencia GPL-3.0: puedes usarlo, copiarlo y modificarlo. No hay versión «pro» del editor ni marca de agua. Lo único que puede pedir licencia es el servicio de nube, porque son servidores que hay que mantener.</p>
       </details>
       <details>
-        <summary>¿Qué se puede hacer sin cuenta?</summary>
-        <p>Todo lo relacionado con el documento: abrir, organizar páginas, anotar, firmar, detectar etiquetas e imprimir en tus impresoras. La cuenta solo sirve para la nube: enviar desde el móvil e imprimir a distancia.</p>
+        <summary data-es="¿Qué se puede hacer sin cuenta?" data-en="What can I do without an account?">¿Qué se puede hacer sin cuenta?</summary>
+        <p data-es="Todo lo relacionado con el documento: abrir, organizar páginas, anotar, firmar, detectar etiquetas e imprimir en tus impresoras. La cuenta solo sirve para la nube: enviar desde el móvil e imprimir a distancia." data-en="Everything to do with the document: open, organize pages, annotate, sign, detect labels and print on your own printers. The account is only for the cloud: sending from your phone and printing remotely.">Todo lo relacionado con el documento: abrir, organizar páginas, anotar, firmar, detectar etiquetas e imprimir en tus impresoras. La cuenta solo sirve para la nube: enviar desde el móvil e imprimir a distancia.</p>
       </details>
       <details>
-        <summary>¿Por qué Windows bloquea el programa?</summary>
-        <p>Porque el ejecutable todavía no está firmado por una autoridad de confianza. Con
-        <strong>SmartScreen</strong> sale el aviso de «editor desconocido» y se puede seguir con
-        «Más información → Ejecutar de todas formas». Con <strong>Smart App Control</strong>, que
-        viene activado en muchos Windows 11 nuevos, el bloqueo es total: error
-        <code>0x800711C7</code> y ningún botón para continuar. Se consulta en Configuración →
-        Seguridad de Windows → Control de aplicaciones y navegador; si aparece como
-        <em>Activado</em>, el interruptor está deshabilitado y solo se quita reinstalando Windows.
-        La solución definitiva es el instalador firmado: la versión de la Microsoft Store lo
-        lleva.</p>
+        <summary data-es="¿Por qué Windows bloquea el programa?" data-en="Why does Windows block the program?">¿Por qué Windows bloquea el programa?</summary>
+        <p><span data-es="Porque el ejecutable todavía no está firmado por una autoridad de confianza. Con" data-en="Because the executable is not yet signed by a trusted authority. With">Porque el ejecutable todavía no está firmado por una autoridad de confianza. Con</span>
+        <strong>SmartScreen</strong> <span data-es="sale el aviso de «editor desconocido» y se puede seguir con «Más información → Ejecutar de todas formas». Con" data-en="you get the “unknown publisher” warning and can continue with “More info → Run anyway”. With">sale el aviso de «editor desconocido» y se puede seguir con «Más información → Ejecutar de todas formas». Con</span>
+        <strong>Smart App Control</strong><span data-es=", que viene activado en muchos Windows 11 nuevos, el bloqueo es total: error" data-en=", enabled on many new Windows 11 installs, the block is total: error">, que viene activado en muchos Windows 11 nuevos, el bloqueo es total: error</span>
+        <code>0x800711C7</code> <span data-es="y ningún botón para continuar. Se consulta en Configuración → Seguridad de Windows → Control de aplicaciones y navegador; si aparece como" data-en="and no button to continue. Check Settings → Windows Security → App &amp; browser control; if it shows">y ningún botón para continuar. Se consulta en Configuración → Seguridad de Windows → Control de aplicaciones y navegador; si aparece como</span>
+        <em data-es="Activado" data-en="On">Activado</em><span data-es=", el interruptor está deshabilitado y solo se quita reinstalando Windows. La solución definitiva es el instalador firmado: la versión de la Microsoft Store lo lleva." data-en=", the switch is disabled and can only be turned off by reinstalling Windows. The definitive fix is the signed installer: the Microsoft Store version includes it.">, el interruptor está deshabilitado y solo se quita reinstalando Windows. La solución definitiva es el instalador firmado: la versión de la Microsoft Store lo lleva.</span></p>
       </details>
       <details>
-        <summary>¿Cómo instalo el APK en Android?</summary>
-        <p>Descarga el archivo, ábrelo y acepta el aviso de «instalar apps desconocidas» para tu navegador o gestor de archivos. Luego instala y abre πDF. No hace falta root ni nada especial.</p>
+        <summary data-es="¿Cómo instalo el APK en Android?" data-en="How do I install the APK on Android?">¿Cómo instalo el APK en Android?</summary>
+        <p data-es="Descarga el archivo, ábrelo y acepta el aviso de «instalar apps desconocidas» para tu navegador o gestor de archivos. Luego instala y abre πDF. No hace falta root ni nada especial." data-en="Download the file, open it and accept the “install unknown apps” warning for your browser or file manager. Then install and open πDF. No root or anything special needed.">Descarga el archivo, ábrelo y acepta el aviso de «instalar apps desconocidas» para tu navegador o gestor de archivos. Luego instala y abre πDF. No hace falta root ni nada especial.</p>
       </details>
       <details>
-        <summary>¿Mis documentos se suben a algún sitio?</summary>
-        <p>No. Editar y anotar ocurre en tu equipo. Solo se sube un trabajo cuando tú pulsas «enviar» en la impresión remota, y puedes usar πDF sin cuenta para no subir nada nunca.</p>
+        <summary data-es="¿Mis documentos se suben a algún sitio?" data-en="Are my documents uploaded anywhere?">¿Mis documentos se suben a algún sitio?</summary>
+        <p data-es="No. Editar y anotar ocurre en tu equipo. Solo se sube un trabajo cuando tú pulsas «enviar» en la impresión remota, y puedes usar πDF sin cuenta para no subir nada nunca." data-en="No. Editing and annotating happens on your device. A job is only uploaded when you press “send” for remote printing, and you can use πDF without an account to never upload anything.">No. Editar y anotar ocurre en tu equipo. Solo se sube un trabajo cuando tú pulsas «enviar» en la impresión remota, y puedes usar πDF sin cuenta para no subir nada nunca.</p>
       </details>
       <details>
-        <summary>¿Habrá versión para iOS o Linux?</summary>
-        <p>La lista de funciones está pensada para portarlas. iOS y Linux están planeados, pero primero toca terminar Windows y Android.</p>
+        <summary data-es="¿Habrá versión para iOS o Linux?" data-en="Will there be an iOS or Linux version?">¿Habrá versión para iOS o Linux?</summary>
+        <p data-es="La lista de funciones está pensada para portarlas. iOS y Linux están planeados, pero primero toca terminar Windows y Android." data-en="The feature list is designed to be portable. iOS and Linux are planned, but Windows and Android come first.">La lista de funciones está pensada para portarlas. iOS y Linux están planeados, pero primero toca terminar Windows y Android.</p>
       </details>
     </div>
   </section>
@@ -530,37 +527,37 @@
   <section class="seccion" id="cuenta">
     <div class="cuenta revelar">
       <div class="texto">
-        <span class="etiqueta">Tu cuenta</span>
-        <h2>Una cuenta para la web y para la app</h2>
-        <p>La misma que usarás en πDF para Windows y Android. Editar es gratis siempre.</p>
+        <span class="etiqueta" data-es="Tu cuenta" data-en="Your account">Tu cuenta</span>
+        <h2 data-es="Una cuenta para la web y para la app" data-en="One account for the website and the app">Una cuenta para la web y para la app</h2>
+        <p data-es="La misma que usarás en πDF para Windows y Android. Editar es gratis siempre." data-en="The same one you use in πDF for Windows and Android. Editing is always free.">La misma que usarás en πDF para Windows y Android. Editar es gratis siempre.</p>
         <ul>
-          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 13 4 4L19 7"/></svg> Ver tu plan y tus dispositivos</li>
-          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 13 4 4L19 7"/></svg> Historial de lo que has enviado a imprimir</li>
-          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 13 4 4L19 7"/></svg> Gestionar la licencia de la nube</li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 13 4 4L19 7"/></svg> <span data-es="Ver tu plan y tus dispositivos" data-en="See your plan and your devices">Ver tu plan y tus dispositivos</span></li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 13 4 4L19 7"/></svg> <span data-es="Historial de lo que has enviado a imprimir" data-en="History of everything you have sent to print">Historial de lo que has enviado a imprimir</span></li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 13 4 4L19 7"/></svg> <span data-es="Gestionar la licencia de la nube" data-en="Manage the cloud licence">Gestionar la licencia de la nube</span></li>
         </ul>
       </div>
 
       <form class="acceso" id="entrar">
-        <label for="correo">Correo</label>
-        <input id="correo" type="email" autocomplete="email" required placeholder="tucorreo@ejemplo.com" />
-        <label for="clave">Contraseña</label>
-        <input id="clave" type="password" autocomplete="current-password" required placeholder="8 caracteres o más" />
+        <label for="correo" data-es="Correo" data-en="Email">Correo</label>
+        <input id="correo" type="email" autocomplete="email" required placeholder="tucorreo@ejemplo.com" data-es-ph="tucorreo@ejemplo.com" data-en-ph="you@example.com" />
+        <label for="clave" data-es="Contraseña" data-en="Password">Contraseña</label>
+        <input id="clave" type="password" autocomplete="current-password" required placeholder="8 caracteres o más" data-es-ph="8 caracteres o más" data-en-ph="8 characters or more" />
         <div class="fila">
-          <button type="submit" class="boton principal">Entrar</button>
-          <button type="button" class="boton" id="crear">Crear cuenta</button>
+          <button type="submit" class="boton principal" data-es="Entrar" data-en="Sign in">Entrar</button>
+          <button type="button" class="boton" id="crear" data-es="Crear cuenta" data-en="Create account">Crear cuenta</button>
         </div>
-        <button type="button" class="boton pequeno" id="reenviar" hidden style="margin-top:10px">Reenviar el correo de confirmación</button>
-        <button type="button" class="boton pequeno" id="olvide" style="margin-top:10px">¿Olvidaste tu contraseña?</button>
+        <button type="button" class="boton pequeno" id="reenviar" hidden style="margin-top:10px" data-es="Reenviar el correo de confirmación" data-en="Resend the confirmation email">Reenviar el correo de confirmación</button>
+        <button type="button" class="boton pequeno" id="olvide" style="margin-top:10px" data-es="¿Olvidaste tu contraseña?" data-en="Forgot your password?">¿Olvidaste tu contraseña?</button>
 
         <div id="recuperar" hidden>
-          <p class="estado-demo" style="margin-top:16px">Te enviamos un código de 6 dígitos al correo. Escríbelo aquí y elige la contraseña nueva.</p>
-          <label for="codigo">Código del correo</label>
+          <p class="estado-demo" style="margin-top:16px" data-es="Te enviamos un código de 6 dígitos al correo. Escríbelo aquí y elige la contraseña nueva." data-en="We have sent a 6-digit code to your email. Type it here and choose a new password.">Te enviamos un código de 6 dígitos al correo. Escríbelo aquí y elige la contraseña nueva.</p>
+          <label for="codigo" data-es="Código del correo" data-en="Code from the email">Código del correo</label>
           <input id="codigo" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456" />
-          <label for="nueva">Contraseña nueva</label>
-          <input id="nueva" type="password" autocomplete="new-password" placeholder="8 caracteres o más" />
+          <label for="nueva" data-es="Contraseña nueva" data-en="New password">Contraseña nueva</label>
+          <input id="nueva" type="password" autocomplete="new-password" placeholder="8 caracteres o más" data-es-ph="8 caracteres o más" data-en-ph="8 characters or more" />
           <div class="fila">
-            <button type="button" class="boton principal" id="cambiar">Cambiar contraseña</button>
-            <button type="button" class="boton" id="cancelar-recuperar">Cancelar</button>
+            <button type="button" class="boton principal" id="cambiar" data-es="Cambiar contraseña" data-en="Change password">Cambiar contraseña</button>
+            <button type="button" class="boton" id="cancelar-recuperar" data-es="Cancelar" data-en="Cancel">Cancelar</button>
           </div>
         </div>
 
@@ -576,24 +573,25 @@
     <div>
       <a class="marca" href="index.html" style="margin-bottom:10px"><span class="pi">π</span>πDF</a>
       <p style="max-width:320px;font-size:13.5px">
-        Editor de PDF libre para Windows y Android. Software libre con licencia GPL-3.0.
-        Hecho por <strong>Tech Solutions LLC</strong>, autor y titular de πDF.
+        <span data-es="Editor de PDF libre para Windows y Android. Software libre con licencia GPL-3.0. Hecho por" data-en="Free PDF editor for Windows and Android. Free software under GPL-3.0. Made by">Editor de PDF libre para Windows y Android. Software libre con licencia GPL-3.0.
+        Hecho por</span> <strong>Tech Solutions LLC</strong><span data-es=", autor y titular de πDF." data-en=", author and owner of πDF.">, autor y titular de πDF.</span>
       </p>
       <p style="font-size:12.5px;color:#6E7781;margin-top:8px">© 2026 Tech Solutions LLC</p>
     </div>
     <nav>
-      <a href="#descargar">Descargar</a>
-      <a href="#funciones">Funciones</a>
-      <a href="#planes">Precio</a>
-      <a href="#cuenta">Mi cuenta</a>
+      <a href="#descargar" data-es="Descargar" data-en="Download">Descargar</a>
+      <a href="#funciones" data-es="Funciones" data-en="Features">Funciones</a>
+      <a href="#planes" data-es="Precio" data-en="Pricing">Precio</a>
+      <a href="#cuenta" data-es="Mi cuenta" data-en="My account">Mi cuenta</a>
       <a href="mailto:support@pidf.app">support@pidf.app</a>
-      <a href="https://github.com/CharlsAlertOK/PiDF" target="_blank" rel="noopener">Código</a>
+      <a href="https://github.com/CharlsAlertOK/PiDF" target="_blank" rel="noopener" data-es="Código" data-en="Code">Código</a>
     </nav>
   </div>
 </footer>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 <script src="config.js"></script>
+<script src="i18n.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

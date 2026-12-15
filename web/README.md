@@ -18,6 +18,7 @@ el mismo proyecto que usa la app.
 | `app.js` | Aparicion al hacer scroll, demos interactivos y formulario de cuenta |
 | `panel.js` | Carga la licencia, los dispositivos y el historial |
 | `config.js` | URL del proyecto y clave publica (publishable). **No** contiene secretos |
+| `i18n.js` | Idioma de la web: español o inglés según el navegador, con selector ES / EN arriba |
 
 La clave de `config.js` es la **anon/publishable**: esta pensada para el navegador. Lo que
 protege los datos son las politicas RLS de Supabase, no esa clave. La clave `service_role`
@@ -35,6 +36,25 @@ el formulario de cuenta.
 2. **Anotar y firmar**: botones que aplican resaltado, subrayado y una firma dibujada con
    animacion de trazo (`stroke-dashoffset`).
 3. **Impresion remota**: diagrama movil -> nube -> PC con un punto que viaja.
+
+## Idiomas (español / inglés)
+
+Toda la web (portada, panel, consola, demos y mensajes de los JS) está en los dos idiomas.
+
+- **Idioma inicial**: el del navegador (`navigator.language`). Si empieza por `es` se
+  carga en español; en cualquier otro caso, en inglés.
+- **Selector**: el botón `ES / EN` de la barra superior (en las tres páginas) cambia el
+  idioma y lo recuerda en `localStorage` (`pidf_idioma`) para las siguientes visitas.
+- **Cómo se traduce el HTML**: cada texto lleva sus dos versiones en atributos del propio
+  elemento: `data-es` / `data-en` (texto), `data-es-html` / `data-en-html` (con
+  etiquetas), `data-es-ph` / `data-en-ph` (placeholder), `data-es-title` /
+  `data-en-title` (title), `data-es-content` / `data-en-content` (meta) y `data-es-aria` /
+  `data-en-aria` (aria-label). `i18n.js` los aplica al cargar.
+- **Cómo se traducen los JS**: con `T('texto en español', 'text in English')` (lo define
+  `i18n.js`) y con `PiDFlocale` para las fechas (`es-ES` o `en-US`).
+
+Al añadir un texto nuevo hay que darle siempre sus dos versiones; si falta una, se usa la
+otra como respaldo.
 
 ## Como esta publicado (todo gratis)
 
@@ -65,7 +85,7 @@ Dynadot  ->  nameservers  ->  Cloudflare (DNS + CDN + SSL)
 2. Cloudflare -> **Workers & Pages** -> `pidf-web` -> **Nueva implementación**. Se abre una
    pantalla que dice «Carga archivos estáticos para actualizar tu Worker».
 3. Carga **todos los archivos** de esta carpeta menos `README.md`: `index.html`, `panel.html`,
-   `admin.html`, `estilos.css`, `app.js`, `panel.js`, `admin.js`, `config.js` y `.assetsignore`.
+   `admin.html`, `estilos.css`, `app.js`, `panel.js`, `admin.js`, `config.js`, `i18n.js` y `.assetsignore`.
    Vale soltar la carpeta entera, o elegir los archivos uno a uno con el selector.
 4. Pulsa **Implementar** y espera a que vuelva a la pantalla del Worker.
 5. Comprueba con `curl -s https://pidf.app/` que aparece el cambio.

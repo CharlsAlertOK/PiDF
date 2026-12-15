@@ -3,6 +3,9 @@
 (function () {
   'use strict';
 
+  var T = window.T || function (es) { return es; };
+  var LOCALE = window.PiDFlocale || 'es-ES';
+
   var barra = document.getElementById('barra');
   if (barra) {
     var pintarBarra = function () { barra.classList.toggle('pegada', window.scrollY > 8); };
@@ -18,7 +21,7 @@
     return valor === null || valor === undefined || valor === '' ? '—' : String(valor);
   };
   var fecha = function (valor) {
-    return valor ? new Date(valor).toLocaleString('es-ES') : '—';
+    return valor ? new Date(valor).toLocaleString(LOCALE) : '—';
   };
 
   async function cargar() {
@@ -38,8 +41,8 @@
     window.PIDF_DEVICE_KEY = clave;
     await cliente.rpc('register_device', {
       p_key: clave,
-      p_name: 'Navegador',
-      p_platform: navigator.userAgent.indexOf('Mobile') >= 0 ? 'Móvil' : 'Escritorio',
+      p_name: T('Navegador', 'Browser'),
+      p_platform: navigator.userAgent.indexOf('Mobile') >= 0 ? T('Móvil', 'Mobile') : T('Escritorio', 'Desktop'),
       p_version: 'web'
     });
 
@@ -50,20 +53,20 @@
 
     var licencia = await cliente.rpc('my_license');
     if (licencia.error) {
-      aviso.textContent = 'No se pudo leer la licencia: ' + licencia.error.message;
+      aviso.textContent = T('No se pudo leer la licencia: ', 'Could not read the licence: ') + licencia.error.message;
     } else {
       var fila = Array.isArray(licencia.data) ? licencia.data[0] : licencia.data;
       var esPro = fila && fila.plan === 'pro' && fila.status === 'active';
       var plan = document.getElementById('plan');
-      plan.textContent = esPro ? 'Plan con licencia' : 'Plan gratuito';
+      plan.textContent = esPro ? T('Plan con licencia', 'Licensed plan') : T('Plan gratuito', 'Free plan');
       plan.className = 'insignia-plan ' + (esPro ? 'pro' : 'free');
       document.getElementById('detalle').textContent = esPro
         ? (fila.valid_until
-          ? 'Activa hasta el ' + new Date(fila.valid_until).toLocaleDateString('es-ES')
-          : 'Activa sin caducidad')
-        : 'La nube está desactivada. Actívala cuando quieras imprimir a distancia.';
+          ? T('Activa hasta el ', 'Active until ') + new Date(fila.valid_until).toLocaleDateString(LOCALE)
+          : T('Activa sin caducidad', 'Active with no expiry'))
+        : T('La nube está desactivada. Actívala cuando quieras imprimir a distancia.', 'The cloud is disabled. Turn it on whenever you want to print remotely.');
       if (esPro) {
-        document.getElementById('comprar').textContent = 'Ampliar o renovar la licencia';
+        document.getElementById('comprar').textContent = T('Ampliar o renovar la licencia', 'Extend or renew the licence');
         document.getElementById('gestionar').hidden = false;
       }
     }
@@ -74,8 +77,8 @@
       document.getElementById('dispositivos').innerHTML = dispositivos.data
         .map(function (d) {
           var cerrar = d.revoked
-            ? '<span class="vacio">Cerrada</span>'
-            : '<button class="boton pequeno" type="button" data-cerrar="' + d.id + '">Cerrar</button>';
+            ? '<span class="vacio">' + T('Cerrada', 'Closed') + '</span>'
+            : '<button class="boton pequeno" type="button" data-cerrar="' + d.id + '">' + T('Cerrar', 'Close') + '</button>';
           return '<tr><td>' + texto(d.name) + '</td><td>' + texto(d.platform) + '</td><td>' + fecha(d.last_seen_at) + '</td><td>' + cerrar + '</td></tr>';
         })
         .join('');
@@ -124,7 +127,12 @@
 
     if (!res.data || !res.data.length) return;
 
-    var estados = { paid: 'Pagada', pending: 'Pendiente', refunded: 'Devuelta', cancelled: 'Cancelada' };
+    var estados = {
+      paid: T('Pagada', 'Paid'),
+      pending: T('Pendiente', 'Pending'),
+      refunded: T('Devuelta', 'Refunded'),
+      cancelled: T('Cancelada', 'Cancelled')
+    };
     document.getElementById('facturas').innerHTML = res.data
       .map(function (p) {
         var importe = (Number(p.amount_cents) / 100).toLocaleString('en-US', { style: 'currency', currency: 'USD' });
@@ -143,7 +151,7 @@
       .limit(20);
 
     if (!res.data || !res.data.length) {
-      caja.innerHTML = '<p class="vacio">Todavía no has abierto ninguna consulta.</p>';
+      caja.innerHTML = '<p class="vacio">' + T('Todavía no has abierto ninguna consulta.', 'You have not opened any enquiry yet.') + '</p>';
       return;
     }
 
@@ -159,7 +167,11 @@
       (porTicket[m.ticket_id] = porTicket[m.ticket_id] || []).push(m);
     });
 
-    var nombres = { open: 'Abierto', answered: 'Respondido', closed: 'Cerrado' };
+    var nombres = {
+      open: T('Abierto', 'Open'),
+      answered: T('Respondido', 'Answered'),
+      closed: T('Cerrado', 'Closed')
+    };
 
     caja.innerHTML = res.data
       .map(function (t) {
@@ -168,10 +180,10 @@
           (nombres[t.status] || t.status) + '</span></header><div class="hilo">' +
           hilo.map(function (m) {
             return '<p class="' + (m.author === 'staff' ? 'staff' : '') + '"><b>' +
-              (m.author === 'staff' ? 'Soporte πDF' : 'Tú') + ' · ' + fecha(m.created_at) + '</b>' +
+              (m.author === 'staff' ? T('Soporte πDF', 'πDF Support') : T('Tú', 'You')) + ' · ' + fecha(m.created_at) + '</b>' +
               texto(m.body) + '</p>';
           }).join('') +
-          (hilo.length ? '' : '<p>Sin respuestas todavía.</p>') +
+          (hilo.length ? '' : '<p>' + T('Sin respuestas todavía.', 'No replies yet.') + '</p>') +
           '</div></article>';
       })
       .join('');
@@ -183,7 +195,7 @@
     var sesion = (await cliente.auth.getSession()).data.session;
     if (!sesion) { location.href = 'index.html'; return; }
 
-    avisoTicket.textContent = 'Enviando…';
+    avisoTicket.textContent = T('Enviando…', 'Sending…');
     var resultado = await cliente.from('tickets').insert({
       email: sesion.user.email,
       subject: document.getElementById('ticket-asunto').value.trim(),
@@ -192,11 +204,11 @@
     });
 
     if (resultado.error) {
-      avisoTicket.textContent = 'No se pudo enviar: ' + resultado.error.message;
+      avisoTicket.textContent = T('No se pudo enviar: ', 'Could not send: ') + resultado.error.message;
       return;
     }
 
-    avisoTicket.textContent = 'Consulta enviada. Te responderemos pronto.';
+    avisoTicket.textContent = T('Consulta enviada. Te responderemos pronto.', 'Enquiry sent. We will reply soon.');
     evento.target.reset();
     await cargarTickets(sesion.user.email);
   });
@@ -205,7 +217,7 @@
 
   async function llamarFuncion(nombre, cuerpo) {
     var sesion = (await cliente.auth.getSession()).data.session;
-    if (!sesion) throw new Error('Entra en tu cuenta otra vez.');
+    if (!sesion) throw new Error(T('Entra en tu cuenta otra vez.', 'Sign in to your account again.'));
 
     var respuesta = await fetch(window.PIDF_SUPABASE_URL + '/functions/v1/' + nombre, {
       method: 'POST',
@@ -218,7 +230,7 @@
     });
 
     var datos = await respuesta.json().catch(function () { return {}; });
-    if (!respuesta.ok) throw new Error(datos.error || 'No se pudo completar la operación.');
+    if (!respuesta.ok) throw new Error(datos.error || T('No se pudo completar la operación.', 'Could not complete the operation.'));
     return datos;
   }
 
@@ -234,7 +246,7 @@
     if (!boton) return;
 
     boton.disabled = true;
-    aviso.textContent = 'Abriendo la página de pago…';
+    aviso.textContent = T('Abriendo la página de pago…', 'Opening the payment page…');
 
     try {
       var datos = await llamarFuncion('checkout', { plan: boton.getAttribute('data-plan'), origin: location.origin });
@@ -261,7 +273,7 @@
     boton.disabled = true;
     try {
       await llamarFuncion('session-revoke', { action: 'device', id: boton.getAttribute('data-cerrar') });
-      boton.outerHTML = '<span class="vacio">Cerrada</span>';
+      boton.outerHTML = '<span class="vacio">' + T('Cerrada', 'Closed') + '</span>';
     } catch (e) {
       aviso.textContent = e.message;
       boton.disabled = false;
@@ -273,7 +285,7 @@
     boton.disabled = true;
     try {
       var datos = await llamarFuncion('session-revoke', { action: 'others', key: window.PIDF_DEVICE_KEY || null });
-      aviso.textContent = 'Se han cerrado ' + datos.revoked + ' sesiones.';
+      aviso.textContent = T('Se han cerrado ', 'Signed out of ') + datos.revoked + T(' sesiones.', ' sessions.');
       setTimeout(function () { location.reload(); }, 1200);
     } catch (e) {
       aviso.textContent = e.message;
@@ -288,20 +300,20 @@
     var avisoClave = document.getElementById('aviso-clave');
 
     if (nueva.length < 8) {
-      avisoClave.textContent = 'La contraseña debe tener 8 caracteres o más.';
+      avisoClave.textContent = T('La contraseña debe tener 8 caracteres o más.', 'The password must be 8 characters or more.');
       return;
     }
 
     if (nueva !== repetida) {
-      avisoClave.textContent = 'Las dos contraseñas no coinciden.';
+      avisoClave.textContent = T('Las dos contraseñas no coinciden.', 'The two passwords do not match.');
       return;
     }
 
-    avisoClave.textContent = 'Guardando…';
+    avisoClave.textContent = T('Guardando…', 'Saving…');
     var resultado = await cliente.auth.updateUser({ password: nueva });
     avisoClave.textContent = resultado.error
-      ? 'No se pudo cambiar: ' + resultado.error.message
-      : 'Contraseña cambiada. Ya puedes usarla en la web y en la app.';
+      ? T('No se pudo cambiar: ', 'Could not change it: ') + resultado.error.message
+      : T('Contraseña cambiada. Ya puedes usarla en la web y en la app.', 'Password changed. You can now use it on the website and in the app.');
 
     if (!resultado.error) {
       document.getElementById('clave-nueva').value = '';

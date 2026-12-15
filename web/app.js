@@ -4,6 +4,8 @@
 (function () {
   'use strict';
 
+  var T = window.T || function (es) { return es; };
+
   // ----- barra con borde al bajar -----
   var barra = document.getElementById('barra');
   if (barra) {
@@ -74,22 +76,25 @@
   if (marco && botonDetectar && botonEnviar && estado) {
     botonDetectar.addEventListener('click', function () {
       impresora.classList.remove('visible');
-      estado.textContent = 'Buscando bordes…';
+      estado.textContent = T('Buscando bordes…', 'Looking for edges…');
 
       window.setTimeout(function () {
         marco.style.top = '8%';
         marco.style.left = '8%';
         marco.style.width = '46%';
         marco.style.height = '34%';
-        estado.innerHTML = 'Etiqueta encontrada: <b>4 × 6 pulgadas</b> (10,2 × 15,2 cm). Ya puedes enviarla.';
+        estado.innerHTML = T(
+          'Etiqueta encontrada: <b>4 × 6 pulgadas</b> (10,2 × 15,2 cm). Ya puedes enviarla.',
+          'Label found: <b>4 × 6 inches</b> (10.2 × 15.2 cm). You can send it now.'
+        );
         botonEnviar.disabled = false;
-        botonDetectar.textContent = 'Volver a detectar';
+        botonDetectar.textContent = T('Volver a detectar', 'Detect again');
       }, 420);
     });
 
     botonEnviar.addEventListener('click', function () {
       impresora.classList.add('visible');
-      estado.textContent = 'Enviado. La impresora de etiquetas está imprimiendo solo el recorte.';
+      estado.textContent = T('Enviado. La impresora de etiquetas está imprimiendo solo el recorte.', 'Sent. The label printer is printing just the crop.');
       botonEnviar.disabled = true;
     });
   }
@@ -100,9 +105,9 @@
 
   if (botonesMarca.length && estadoDoc) {
     var mensajes = {
-      resalte: 'Resaltado. La marca se guarda dentro del PDF.',
-      subrayado: 'Subrayado. Se puede quitar cuando quieras.',
-      firma: 'Firma estampada con la fecha de hoy.'
+      resalte: T('Resaltado. La marca se guarda dentro del PDF.', 'Highlighted. The mark is saved inside the PDF.'),
+      subrayado: T('Subrayado. Se puede quitar cuando quieras.', 'Underlined. You can remove it whenever you like.'),
+      firma: T('Firma estampada con la fecha de hoy.', "Signature stamped with today's date.")
     };
 
     botonesMarca.forEach(function (boton) {
@@ -114,7 +119,7 @@
         objetivo.classList.toggle('activo');
         estadoDoc.textContent = objetivo.classList.contains('activo')
           ? mensajes[marca]
-          : 'Marca quitada.';
+          : T('Marca quitada.', 'Mark removed.');
       });
     });
   }
@@ -164,18 +169,18 @@
   var explicar = function (error) {
     if (!error) return '';
     var mensaje = (error.message || '').toLowerCase();
-    if (mensaje.indexOf('invalid login') >= 0) return 'Correo o contraseña incorrectos.';
-    if (mensaje.indexOf('email not confirmed') >= 0) return 'Falta confirmar el correo: busca el mensaje de πDF (mira también en spam) y pulsa el enlace.';
-    if (mensaje.indexOf('already registered') >= 0) return 'Ese correo ya tiene cuenta. Prueba a entrar.';
-    if (mensaje.indexOf('password') >= 0) return 'La contraseña debe tener 8 caracteres o más, con mayúsculas, minúsculas y números.';
-    if (mensaje.indexOf('token') >= 0) return 'El código no es válido o ha caducado. Pide uno nuevo.';
-    if (mensaje.indexOf('rate limit') >= 0 || mensaje.indexOf('too many') >= 0) return 'Demasiados intentos seguidos. Espera un minuto y vuelve a probar.';
+    if (mensaje.indexOf('invalid login') >= 0) return T('Correo o contraseña incorrectos.', 'Wrong email or password.');
+    if (mensaje.indexOf('email not confirmed') >= 0) return T('Falta confirmar el correo: busca el mensaje de πDF (mira también en spam) y pulsa el enlace.', 'Your email is not confirmed yet: look for the πDF message (check spam too) and click the link.');
+    if (mensaje.indexOf('already registered') >= 0) return T('Ese correo ya tiene cuenta. Prueba a entrar.', 'That email already has an account. Try signing in.');
+    if (mensaje.indexOf('password') >= 0) return T('La contraseña debe tener 8 caracteres o más, con mayúsculas, minúsculas y números.', 'The password must be 8 characters or more, with upper-case, lower-case letters and numbers.');
+    if (mensaje.indexOf('token') >= 0) return T('El código no es válido o ha caducado. Pide uno nuevo.', 'The code is invalid or has expired. Request a new one.');
+    if (mensaje.indexOf('rate limit') >= 0 || mensaje.indexOf('too many') >= 0) return T('Demasiados intentos seguidos. Espera un minuto y vuelve a probar.', 'Too many attempts in a row. Wait a minute and try again.');
     return error.message;
   };
 
   formulario.addEventListener('submit', async function (evento) {
     evento.preventDefault();
-    aviso.textContent = 'Entrando…';
+    aviso.textContent = T('Entrando…', 'Signing in…');
     var resultado = await cliente.auth.signInWithPassword({
       email: document.getElementById('correo').value.trim(),
       password: document.getElementById('clave').value
@@ -191,27 +196,27 @@
     var correo = document.getElementById('correo').value.trim();
     var clave = document.getElementById('clave').value;
     if (!correo || clave.length < 8) {
-      mostrar('Escribe un correo y una contraseña de 8 caracteres o más.', false);
+      mostrar(T('Escribe un correo y una contraseña de 8 caracteres o más.', 'Type an email and a password of 8 characters or more.'), false);
       return;
     }
-    mostrar('Creando cuenta…', false);
+    mostrar(T('Creando cuenta…', 'Creating account…'), false);
     var resultado = await cliente.auth.signUp({ email: correo, password: clave });
     if (resultado.error) {
       mostrar(explicar(resultado.error), false);
       return;
     }
-    mostrar('Cuenta creada. Revisa tu correo para confirmarla y después entra.', false);
+    mostrar(T('Cuenta creada. Revisa tu correo para confirmarla y después entra.', 'Account created. Check your email to confirm it, then sign in.'), false);
   });
 
   reenviar.addEventListener('click', async function () {
     var correo = document.getElementById('correo').value.trim();
     if (!correo) {
-      mostrar('Escribe primero tu correo.', false);
+      mostrar(T('Escribe primero tu correo.', 'Type your email first.'), false);
       return;
     }
-    mostrar('Enviando el correo…', false);
+    mostrar(T('Enviando el correo…', 'Sending the email…'), false);
     var resultado = await cliente.auth.resend({ type: 'signup', email: correo });
-    mostrar(resultado.error ? explicar(resultado.error) : 'Correo reenviado. Revisa tu bandeja (y el spam).', false);
+    mostrar(resultado.error ? explicar(resultado.error) : T('Correo reenviado. Revisa tu bandeja (y el spam).', 'Email resent. Check your inbox (and spam).'), false);
   });
 
   // ----- recuperar la contraseña con un código de 6 dígitos -----
@@ -221,17 +226,17 @@
   document.getElementById('olvide').addEventListener('click', async function () {
     var correo = document.getElementById('correo').value.trim();
     if (!correo) {
-      mostrar('Escribe tu correo arriba y vuelve a pulsar «¿Olvidaste tu contraseña?».', false);
+      mostrar(T('Escribe tu correo arriba y vuelve a pulsar «¿Olvidaste tu contraseña?».', 'Type your email above and press “Forgot your password?” again.'), false);
       return;
     }
-    mostrar('Enviando el código…', false);
+    mostrar(T('Enviando el código…', 'Sending the code…'), false);
     var resultado = await cliente.auth.resetPasswordForEmail(correo);
     if (resultado.error) {
       mostrar(explicar(resultado.error), false);
       return;
     }
     cajaRecuperar.hidden = false;
-    mostrar('Código enviado. Revisa tu correo (mira también en spam).', false);
+    mostrar(T('Código enviado. Revisa tu correo (mira también en spam).', 'Code sent. Check your email (check spam too).'), false);
   });
 
   document.getElementById('cancelar-recuperar').addEventListener('click', function () {
@@ -245,29 +250,29 @@
     var nueva = document.getElementById('nueva').value;
 
     if (!/^\d{6}$/.test(codigo)) {
-      mostrar('El código son 6 dígitos, tal y como viene en el correo.', false);
+      mostrar(T('El código son 6 dígitos, tal y como viene en el correo.', 'The code is 6 digits, exactly as it appears in the email.'), false);
       return;
     }
 
     if (nueva.length < 8) {
-      mostrar('La contraseña nueva debe tener 8 caracteres o más.', false);
+      mostrar(T('La contraseña nueva debe tener 8 caracteres o más.', 'The new password must be 8 characters or more.'), false);
       return;
     }
 
-    mostrar('Comprobando el código…', false);
+    mostrar(T('Comprobando el código…', 'Checking the code…'), false);
     var comprobado = await cliente.auth.verifyOtp({ email: correo, token: codigo, type: 'recovery' });
     if (comprobado.error) {
-      mostrar('Código incorrecto o caducado. Pide otro y vuelve a intentarlo.', false);
+      mostrar(T('Código incorrecto o caducado. Pide otro y vuelve a intentarlo.', 'Wrong or expired code. Request another one and try again.'), false);
       return;
     }
 
     var cambiada = await cliente.auth.updateUser({ password: nueva });
     if (cambiada.error) {
-      mostrar('No se pudo cambiar: ' + cambiada.error.message, false);
+      mostrar(T('No se pudo cambiar: ', 'Could not change it: ') + cambiada.error.message, false);
       return;
     }
 
-    mostrar('Contraseña cambiada. Entrando…', false);
+    mostrar(T('Contraseña cambiada. Entrando…', 'Password changed. Signing in…'), false);
     location.href = 'panel.html';
   });
 

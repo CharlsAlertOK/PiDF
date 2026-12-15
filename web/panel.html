@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>πDF · mi cuenta</title>
+<title data-es="πDF · mi cuenta" data-en="πDF · my account">πDF · mi cuenta</title>
 <meta name="robots" content="noindex" />
 <meta name="theme-color" content="#07080c" />
 <meta name="author" content="Tech Solutions LLC" />
@@ -19,10 +19,11 @@
   <div>
     <a class="marca" href="index.html"><span class="pi">π</span>πDF</a>
     <nav>
-      <a href="index.html">Inicio</a>
-      <a href="admin.html" id="enlace-admin" hidden>Consola</a>
-      <a href="https://github.com/CharlsAlertOK/PiDF" class="oculto-movil" target="_blank" rel="noopener">Código</a>
-      <button class="boton pequeno" id="salir" type="button">Cerrar sesión</button>
+      <a href="index.html" data-es="Inicio" data-en="Home">Inicio</a>
+      <a href="admin.html" id="enlace-admin" hidden data-es="Consola" data-en="Admin">Consola</a>
+      <a href="https://github.com/CharlsAlertOK/PiDF" class="oculto-movil" target="_blank" rel="noopener" data-es="Código" data-en="Code">Código</a>
+      <button class="idioma" id="cambiar-idioma" type="button"><span data-idioma="es">ES</span><span class="barra-idioma">/</span><span data-idioma="en">EN</span></button>
+      <button class="boton pequeno" id="salir" type="button" data-es="Cerrar sesión" data-en="Sign out">Cerrar sesión</button>
     </nav>
   </div>
 </header>
@@ -31,46 +32,46 @@
 
   <div class="cabecera-panel">
     <div>
-      <span class="etiqueta"><span class="punto"></span>Cuenta</span>
-      <h1>Mi cuenta</h1>
-      <p class="quien" id="quien">Cargando…</p>
+      <span class="etiqueta" data-es-html="&lt;span class=&quot;punto&quot;&gt;&lt;/span&gt;Cuenta" data-en-html="&lt;span class=&quot;punto&quot;&gt;&lt;/span&gt;Account"><span class="punto"></span>Cuenta</span>
+      <h1 data-es="Mi cuenta" data-en="My account">Mi cuenta</h1>
+      <p class="quien" id="quien" data-es="Cargando…" data-en="Loading…">Cargando…</p>
     </div>
   </div>
 
   <div class="rejilla-panel">
 
     <section class="panel-tarjeta ancha">
-      <h2>Licencia del servicio</h2>
+      <h2 data-es="Licencia del servicio" data-en="Service licence">Licencia del servicio</h2>
       <div class="licencia">
         <span class="insignia-plan free" id="plan">—</span>
         <span class="detalle" id="detalle"></span>
       </div>
-      <p class="vacio" style="margin-top:16px">
+      <p class="vacio" style="margin-top:16px" data-es="Editar, anotar, firmar e imprimir en tu propio equipo es gratis para siempre. La licencia cubre la nube: imprimir a distancia, compartir impresoras y usar la misma cuenta en varios dispositivos." data-en="Editing, annotating, signing and printing on your own computer is free forever. The licence covers the cloud: remote printing, printer sharing and using the same account on several devices.">
         Editar, anotar, firmar e imprimir en tu propio equipo es gratis para siempre. La
         licencia cubre la nube: imprimir a distancia, compartir impresoras y usar la misma
         cuenta en varios dispositivos.
       </p>
-      <button class="boton principal" id="comprar" type="button" style="margin-top:16px">Comprar o renovar licencia</button>
-      <button class="boton" id="gestionar" type="button" style="margin-top:16px" hidden>Cambiar tarjeta o cancelar</button>
+      <button class="boton principal" id="comprar" type="button" style="margin-top:16px" data-es="Comprar o renovar licencia" data-en="Buy or renew licence">Comprar o renovar licencia</button>
+      <button class="boton" id="gestionar" type="button" style="margin-top:16px" hidden data-es="Cambiar tarjeta o cancelar" data-en="Change card or cancel">Cambiar tarjeta o cancelar</button>
 
       <div class="planes-compra" id="planes-compra" hidden>
-        <p class="vacio">Elige cómo quieres pagar. Los precios están en dólares; el impuesto
+        <p class="vacio" data-es="Elige cómo quieres pagar. Los precios están en dólares; el impuesto que corresponda se calcula en la página de Stripe." data-en="Choose how you want to pay. Prices are in US dollars; any applicable tax is calculated on the Stripe checkout page.">Elige cómo quieres pagar. Los precios están en dólares; el impuesto
           que corresponda se calcula en la página de Stripe.</p>
         <div class="lista-planes">
           <button class="plan-opcion" type="button" data-plan="puntos_100_mes">
-            <strong>Puntos</strong><span>1,99 $ al mes · 100 puntos</span>
+            <strong data-es="Puntos" data-en="Points">Puntos</strong><span data-es="1,99 $ al mes · 100 puntos" data-en="$1.99 per month · 100 points">1,99 $ al mes · 100 puntos</span>
           </button>
           <button class="plan-opcion" type="button" data-plan="puntos_100_ano">
-            <strong>Puntos (año)</strong><span>19,99 $ al año · 100 puntos al mes</span>
+            <strong data-es="Puntos (año)" data-en="Points (year)">Puntos (año)</strong><span data-es="19,99 $ al año · 100 puntos al mes" data-en="$19.99 per year · 100 points a month">19,99 $ al año · 100 puntos al mes</span>
           </button>
           <button class="plan-opcion" type="button" data-plan="puntos_300_unico">
-            <strong>300 puntos sueltos</strong><span>4,99 $ una vez · valen un año</span>
+            <strong data-es="300 puntos sueltos" data-en="300 one-time points">300 puntos sueltos</strong><span data-es="4,99 $ una vez · valen un año" data-en="$4.99 once · valid for a year">4,99 $ una vez · valen un año</span>
           </button>
           <button class="plan-opcion" type="button" data-plan="ilimitado_mes">
-            <strong>Ilimitado</strong><span>3,99 $ al mes · hasta 2.000 páginas</span>
+            <strong data-es="Ilimitado" data-en="Unlimited">Ilimitado</strong><span data-es="3,99 $ al mes · hasta 2.000 páginas" data-en="$3.99 per month · up to 2,000 pages">3,99 $ al mes · hasta 2.000 páginas</span>
           </button>
           <button class="plan-opcion" type="button" data-plan="ilimitado_ano">
-            <strong>Ilimitado (año)</strong><span>29,99 $ al año · 2,50 $ al mes</span>
+            <strong data-es="Ilimitado (año)" data-en="Unlimited (year)">Ilimitado (año)</strong><span data-es="29,99 $ al año · 2,50 $ al mes" data-en="$29.99 per year · $2.50 a month">29,99 $ al año · 2,50 $ al mes</span>
           </button>
         </div>
       </div>
@@ -79,76 +80,76 @@
     </section>
 
     <section class="panel-tarjeta">
-      <h2>Dispositivos</h2>
+      <h2 data-es="Dispositivos" data-en="Devices">Dispositivos</h2>
       <table class="datos">
         <thead>
-          <tr><th>Nombre</th><th>Plataforma</th><th>Última vez</th><th></th></tr>
+          <tr><th data-es="Nombre" data-en="Name">Nombre</th><th data-es="Plataforma" data-en="Platform">Plataforma</th><th data-es="Última vez" data-en="Last seen">Última vez</th><th></th></tr>
         </thead>
         <tbody id="dispositivos">
-          <tr><td colspan="4" class="vacio">Sin dispositivos todavía.</td></tr>
+          <tr><td colspan="4" class="vacio" data-es="Sin dispositivos todavía." data-en="No devices yet.">Sin dispositivos todavía.</td></tr>
         </tbody>
       </table>
-      <button class="boton pequeno" id="cerrar-otros" type="button" style="margin-top:12px" hidden>
+      <button class="boton pequeno" id="cerrar-otros" type="button" style="margin-top:12px" hidden data-es="Cerrar la sesión en los demás equipos" data-en="Sign out on the other devices">
         Cerrar la sesión en los demás equipos
       </button>
     </section>
 
     <section class="panel-tarjeta">
-      <h2>Últimos envíos</h2>
+      <h2 data-es="Últimos envíos" data-en="Latest jobs">Últimos envíos</h2>
       <table class="datos">
         <thead>
-          <tr><th>Archivo</th><th>Estado</th><th>Fecha</th></tr>
+          <tr><th data-es="Archivo" data-en="File">Archivo</th><th data-es="Estado" data-en="Status">Estado</th><th data-es="Fecha" data-en="Date">Fecha</th></tr>
         </thead>
         <tbody id="trabajos">
-          <tr><td colspan="3" class="vacio">Sin envíos todavía.</td></tr>
+          <tr><td colspan="3" class="vacio" data-es="Sin envíos todavía." data-en="No jobs yet.">Sin envíos todavía.</td></tr>
         </tbody>
       </table>
     </section>
 
     <section class="panel-tarjeta">
-      <h2>Mis facturas</h2>
+      <h2 data-es="Mis facturas" data-en="My invoices">Mis facturas</h2>
       <table class="datos">
         <thead>
-          <tr><th>Factura</th><th>Concepto</th><th>Importe</th><th>Estado</th></tr>
+          <tr><th data-es="Factura" data-en="Invoice">Factura</th><th data-es="Concepto" data-en="Description">Concepto</th><th data-es="Importe" data-en="Amount">Importe</th><th data-es="Estado" data-en="Status">Estado</th></tr>
         </thead>
         <tbody id="facturas">
-          <tr><td colspan="4" class="vacio">Sin facturas todavía.</td></tr>
+          <tr><td colspan="4" class="vacio" data-es="Sin facturas todavía." data-en="No invoices yet.">Sin facturas todavía.</td></tr>
         </tbody>
       </table>
     </section>
 
     <section class="panel-tarjeta ancha">
-      <h2>Soporte</h2>
-      <p class="vacio">Cuéntanos qué necesitas y te contestamos aquí mismo. También puedes escribir a <b>support@pidf.app</b>.</p>
+      <h2 data-es="Soporte" data-en="Support">Soporte</h2>
+      <p class="vacio"><span data-es="Cuéntanos qué necesitas y te contestamos aquí mismo. También puedes escribir a" data-en="Tell us what you need and we will answer right here. You can also write to">Cuéntanos qué necesitas y te contestamos aquí mismo. También puedes escribir a</span> <b>support@pidf.app</b>.</p>
 
       <form class="form-clave" id="form-ticket">
-        <label for="ticket-asunto">Asunto</label>
-        <input id="ticket-asunto" type="text" placeholder="Resumen en una línea" required />
-        <label for="ticket-categoria">Tipo de consulta</label>
+        <label for="ticket-asunto" data-es="Asunto" data-en="Subject">Asunto</label>
+        <input id="ticket-asunto" type="text" placeholder="Resumen en una línea" data-es-ph="Resumen en una línea" data-en-ph="Summary in one line" required />
+        <label for="ticket-categoria" data-es="Tipo de consulta" data-en="Category">Tipo de consulta</label>
         <select id="ticket-categoria">
-          <option value="tecnico">Problema técnico</option>
-          <option value="licencia">Licencia o cuenta</option>
-          <option value="factura">Factura o pago</option>
-          <option value="sugerencia">Sugerencia</option>
-          <option value="otro">Otro</option>
+          <option value="tecnico" data-es="Problema técnico" data-en="Technical problem">Problema técnico</option>
+          <option value="licencia" data-es="Licencia o cuenta" data-en="Licence or account">Licencia o cuenta</option>
+          <option value="factura" data-es="Factura o pago" data-en="Invoice or payment">Factura o pago</option>
+          <option value="sugerencia" data-es="Sugerencia" data-en="Suggestion">Sugerencia</option>
+          <option value="otro" data-es="Otro" data-en="Other">Otro</option>
         </select>
-        <label for="ticket-mensaje">Mensaje</label>
-        <textarea id="ticket-mensaje" placeholder="Cuéntanos con detalle qué ocurre…" required></textarea>
-        <button class="boton principal" type="submit">Enviar mensaje</button>
+        <label for="ticket-mensaje" data-es="Mensaje" data-en="Message">Mensaje</label>
+        <textarea id="ticket-mensaje" placeholder="Cuéntanos con detalle qué ocurre…" data-es-ph="Cuéntanos con detalle qué ocurre…" data-en-ph="Tell us in detail what is going on…" required></textarea>
+        <button class="boton principal" type="submit" data-es="Enviar mensaje" data-en="Send message">Enviar mensaje</button>
       </form>
       <div class="aviso" id="aviso-ticket"></div>
       <div id="mis-tickets" style="margin-top:24px"></div>
     </section>
 
     <section class="panel-tarjeta ancha">
-      <h2>Seguridad</h2>
-      <p class="vacio">Cambia la contraseña de tu cuenta. Es la misma que usas en la app de Windows y Android.</p>
+      <h2 data-es="Seguridad" data-en="Security">Seguridad</h2>
+      <p class="vacio" data-es="Cambia la contraseña de tu cuenta. Es la misma que usas en la app de Windows y Android." data-en="Change your account password. It is the same one you use in the Windows and Android app.">Cambia la contraseña de tu cuenta. Es la misma que usas en la app de Windows y Android.</p>
       <form class="form-clave" id="clave-form">
-        <label for="clave-nueva">Contraseña nueva</label>
-        <input id="clave-nueva" type="password" autocomplete="new-password" placeholder="8 caracteres o más" />
-        <label for="clave-repetir">Repite la contraseña</label>
-        <input id="clave-repetir" type="password" autocomplete="new-password" placeholder="Otra vez, para evitar erratas" />
-        <button class="boton principal" type="submit">Cambiar contraseña</button>
+        <label for="clave-nueva" data-es="Contraseña nueva" data-en="New password">Contraseña nueva</label>
+        <input id="clave-nueva" type="password" autocomplete="new-password" placeholder="8 caracteres o más" data-es-ph="8 caracteres o más" data-en-ph="8 characters or more" />
+        <label for="clave-repetir" data-es="Repite la contraseña" data-en="Repeat the password">Repite la contraseña</label>
+        <input id="clave-repetir" type="password" autocomplete="new-password" placeholder="Otra vez, para evitar erratas" data-es-ph="Otra vez, para evitar erratas" data-en-ph="Once more, to avoid typos" />
+        <button class="boton principal" type="submit" data-es="Cambiar contraseña" data-en="Change password">Cambiar contraseña</button>
       </form>
       <div class="aviso" id="aviso-clave"></div>
     </section>
@@ -160,20 +161,21 @@
   <div>
     <div>
       <a class="marca" href="index.html" style="margin-bottom:10px"><span class="pi">π</span>πDF</a>
-      <p style="max-width:320px;font-size:13.5px">Editor de PDF libre para Windows y Android.</p>
+      <p style="max-width:320px;font-size:13.5px" data-es="Editor de PDF libre para Windows y Android." data-en="Free PDF editor for Windows and Android.">Editor de PDF libre para Windows y Android.</p>
       <p style="font-size:12.5px;color:#6E7781;margin-top:8px">© 2026 Tech Solutions LLC</p>
     </div>
     <nav>
-      <a href="index.html#descargar">Descargar</a>
-      <a href="index.html#funciones">Funciones</a>
-      <a href="index.html#planes">Precio</a>
-      <a href="https://github.com/CharlsAlertOK/PiDF" target="_blank" rel="noopener">Código</a>
+      <a href="index.html#descargar" data-es="Descargar" data-en="Download">Descargar</a>
+      <a href="index.html#funciones" data-es="Funciones" data-en="Features">Funciones</a>
+      <a href="index.html#planes" data-es="Precio" data-en="Pricing">Precio</a>
+      <a href="https://github.com/CharlsAlertOK/PiDF" target="_blank" rel="noopener" data-es="Código" data-en="Code">Código</a>
     </nav>
   </div>
 </footer>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 <script src="config.js"></script>
+<script src="i18n.js"></script>
 <script src="panel.js"></script>
 </body>
 </html>
